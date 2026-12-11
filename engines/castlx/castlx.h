@@ -691,6 +691,37 @@ private:
 	DisplMessage _r09LookWindow;
 	DisplMessage _r09ExitHall;
 
+	// Room 10: bathroom
+	DisplMessage _r10InfoMasonry;
+	DisplMessage _r10LookBath;
+	DisplMessage _r10LookTowel;
+	DisplMessage _r10LookTowel_2;
+	DisplMessage _r10TakeTowel;
+	DisplMessage _r10LookSponge;
+	DisplMessage _r10TakeSponge;
+	DisplMessage _r10LookPlant;
+	DisplMessage _r10LookPlant_2;
+	DisplMessage _r10LookBathSalts;
+	DisplMessage _r10TakeBathSalts;
+	DisplMessage _r10UseOnBath;
+	DisplMessage _r10UseOnBath_2;
+	DisplMessage _r10LookTap;
+	DisplMessage _r10LookHatch;
+	DisplMessage _r10LookHatch_2;
+	DisplMessage _r10ExitAttic;
+	DisplMessage _r10ExitAttic_2;
+	DisplMessage _r10UseOnHatch;
+	DisplMessage _r10UseOnHatch_2;
+	DisplMessage _r10ExitHall;
+	DisplMessage _r10LookMaeva;
+	DisplMessage _r10LookPaintings;
+	DisplMessage _r10LookMirror;
+	DisplMessage _r10LookWashbasin;
+	DisplMessage _r10LookDuck;
+	DisplMessage _r10LookStool;
+	DisplMessage _r10LookLamp;
+	DisplMessage _r10LookChestOfDrawers;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode

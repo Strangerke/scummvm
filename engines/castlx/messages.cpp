@@ -370,6 +370,37 @@ void CastlxEngine::initMessages() {
 	_r09LookEiderdown.init(30, Common::String("L'edredon favori de Ma\xEBva."), Common::String("EDREDON"));
 	_r09LookWindow.init(30, Common::String("Vous n'y voyez gu\xE8re dehors car il fait trop noir."), Common::String("FENETRE"));
 	_r09ExitHall.init(0, Common::String(""), Common::String("HALL"));
+
+	// Room 10: bathroom
+	_r10InfoMasonry.init(30, Common::String("Vous notez que des travaux importants de ma\xE7onnerie y ont \xE9t\xE9 effectu\xE9s r\xE9""cemment."), Common::String(" "));
+	_r10LookBath.init(30, Common::String("Elle est pleine et l'eau semble \xE0 la temp\xE9rature id\xE9""ale pour prendre un bain. De plus, elle est agit\xE9""e de remous. En effet, de petits tuyaux injectent et pompent de l'eau causant cette agitation."), Common::String("BAIGNOIRE"));
+	_r10LookTowel.init(25, Common::String("Cette serviette de bain porte l'initiale M."), Common::String("SERVIETTE"));
+	_r10LookTowel_2.init(40, Common::String("C'est une serviette classique."), Common::String("SERVIETTE"));
+	_r10TakeTowel.init(30, Common::String("Vous avez pris la serviette de bain de Ma\xEBva."), Common::String("SERVIETTE"));
+	_r10LookSponge.init(30, Common::String("Et voil\xE0 une v\xE9ritable $\xE9ponge synth\xE9tique !"), Common::String("EPONGE"));
+	_r10TakeSponge.init(30, Common::String("Vous venez de prendre une v\xE9ritable \xE9ponge synth\xE9tique."), Common::String("EPONGE"));
+	_r10LookPlant.init(30, Common::String("En voil\xE0 une qui ne doit pas craindre les atmosph\xE8res humides. Elle doit venir d'Amazonie ou d'un site comparable. Une feuille tombe d'ailleurs sur le sol. $Vous la ramassez."), Common::String("PLANTE"));
+	_r10LookPlant_2.init(30, Common::String("En voil\xE0 une qui ne doit pas craindre les atmosph\xE8res humides. Elle doit venir d'Amazonie ou d'un site comparable."), Common::String("PLANTE"));
+	_r10LookBathSalts.init(30, Common::String("D\xE9lassants et relaxants, ils sont parfum\xE9s \xE0 la lavande et doivent teinter l'eau d'un bleu azur."), Common::String("SELS DE BAINS"));
+	_r10TakeBathSalts.init(30, Common::String("Ok, vous venez de prendre des sels de bains."), Common::String("SELS DE BAINS"));
+	_r10UseOnBath.init(30, Common::String("L'eau commence \xE0 se colorer en bleu, l'endroit id\xE9""al pour s'y relaxer.$Une agr\xE9""able odeur de lavande s'en d\xE9gage."), Common::String("BAIGNOIRE"));
+	_r10UseOnBath_2.init(30, Common::String("Je vois que tu appr\xE9""cies autant que moi ce h\xE2vre de d\xE9lassement Je te demanderais bien de me rejoindre mais pour l'instant cela est impossible."), Common::String("BAIGNOIRE"));
+	_r10LookTap.init(30, Common::String("Esth\xE9tique et fonctionnel."), Common::String("ROBINET"));
+	_r10LookHatch.init(40, Common::String("Cela ressemble fort \xE0 une trappe. $Pour pouvoir y acc\xE8""der, il faudrait $une \xE9""chelle."), Common::String("TRAPPE"));
+	_r10LookHatch_2.init(30, Common::String("La trappe ouverte $donne acc\xE8s au grenier."), Common::String("TRAPPE"));
+	_r10ExitAttic.init(30, Common::String("Le grenier est plong\xE9 dans le noir \xE0 l'exception des rais de lumi\xE8res en provenance de la salle de bain. Mais cela n'est pas suffisant pour explorer la pi\xE8""ce. Il doit certainement y avoir moyen d'allumer les plafonniers que vous distinguez dans la p\xE9nombre."), Common::String("TRAPPE"));
+	_r10ExitAttic_2.init(30, Common::String("Vous acc\xE9""dez p\xE9niblement au grenier. Un lieu auquel la propri\xE9taire ne semble pas accorder un grand int\xE9r\xEAt puisqu'elle a fait abattre l'escalier qui y menait afin d'agrandir la salle d'eau."), Common::String("TRAPPE"));
+	_r10UseOnHatch.init(30, Common::String("Vous grimpez au sommet de l'\xE9""chelle quand, dans un craquement, votre pied se d\xE9robe. Un barreau vient de c\xE9""der et vous \xEAtes projet\xE9 en arri\xE8re. Manque de chance, votre nuque heurte le bord de la baignoire. Castl'X a eu raison de vous."), Common::String("TRAPPE"));
+	_r10UseOnHatch_2.init(30, Common::String("...ouvert. A vous de jouer."), Common::String("TRAPPE"));
+	_r10ExitHall.init(0, Common::String(""), Common::String("HALL"));
+	_r10LookMaeva.init(50, Common::String("C'est bien Ma\xEBva, votre pulpeuse hot\xEAsse."), Common::String("MAEVA"));
+	_r10LookPaintings.init(30, Common::String("Des cadres en plastique les prot\xE8gent de l'humidit\xE9. Des motifs paysagers sont repr\xE9sent\xE9s."), Common::String("TABLEAU"));
+	_r10LookMirror.init(30, Common::String("Ce miroir ne dissimule rien."), Common::String("MIROIR"));
+	_r10LookWashbasin.init(40, Common::String("Son \xE9mail en est parfaitement brillant."), Common::String("LAVABO"));
+	_r10LookDuck.init(30, Common::String("Il s'agit d'une poterie en forme de canard."), Common::String("POTERIE"));
+	_r10LookStool.init(30, Common::String("Il s'agit d'un tabouret."), Common::String("TABOURET"));
+	_r10LookLamp.init(30, Common::String("Cette lampe est \xE9teinte."), Common::String("LAMPE"));
+	_r10LookChestOfDrawers.init(30, Common::String("En ouvrant la commode vous apercevez une tenue en soie que vous r\xE9""cup\xE9rez."), Common::String("COMMODE"));
 }
 
 } // End of namespace Castlx
