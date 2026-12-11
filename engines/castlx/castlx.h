@@ -344,12 +344,16 @@ private:
 	SpriteCtrl _spriteCtrl;
 	int16 _boundaryType;
 	int16 _kitchenDrawerOpen;      // Kitchen drawer shown: only its objects are active
+	uint16 _cellarLightLevel;      // Cellar palette level (0-256), bit 15 set once the fade-in is done
+	byte _blitDissolveOnce;        // Next sprite blit on a random part of its pixels, see revealSprite
+	int16 _dissolveLevel;          // A pixel is drawn when a random number in 0..level is 0
 	int16 _blitBoundaryMinX, _blitBoundaryMinY, _blitBoundaryMaxX, _blitBoundaryMaxY;
 	
 	// Messages are named _r<room><action><object>, with _2, _3... for the other messages of the same object
 	// Messages used in all rooms
 	DisplMessage _txtNothingHappens;
 	DisplMessage _txtTooManyObjects;
+	DisplMessage _txtCannotGo;
 	// Room 00: age check
 	DisplMessage _r00InfoAgeQuestion;
 	DisplMessage _r00InfoTooYoung;
@@ -468,6 +472,49 @@ private:
 	DisplMessage _r03UseOnTrashBin_2;
 	DisplMessage _r03LookTrashBin;
 
+	// Room 04: cellar
+	DisplMessage _r04InfoDark;
+	DisplMessage _r04InfoGhost;
+	DisplMessage _r04InfoGhost_2;
+	DisplMessage _r04InfoGhost_3;
+	DisplMessage _r04LookGhostAura;
+	DisplMessage _r04LookLadder;
+	DisplMessage _r04TakeLadder;
+	DisplMessage _r04LookBottle;
+	DisplMessage _r04LookPillar;
+	DisplMessage _r04LookPillar_2;
+	DisplMessage _r04LookElectricBox;
+	DisplMessage _r04UseElectricBox;
+	DisplMessage _r04LookPillar_3;
+	DisplMessage _r04UseLever;
+	DisplMessage _r04UseLever_2;
+	DisplMessage _r04LookBottles;
+	DisplMessage _r04LookBottles_2;
+	DisplMessage _r04LookBottles_3;
+	DisplMessage _r04TakeBottle;
+	DisplMessage _r04UseOnBottle;
+	DisplMessage _r04TakeBottle_2;
+	DisplMessage _r04LookBottle_2;
+	DisplMessage _r04InfoPhotoCrumbles;
+	DisplMessage _r04UseOnBottle_2;
+	DisplMessage _r04LookBottles_4;
+	DisplMessage _r04UseOnBottles;
+	DisplMessage _r04LookBottles_5;
+	DisplMessage _r04LookBottles_6;
+	DisplMessage _r04TakeBottle_3;
+	DisplMessage _r04LookRoom;
+	DisplMessage _r04ExitRoom;
+	DisplMessage _r04TakeLadder_2;
+	DisplMessage _r04LookFloor;
+	DisplMessage _r04UseOnFloor;
+	DisplMessage _r04UseOnFloor_2;
+	DisplMessage _r04LookFloor_2;
+	DisplMessage _r04LookFloor_3;
+	DisplMessage _r04LookCrate;
+	DisplMessage _r04LookCrate_2;
+	DisplMessage _r04TakeTools;
+	DisplMessage _r04ExitKitchen;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -534,8 +581,13 @@ private:
 	void setScaledPalette(const byte *src, int level);
 	void setNegativeGrayPalette();
 	void fadeToRedPalette();
-	void initRoomCommon();
+	void initRoomCommon(bool fadeIn = true);
 	void leaveHall(int room);
+	void cellarLightStep();
+	void fadeCellarLight(int target);
+	void cellarGhostMission(bool fromAura);
+	void revealSprite(int idx);
+	void playMissionSong();
 	void hlKitchenDrawer();
 	void drawKitchenDrawer();
 	void waitMessageOrInput();

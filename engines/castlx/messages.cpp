@@ -30,6 +30,7 @@ void CastlxEngine::initMessages() {
 	// Messages used in all rooms
 	_txtNothingHappens.init(35, Common::String("L'utilisation de cet objet ne d\xE9""clenche rien de sp\xE9""cial."), Common::String("RIEN"));
 	_txtTooManyObjects.init(42, Common::String("Vous ne pouvez pas r\xE9""cup\xE9""rer cet objet, $vous en transportez trop. $D\xE9""posez les objets superflus dans la poubelle de la cuisine."), Common::String("RIEN"));
+	_txtCannotGo.init(30, Common::String("Impossible d'y aller."), Common::String(""));
 
 	// Room 00: age check
 	_r00InfoAgeQuestion.init(28, Common::String("$  Avant de commencer vous $devez nous pr\xE9""ciser si vous$   avez plus de 18 ans ?$$    (O) Oui     (N) Non$"), Common::String(" "));
@@ -150,6 +151,49 @@ void CastlxEngine::initMessages() {
 	_r03UseOnTrashBin.init(50, Common::String("Vous venez de d\xE9posez cet objet dans la poubelle."), Common::String("POUBELLE"));
 	_r03UseOnTrashBin_2.init(50, Common::String("La poubelle est pleine."), Common::String("POUBELLE"));
 	_r03LookTrashBin.init(0, Common::String(""), Common::String("POUBELLE"));
+
+	// Room 04: cellar
+	_r04InfoDark.init(40, Common::String("La cave ne semble pas du tout \xE9""clair\xE9""e."), Common::String("CAVE"));
+	_r04InfoGhost.init(38, Common::String("Visiteur, tu es s\xFBrement celui que j'attendais. Non, ne fuis pas. Mon aspect fant\xF4matique ne doit pas t'effrayer. Je dois mon triste sort \xE0 une mal\xE9""diction que recelle cette demeure. Il faut que tu m'aides \xE0 recouvrer mon \xE9tat terrestre et mon enveloppe charnelle."), Common::String("CAVE"));
+	_r04InfoGhost_2.init(27, Common::String("Le temps presse et bient\xF4t je me dissolverais dans les limbes \xE0 tout jamais. Il existe une incantation susceptible de me rendre mon \xE9tat originel. Mais je n'en sais pas plus. Je ne croyais pas \xE0 cette mal\xE9""diction. Tu dois trouver tous les \xE9l\xE9ments dans le ch\xE2teau mais o\xF9 exactement, je ne puis te le dire. La biblioth\xE8que semble l'endroit le plus indiqu\xE9 mais je peux \xEAtre dans l'erreur. "), Common::String("CAVE"));
+	_r04InfoGhost_3.init(24, Common::String("Je t'en prie, aide-moi. Je saurais te remercier. Mon \xE9nergie baisse, il me faut partir ou risquer de pr\xE9""cipiter ma destruction. Mon attachement \xE0 cette demeure est tel que je pourrais t'appara\xEEtre si ta progression m'en donne l'occasion et l'\xE9nergie. Je compte sur toi, ne m'abandonne pas."), Common::String("CAVE"));
+	_r04LookGhostAura.init(0, Common::String(""), Common::String("AURA FANTOMATIQUE"));
+	_r04LookLadder.init(30, Common::String("Il s'agit d'une \xE9""chelle $qui a l'air robuste."), Common::String("ECHELLE"));
+	_r04TakeLadder.init(30, Common::String("A s'aventurer dans une pi\xE8""ce sombre, on risque la ch\xFBte."), Common::String("ECHELLE"));
+	_r04LookBottle.init(30, Common::String("A s'aventurer dans une pi\xE8""ce sombre, on risque la ch\xFBte."), Common::String("BOUTEILLE"));
+	_r04LookPillar.init(50, Common::String("Le plafond vo\xFBt\xE9 repose sur $ces piliers qui font bien 5m de haut."), Common::String("PILIER"));
+	_r04LookPillar_2.init(35, Common::String("Un boitier m\xE9tallique avec un symbole \xE9lectrique y est fix\xE9."), Common::String("PILIER"));
+	_r04LookElectricBox.init(30, Common::String("Cela ressemble \xE0 un boitier prot\xE9geant des \xE9l\xE9ments \xE9lectriques sensibles."), Common::String("BOITIER"));
+	_r04UseElectricBox.init(45, Common::String("Vous venez d'actionner la manette."), Common::String("BOITIER"));
+	_r04LookPillar_3.init(35, Common::String("Il y a aussi un disjoncteur dispos\xE9 sur ce pilier. $Il est mentionn\xE9: $'Interrupteur \xE9""clairage grenier et alimentation salon'."), Common::String("PILIER"));
+	_r04UseLever.init(35, Common::String("Le disjoncteur du grenier et du salon est d\xE9sormais activ\xE9."), Common::String("MANETTE"));
+	_r04UseLever_2.init(35, Common::String("Vous venez de couper le courant pour le grenier et le salon."), Common::String("MANETTE"));
+	_r04LookBottles.init(24, Common::String("Il s'agit de grand-crus$   comme celui-ci."), Common::String("BOUTEILLES"));
+	_r04LookBottles_2.init(30, Common::String("A nouveau de grand-crus \xE0 l'exception d'une bouteille tr\xE8s sale. Son \xE9tat ext\xE9rieur laisse pr\xE9sumer un \xE2ge v\xE9n\xE9rable. Vous devriez peut-\xEAtre l'essuyer avant de la prendre."), Common::String("BOUTEILLES"));
+	_r04LookBottles_3.init(30, Common::String("Il s'agit \xE0 nouveau de grand-crus."), Common::String("BOUTEILLES"));
+	_r04TakeBottle.init(30, Common::String("Mieux vaudrait s'abstenir \xE0 moins que vous ne teniez \xE0 salir vos poches."), Common::String("BOUTEILLE"));
+	_r04UseOnBottle.init(45, Common::String("Vous essuyez d\xE9licatement cette bouteille. On dirait bien qu'un papier est roul\xE9 \xE0 l'int\xE9rieur. De quoi peut-il s'agir ?"), Common::String("BOUTEILLE"));
+	_r04TakeBottle_2.init(45, Common::String("Le contenu de la bouteille semblant tr\xE8s fragile, mieux vaudrait l'ouvrir sur place plut\xF4t que de l'emmener avec vous."), Common::String("BOUTEILLE"));
+	_r04LookBottle_2.init(28, Common::String("On dirait bien qu'un papier est roul\xE9 \xE0 l'int\xE9rieur."), Common::String("BOUTEILLE"));
+	_r04InfoPhotoCrumbles.init(30, Common::String("Suite \xE0 votre examen le clich\xE9 tombe en morceaux."), Common::String("BOUTEILLE"));
+	_r04UseOnBottle_2.init(35, Common::String("Le document roul\xE9 \xE0 l'int\xE9rieur s'av\xE8re \xEAtre une photographie."), Common::String("BOUTEILLE"));
+	_r04LookBottles_4.init(30, Common::String("De prime abord, il s'agit de mousseux mais vous n'arrivez pas \xE0 les atteindre."), Common::String("BOUTEILLES"));
+	_r04UseOnBottles.init(30, Common::String("Vous pouvez enfin acc\xE9""der \xE0 ces bouteilles."), Common::String("BOUTEILLES"));
+	_r04LookBottles_5.init(30, Common::String("Il s'agit effectivement de Champagnes mill\xE9sim\xE9s."), Common::String("BOUTEILLES"));
+	_r04LookBottles_6.init(30, Common::String("Tiens, celles-ci ne portent qu'une \xE9tiquette manuscrite : Liqueur de plaisir."), Common::String("BOUTEILLES"));
+	_r04TakeBottle_3.init(30, Common::String("Vous venez de prendre une liqueur de plaisir."), Common::String("BOUTEILLE"));
+	_r04LookRoom.init(30, Common::String("Le cellier se prolonge par d'autres pi\xE8""ces identiques. Des bouteilles y sont stock\xE9""es. Ce sont essentiellement de grand-crus plus r\xE9""cents. Mieux vaut les laisser se bonifier."), Common::String("SALLE"));
+	_r04ExitRoom.init(30, Common::String("Inutile de s'y aventurer, d'ailleurs il y fait trop sombre."), Common::String("SALLE"));
+	_r04TakeLadder_2.init(30, Common::String("Si vous avez besoin d'une \xE9""chelle, vous saurez o\xF9 en trouver une; il suffira de cliquer sur l'ic\xF4ne Echelle de votre inventaire pour l'utiliser."), Common::String("ECHELLE"));
+	_r04LookFloor.init(30, Common::String("Il semble tr\xE8s poussi\xE9reux \xE0 cet emplacement. $Cependant, un texte semble grav\xE9 sur les dalles."), Common::String("SOL"));
+	_r04UseOnFloor.init(35, Common::String("Vous d\xE9poussi\xE9rez le sol. $Le message devient plus net."), Common::String("SOL"));
+	_r04UseOnFloor_2.init(53, Common::String("$    Ca y est vous avez la traduction du texte :$$Que ceux qui par le stupre et la luxure ont v\xE9""cu et souill\xE9 cette maison, soient exil\xE9s dans l'ether.$$Et que le feu d\xE9moniaque qui les habite consume leurs corps et les d\xE9livre du p\xE8""ch\xE9.$"), Common::String("SOL"));
+	_r04LookFloor_2.init(50, Common::String("L'inscription grav\xE9""e sur le sol est en latin et vos connaissances linguistiques ont un peu perdu depuis le lyc\xE9""e."), Common::String("SOL"));
+	_r04LookFloor_3.init(30, Common::String("Ca y est vous avez la traduction du texte.$Que ceux qui par le stupre et la luxure ont v\xE9""cu et souill\xE9 cette maison, soient exil\xE9s dans l'ether Et que le feu d\xE9moniaque qui les habite consume leurs corps et les d\xE9livre du p\xE8""ch\xE9."), Common::String("SOL"));
+	_r04LookCrate.init(30, Common::String("Elle contient divers ustensiles \xE9lectriques: cables, rallonges, $tournevis, piles,..."), Common::String("CAISSE"));
+	_r04LookCrate_2.init(30, Common::String("Elle ne contient plus que divers ustensiles \xE9lectriques inutilisables ..."), Common::String("CAISSE"));
+	_r04TakeTools.init(30, Common::String("Ok, vous avez d\xE9sormais des piles et un tournevis."), Common::String("USTENSILES"));
+	_r04ExitKitchen.init(0, Common::String(""), Common::String("CUISINE"));
 }
 
 } // End of namespace Castlx
