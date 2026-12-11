@@ -30,6 +30,7 @@
 #include "common/serializer.h"
 #include "engines/engine.h"
 #include "graphics/screen.h"
+#include "graphics/font.h"
 
 #include "castlx/detection.h"
 
@@ -106,6 +107,9 @@ private:
 	const ADGameDescription *_gameDescription;
 	Common::RandomSource _rnd;
 
+	// All three are 640x400, each game pixel (320x400) being doubled horizontally.
+	// _surfaceV: visible VGA page. _surfaceF: hidden work page, holds the clean background.
+	// _surfaceB: RAM copy of the visible page without the software mouse cursor.
 	Graphics::Surface *_surfaceF, *_surfaceV;
 	Graphics::Surface *_surfaceB;
 
@@ -115,11 +119,15 @@ private:
 	byte *_song1;
 	int _lastFileSize;
 	DisplayStringQueue _displayStringList[5];
-	int _mouseCursorVisible;
+	// Non-zero while an opcode is called from native code: parameters then come from the caller, not from the script
+	int _nativeCallDepth;
 	byte *_word2A302;
 	byte *_backgroundImgPtr;
 	byte *_gstEndPtr;
-	byte _keyPressed[128];
+	byte _keyPressed[128];         // Indexed by PC scancode, like the original INT 9 handler
+	byte _keyReleasePending[128];
+	byte _keycode;                 // Scancode of the last key pressed, 0 once released
+	byte _buttonReleasePending;
 	OpcodeDic _opcodes[63];
 	HardcodedLogic _hardcodedLogic[14];
 	Label _label;
@@ -127,7 +135,11 @@ private:
 	int16 _oldMousePosX, _oldMousePosY;
 	int16 _mouseMinX, _mouseMaxX;
 	int16 _mouseMinY, _mouseMaxY;
-	Common::Event _lastEvent;
+	uint32 _lastTimerMillis;
+	uint64 _timerAccum;
+	uint32 _lastPresentMillis;
+	uint32 _lastRetraceMillis;
+	uint32 _lastYieldMillis;
 	DefinedVar _defineArray[16];
 	int _paletteFctStart;
 	int _paletteFctCounter;
@@ -142,8 +154,11 @@ private:
 	byte _blending1Map[256];
 	int _flagEnableHotspots;
 	int _mouseButtonStatus;
-	int _opCopyMinY, _opCopyMinX;
-	int _opCopyMaxY, _opCopyMaxX;
+	// Copy rectangle, in 320x400 game coordinates. The original names them Min/Max but they are a position and a size
+	int16 _opCopyY, _opCopyX;
+	int16 _opCopyHeight, _opCopyWidth;
+	// Rectangle of the last displayed message
+	int16 _dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth;
 	byte _byte1E7EA;
 	int _int8Counter3;
 	byte _byte2C0BC;
@@ -197,7 +212,17 @@ private:
 
 	byte _inventory[62];
 	byte _trashbin[62];
-	int _messageType;
+	int _messageType;              // Selected action: 0 take, 1 activate, 2 go to, 3 examine, 4 inventory, 5 options, -1 none
+
+	// Action menu (guess_displayMouseText)
+	int16 _actionMenuY, _actionMenuX;
+	int16 _actionMenuMode;         // 0 normal, 1 inventory object, 2 trash bin
+	int16 _lastActionShown;
+	int16 _hoveredActionBox;
+	Common::String _hotspotName;
+
+	Graphics::Font *_font;
+	bool _ownFont;
 	
 	int skipNoiseInString(byte **bufferPtr);
 	void skipEndOfLine(byte **buffer);
@@ -223,23 +248,43 @@ private:
 	void addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp);
-	void displayExit(int ax, int bx, int cx, int dx, Common::KeyCode key, DisplMessage *message);
+	void displayExit(int ax, int bx, int cx, int dx, byte scancode, DisplMessage *message);
 	void addHotSpotTake(int ax, int bx, int cx, int dx, DisplMessage *message, byte *inventory);
 	void setBackgroundHotspot();
 	void opCopySurface(Graphics::Surface *src, Graphics::Surface *dest);
+	void setCopyRect(int16 y, int16 x, int16 height, int16 width);
+	void parseCopyRect(byte **buffer);
+	void clearDirtyRect();
 	void setSpriteBlitBoundaries(int16 type);
+	bool getSpriteHeader(int16 bank, int16 spriteId, byte **data, int16 &posY, int16 &posX, int16 &height, int16 &width);
 	void blitSpriteCtrlOnSurfaceF(SpriteCtrl * spriteCtrl);
 	void setSpriteCtrlAndBlitOnSurfaceF(int16 ax, int16 bx, int16 cx, uint16 dx);
 	void setSpriteCtrlAndBlitOnSurfaceV(int16 ax, int16 bx, int16 cx, int16 dx);
 	int getRandom(int max);
 	void cleanEvents();
-	void getEvents();
+	void updateTimers();
+	void presentScreen(bool force);
+	void pollInput();
+	bool isAnyKeyPressed() const;
+	static byte keycodeToScancode(Common::KeyCode keycode);
 	void initDisplayMode();
 	void switchSurfaceBuffers();
 	void initMouse(int16 minX, int16 minY, int16 width, int16 height);
 	void setMousePosition(int16 cx, int16 dx);
 	void getMouseStateClipped();
-	void displayMouseText(Common::String message);
+	void displayMouseText(DisplMessage *message);
+	int getNewMessageType(int &hovered);
+	void displayActionString();
+	void closeActionMenu();
+	void setMouseMinMax(int16 minX, int16 minY, int16 width, int16 height);
+	const Graphics::Font *getFont();
+	void fillRect(Graphics::Surface *surface, int16 y, int16 x, int16 height, int16 width, byte color);
+	void blendRect(Graphics::Surface *surface, int16 y, int16 x, int16 height, int16 width);
+	void drawHorLine(Graphics::Surface *surface, int16 y, int16 x, int16 length, byte color);
+	void drawVertLine(Graphics::Surface *surface, int16 y, int16 x, int16 length, byte color);
+	void drawPanelV(int16 y, int16 x, int16 height, int16 width);
+	void drawFrameV(int16 y, int16 x, int16 height, int16 width);
+	void drawCenteredTextV(const Common::String &text, int16 y);
 
 	void sub11104(Graphics::Surface *byteArr, Graphics::Surface *surface);
 	void sub10902();
@@ -301,16 +346,16 @@ private:
 	void opINCRUSTIMGV(byte **buffer);
 	void opINCRUSTIMGF(byte **buffer);
 	void opCOPYVF(byte **buffer);
-	void opCOPYVF(uint16 posX, uint16 posY, uint16 width, uint16 height);
+	void opCOPYVF(int16 y, int16 x, int16 height, int16 width);
 	void opCOPYFV(byte **buffer);
-	void opCOPYFV(uint16 posX, uint16 posY, uint16 width, uint16 height);
+	void opCOPYFV(int16 y, int16 x, int16 height, int16 width);
 	void opCOPYVB(byte **buffer);
-	void opCOPYVB(int minX, int minY, int maxX, int maxY);
+	void opCOPYVB(int16 y, int16 x, int16 height, int16 width);
 	void opCOPYFB(byte **buffer);
-	void opCOPYFB(uint16 posX, uint16 posY, uint16 width, uint16 height);
+	void opCOPYFB(int16 y, int16 x, int16 height, int16 width);
 	void opCOPYBV(byte **buffer);
 	void opCOPYBF(byte **buffer);
-	void opCOPYBF(uint16 posX, uint16 posY, uint16 width, uint16 height);
+	void opCOPYBF(int16 y, int16 x, int16 height, int16 width);
 	void opAFFSPRITEV(byte **buffer);
 	void opAFFSPRITEF(byte **buffer);
 	void opAFFSPRITEF(int ax, int bx, int cx, int dx);

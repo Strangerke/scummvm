@@ -57,13 +57,19 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_curGstPtr = nullptr;
 	_song0 = _song1 = nullptr;
 	_lastFileSize = 0;
-	_mouseCursorVisible = 0;
+	_nativeCallDepth = 0;
 	_word2A302 = nullptr;
 	_backgroundImgPtr = nullptr;
 	_gstEndPtr = nullptr;
 
-	for (int i = 0; i < 128; ++i)
+	for (int i = 0; i < 128; ++i) {
 		_keyPressed[i] = 0;
+		_keyReleasePending[i] = 0;
+	}
+	_keycode = 0;
+	_buttonReleasePending = 0;
+	_lastTimerMillis = _lastPresentMillis = _lastRetraceMillis = _lastYieldMillis = 0;
+	_timerAccum = 0;
 
 	for (int i = 0; i < 63; ++i) {
 		_opcodes[i]._keyword = "";
@@ -106,9 +112,9 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	for (int i = 0; i < 14; ++i)
 		_hardcodedLogic[i] = nullptr;
 
-	_opCopyMinY = _opCopyMinX = 0;
-	_opCopyMaxY = _opCopyMaxX = 0;
-	_surfaceB = nullptr;
+	_opCopyY = _opCopyX = 0;
+	_opCopyHeight = _opCopyWidth = 0;
+	_dirtyY = _dirtyX = _dirtyHeight = _dirtyWidth = 0;
 	_byte1E7EA = 0;
 	_int8Counter3 = 0;
 	_byte2C0BC = 0;
@@ -134,7 +140,9 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_byte1F49D = 0;
 	_word19144 = 0;
 	_word19140 = 0;
-	_blitBoundaryMinX = _blitBoundaryMinY = _blitBoundaryMinX = _blitBoundaryMinX = 0;
+	_blitBoundaryMinX = _blitBoundaryMinY = 0;
+	_blitBoundaryMaxX = 320;
+	_blitBoundaryMaxY = 400;
 
 	_word1913C = false;
 	_boundaryType = 0;
@@ -186,6 +194,7 @@ CastlxEngine::~CastlxEngine() {
 	
 	delete _surfaceF;
 	delete _surfaceV;
+	delete _surfaceB;
 }
 
 uint32 CastlxEngine::getFeatures() const {
@@ -304,9 +313,18 @@ Common::String CastlxEngine::copyBuffer(byte **srcBufferPtr) {
 	return destStr;
 }
 
+/**
+ * @brief Wait for the next vertical retrace (70 Hz on VGA), then show the visible page
+ */
 void CastlxEngine::waitRetrace() {
-	// No longer needed for display quality, replaced by a short delay
-	_system->delayMillis(5);
+	uint32 now = _system->getMillis();
+	uint32 next = _lastRetraceMillis + 14;
+	if (now < next && next - now <= 14)
+		_system->delayMillis(next - now);
+	_lastRetraceMillis = _system->getMillis();
+
+	pollInput();
+	presentScreen(true);
 }
 
 void CastlxEngine::setPartialPalette(byte *palette) {
@@ -315,7 +333,8 @@ void CastlxEngine::setPartialPalette(byte *palette) {
 }
 
 /**
- * @brief Fade from black to _unkPalette2 using _unkPalette3
+ * @brief Fade the current palette (_unkPalette2) to black, using _unkPalette3 (OTEPALETTE)
+ * @note Despite its name, this is a fade out
 */
 void CastlxEngine::fadeInPalette2() {
 	debugC(5, kDebugGraphics, "fadeInPalette2");
@@ -328,15 +347,16 @@ void CastlxEngine::fadeInPalette2() {
 		}
 		waitRetrace();
 		setPartialPalette(_unkPalette3);
-
-		_system->copyRectToScreen((const byte *)_surfaceF->getBasePtr(0, 0), _surfaceF->pitch, 0, 0, 640, 400);
-		_system->updateScreen();
 	}
+
+	for (int i = 0; i < counter; ++i)
+		_unkPalette2[start + i] = 0;
 }
 
 /**
- * @brief Fade palette to back using _unkPalette2
- * @param palPtr 
+ * @brief Fade from black to palPtr, using _unkPalette2 (METPALETTE)
+ * @note Despite its name, this is a fade in
+ * @param palPtr Base of the target palette (the range start is added here)
 */
 void CastlxEngine::fadeOutPalette2(byte *palPtr) {
 	debugC(5, kDebugGraphics, "fadeOutPalette2");
@@ -348,9 +368,6 @@ void CastlxEngine::fadeOutPalette2(byte *palPtr) {
 		}
 		waitRetrace();
 		setPartialPalette(_unkPalette2);
-
-		_system->copyRectToScreen((const byte *)_surfaceF->getBasePtr(0, 0), _surfaceF->pitch, 0, 0, 640, 400);
-		_system->updateScreen();
 	}
 }
 
@@ -376,8 +393,6 @@ void CastlxEngine::loadImgToSurface(byte *imgBuffer, Graphics::Surface *surface)
 			dest[index] = dest[index + 1] = curPtr[y * 320 + x];
 		}
 	}
-
-	_system->copyRectToScreen((uint8 *)surface->getPixels(), surface->pitch, 0, 0, 640, 400);
 }
 
 void CastlxEngine::createTransparencyMapping() {
@@ -442,10 +457,8 @@ void CastlxEngine::sub1228A() {
 }
 
 void CastlxEngine::checkOpenInventory() {
-	warning("checkOpenInventory");
-
-	getEvents();
-	if (_lastEvent.type == Common::EVENT_RBUTTONDOWN || (_lastEvent.type == Common::EVENT_KEYUP && _lastEvent.kbd.keycode == Common::KEYCODE_SPACE))
+	// Right button or space
+	if ((_mouseButtonStatus & 2) || _keyPressed[0x39])
 		sub1228A();
 }
 
@@ -595,12 +608,14 @@ void CastlxEngine::sub1918D(Common::String detail, int16 cx, int16 dx) {
 		font->drawString(_surfaceF, curLine[i], posX, posY + i * font->getFontHeight(), font->getStringWidth(curLine[i]), color);
 	}
 
-	_system->copyRectToScreen((const byte *)_surfaceF->getBasePtr(0, 0), _surfaceF->pitch, 0, 0, 640, 400);
-	_system->updateScreen();
-
 	_word19144 = detail.size() * 16; // Delay added in order to read message
-	
-	_system->delayMillis(2000);
+
+	// Remember the message area (in 320 coordinates) and save it in B, like the original
+	_dirtyY = dx;
+	_dirtyX = cx;
+	_dirtyHeight = lineCtr * font->getFontHeight() + 1;
+	_dirtyWidth = (delta + maxLength + 2 + 1) / 2 + 1;
+	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 }
 
 void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
@@ -613,8 +628,13 @@ void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
 	sub1918D(si, cx, dx);
 	switchSurfaceBuffers();
 	waitRetrace();
-	
+
 	_surfaceF = back;
+
+	// TODO: Temporary, until messages are erased by resetDisplayStringList/sub19306 when they expire
+	uint32 endTime = _system->getMillis() + 2000;
+	while (_system->getMillis() < endTime && !shouldQuit())
+		waitRetrace();
 }
 
 void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message) {
@@ -654,7 +674,8 @@ void CastlxEngine::addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMe
 
 void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp) {
 	warning("addHotspotUseObjectOn");
-	if (!_flagEnableHotspots || (_byte1EFF0 & 0x80))
+	// Only when an inventory object is selected
+	if (!_flagEnableHotspots || !(_byte1EFF0 & 0x80))
 		return;
 
 	if (bp != nullptr) {
@@ -673,7 +694,7 @@ void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx,
 	if (!_unkHotspotVal1 && !_unkHotspotVal2)
 		cx = sub12D4C(message->_field3);
 
-	if (setDisplayStringQueue(message->_field2, cx, dx, message->_detail, bp)) {
+	if (setDisplayStringQueue(message->_field2, cx, dx, message->_detail, message)) {
 		sub1915D(message->_detail, cx, dx);
 		message->_field1 = _word19144 + _int8Counter3;
 		_flagEnableHotspots = false;
@@ -681,10 +702,10 @@ void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx,
 	}
 }
 
-void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, Common::KeyCode key, DisplMessage *message) {
+void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, DisplMessage *message) {
 	warning("STUB - displayExit");
 
-	if ((_lastEvent.type == Common::EVENT_KEYUP && _lastEvent.kbd.keycode == key)) {
+	if (scancode && _keyPressed[scancode]) {
 		sub12CAF();
 		cleanEvents();
 		++message->_field2;
@@ -737,94 +758,158 @@ void CastlxEngine::setBackgroundHotspot() {
 	addHotSpotUseObjectOn(400, 320, 0, 0, &_hotspot2871, nullptr);
 }
 
-void CastlxEngine::opCopySurface(Graphics::Surface *src, Graphics::Surface *dest) {
-	debugC(5, kDebugGraphics, "opCopySurface");
-	byte *srcPtr = (byte *)src->getBasePtr(_opCopyMinX, _opCopyMinY);
-	byte *destPtr = (byte *)dest->getBasePtr(_opCopyMinX, _opCopyMinY);
+void CastlxEngine::setCopyRect(int16 y, int16 x, int16 height, int16 width) {
+	_opCopyY = y;
+	_opCopyX = x;
+	_opCopyHeight = height;
+	_opCopyWidth = width;
+}
 
-	for (int y = _opCopyMinY; y < _opCopyMaxY; ++y) {
-		for (int x = _opCopyMinX; x < _opCopyMaxX; ++x) {
-			int index = y * 640 + x;
-			destPtr[index] = srcPtr[index];
-		}		
-	}	
+/**
+ * @brief Read the Y X HEIGHT WIDTH parameters of a COPYxx opcode
+ */
+void CastlxEngine::parseCopyRect(byte **buffer) {
+	skipNoiseInString(buffer);
+	_opCopyY = parseString(buffer);
+	skipNoiseInString(buffer);
+	_opCopyX = parseString(buffer);
+	skipNoiseInString(buffer);
+	_opCopyHeight = parseString(buffer);
+	skipNoiseInString(buffer);
+	_opCopyWidth = parseString(buffer);
+}
+
+void CastlxEngine::clearDirtyRect() {
+	_dirtyY = _dirtyX = _dirtyHeight = _dirtyWidth = 0;
+}
+
+/**
+ * @brief Copy the _opCopy rectangle (320x400 coordinates) from src to dest
+ * @note Negative positions are clipped like in sub11475. Clipping to the surface is an addition.
+ */
+void CastlxEngine::opCopySurface(Graphics::Surface *src, Graphics::Surface *dest) {
+	debugC(5, kDebugGraphics, "opCopySurface y %d x %d h %d w %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
+
+	if (_opCopyX < 0) {
+		_opCopyWidth += _opCopyX;
+		_opCopyX = 0;
+		if (_opCopyWidth < 0)
+			_opCopyWidth = 1;
+	}
+	if (_opCopyY < 0) {
+		_opCopyHeight += _opCopyY;
+		_opCopyY = 0;
+		if (_opCopyHeight < 0)
+			_opCopyHeight = 1;
+	}
+
+	int maxY = MIN<int>(_opCopyY + _opCopyHeight, 400);
+	int maxX = MIN<int>(_opCopyX + _opCopyWidth, 320);
+	if (maxX <= _opCopyX || maxY <= _opCopyY)
+		return;
+
+	int byteWidth = (maxX - _opCopyX) * 2;
+	for (int y = _opCopyY; y < maxY; ++y)
+		memcpy(dest->getBasePtr(_opCopyX * 2, y), src->getBasePtr(_opCopyX * 2, y), byteWidth);
 }
 
 void CastlxEngine::setSpriteBlitBoundaries(int16 type) {
 	debugC(5, kDebugGraphics, "setSpriteBlitBoundaries");
 
+	if (type == _boundaryType)
+		return;
+
 	switch (type) {
-	case 1:
-		_blitBoundaryMinX = _blitBoundaryMinY = 0;
-		_blitBoundaryMaxX = 640;
+	case 0:
+		_blitBoundaryMinY = 0;
 		_blitBoundaryMaxY = 400;
-		_boundaryType = 0;
-		break;		
-	case 2:
-		_blitBoundaryMinX = _blitBoundaryMinY = 0;
-		_blitBoundaryMaxX = 640;
+		break;
+	case 1:
+		_blitBoundaryMinY = 0;
 		_blitBoundaryMaxY = 152;
-		_boundaryType = 1;
+		break;
+	case 2:
+		_blitBoundaryMinY = 0;
+		_blitBoundaryMaxY = 82;
 		break;
 	case 3:
-		_blitBoundaryMinX = _blitBoundaryMinY = 0;
-		_blitBoundaryMaxX = 640;
-		_blitBoundaryMaxY = 82;
-		_boundaryType = 2;
-		break;
-	case 4:
-		_blitBoundaryMinX = 0;
 		_blitBoundaryMinY = 100;
-		_blitBoundaryMaxX = 640;
 		_blitBoundaryMaxY = 182;
-		_boundaryType = 3;
 		break;
 	default:
-		break;
+		return;
 	}
+	_blitBoundaryMinX = 0;
+	_blitBoundaryMaxX = 320;
+	_boundaryType = type;
 }
 
+/**
+ * @brief Find a sprite in a bank and read its NEXT header (guess_handleNext)
+ * @param data Set to the first pixel byte (planar data, 4 planes of height * width / 4 bytes)
+ * @return false if the sprite has no NEXT header
+ */
+bool CastlxEngine::getSpriteHeader(int16 bank, int16 spriteId, byte **data, int16 &posY, int16 &posX, int16 &height, int16 &width) {
+	byte *bankPtr = _spritePtr[bank - 1];
+	if (!bankPtr)
+		error("getSpriteHeader - sprite bank %d not loaded", bank);
+
+	byte *entry = &bankPtr[8 * (spriteId & 0x7FFF)];
+	// 32-bit offset: low word, then high word
+	uint32 offset = READ_LE_UINT16(entry) + (READ_LE_UINT16(entry + 2) << 16);
+	height = READ_LE_INT16(entry + 4);
+	width = READ_LE_INT16(entry + 6);
+	posY = posX = 0;
+
+	byte *sprite = &bankPtr[offset];
+	*data = sprite;
+	// The bytes are 'TXEN' in the file
+	if (READ_LE_UINT32(sprite) != MKTAG('N', 'E', 'X', 'T'))
+		return false;
+
+	posY = READ_LE_INT16(sprite + 4);
+	posX = READ_LE_INT16(sprite + 6);
+	height = READ_LE_INT16(sprite + 8);
+	width = READ_LE_INT16(sprite + 10);
+	*data = sprite + 12;
+	return true;
+}
+
+/**
+ * @brief Blit a sprite on _surfaceF. Position = SpriteCtrl position + header offset.
+ * @note Only the default (transparent color 0) mode is implemented
+ */
 void CastlxEngine::blitSpriteCtrlOnSurfaceF(SpriteCtrl *spriteCtrl) {
 	debugC(5, kDebugGraphics, "blitSpriteCtrlOnSurfaceF");
 	setSpriteBlitBoundaries(spriteCtrl->_boundaryType);
-	
-	byte *curBankPtr = _spritePtr[spriteCtrl->_spriteBank - 1];
-	uint16 startPos = READ_LE_UINT16(&curBankPtr[8 * spriteCtrl->_spriteId]);
-	uint16 size = READ_LE_UINT16(&curBankPtr[8 * spriteCtrl->_spriteId] + 4) * READ_LE_UINT16(&curBankPtr[8 * spriteCtrl->_spriteId] + 6);
 
-	byte *curSprite = &curBankPtr[startPos];
-	uint32 sign = READ_LE_UINT32(curSprite);
-	if (sign != MKTAG('N', 'E', 'X', 'T'))
-		error("Invalid signature");
+	byte *curPtr;
+	int16 offY, offX, height, width;
+	if (getSpriteHeader(spriteCtrl->_spriteBank, spriteCtrl->_spriteId, &curPtr, offY, offX, height, width)) {
+		spriteCtrl->_param1 += offY;
+		spriteCtrl->_param2 += offX;
+	}
 
-	uint16 posY = READ_LE_UINT32(curSprite + 4);
-	uint16 posX = READ_LE_UINT32(curSprite + 6);
-	uint16 height = READ_LE_UINT32(curSprite + 8);
-	uint16 width = READ_LE_UINT32(curSprite + 10);
+	if (_byte1E7EA)
+		warning("STUB - blitSpriteCtrlOnSurfaceF - blit mode %d", _byte1E7EA);
 
-	// Will be used later for boundaries
-	spriteCtrl->_param1 = posY;
-	spriteCtrl->_param2 = posX;
-	
-	byte *curPtr = curSprite + 12;
+	int16 posY = spriteCtrl->_param1;
+	int16 posX = spriteCtrl->_param2;
+	int planeWidth = width / 4;
 
-	byte *dest = (byte *)_surfaceF->getBasePtr(0, 0);
-	
-	for (int plane = 0; plane != 4; ++plane) {
-		for (int y = 0; y != height; ++y) {
-			for (int x = 0; x != width / 4; ++x) {
-				int dst = 640 * (posY + y) + 4 * (posX / 2 + 2 * x) + plane * 2;
+	for (int plane = 0; plane < 4; ++plane) {
+		for (int y = 0; y < height; ++y) {
+			int destY = posY + y;
+			for (int x = 0; x < planeWidth; ++x) {
 				uint8 c = *curPtr++;
-				if (c)
-					dest[dst + 0] = dest[dst + 1] = c;
+				int destX = posX + 4 * x + plane;
+				if (!c || destY < _blitBoundaryMinY || destY >= _blitBoundaryMaxY || destX < _blitBoundaryMinX || destX >= _blitBoundaryMaxX)
+					continue;
+				byte *dest = (byte *)_surfaceF->getBasePtr(destX * 2, destY);
+				dest[0] = dest[1] = c;
 			}
 		}
 	}
-	
-	_surfaceF->setPixels(dest);
-
-	_system->copyRectToScreen((uint8 *)_surfaceF->getPixels(), _surfaceF->pitch, 0, 0, 640, 400);
-	_system->updateScreen();
 }
 
 // ax = sprite Idx, bx = sprite bank
@@ -852,41 +937,161 @@ int CastlxEngine::getRandom(int max) {
 }
 
 /**
- * @brief Wait until there no useful event
+ * @brief Wait until all mouse buttons and keys are released (guess_cleanEvents)
 */
 void CastlxEngine::cleanEvents() {
-	warning("cleanEvents");
+	debugC(5, kDebugScript, "cleanEvents");
 
-	getRandom(1); // wtf ??
+	do {
+		getRandom(1);
+		pollInput();
+		_system->delayMillis(5);
+	} while ((_mouseButtonStatus || isAnyKeyPressed()) && !shouldQuit());
 
-	for (;;) {
-		_eventMan->pollEvent(_lastEvent);
-		Common::Point mousePos = _eventMan->getMousePos();
-		_mousePosX = CLIP(mousePos.x, _mouseMinX, _mouseMaxX);
-		_mousePosY = mousePos.y;
-
-		if (_lastEvent.type != Common::EVENT_LBUTTONUP && _lastEvent.type != Common::EVENT_KEYUP)
-			break;
-
-		_system->updateScreen();
-		_system->delayMillis(10);
-	}
-	
 	_flagEnableHotspots = 0;
-	
+	_keycode = 0;
 }
 
 /**
- * @brief Set _lastEvent
-*/
-void CastlxEngine::getEvents() {
-	_eventMan->pollEvent(_lastEvent);
-	Common::Point mousePos = _eventMan->getMousePos();
-	_mousePosX = CLIP(mousePos.x, _mouseMinX, _mouseMaxX);
-	_mousePosY = mousePos.y;
+ * @brief Advance the INT 8 counters. The original timer runs at 1193182 / 0x2000 = 145.65 Hz.
+ */
+void CastlxEngine::updateTimers() {
+	uint32 now = _system->getMillis();
+	_timerAccum += (uint64)(now - _lastTimerMillis) * 1193182;
+	_lastTimerMillis = now;
 
+	const uint64 tickUnit = 8192 * 1000;
+	_int8Counter3 += (int)(_timerAccum / tickUnit);
+	_timerAccum %= tickUnit;
+}
+
+/**
+ * @brief Show the visible page (_surfaceV). Unless forced, limited to about 60 frames per second.
+ */
+void CastlxEngine::presentScreen(bool force) {
+	uint32 now = _system->getMillis();
+	if (!force && now - _lastPresentMillis < 16)
+		return;
+
+	_lastPresentMillis = now;
+	_system->copyRectToScreen(_surfaceV->getPixels(), _surfaceV->pitch, 0, 0, 640, 400);
 	_system->updateScreen();
-	_system->delayMillis(10);
+}
+
+/**
+ * @brief Replace the INT 9 and INT 33h polling of the original.
+ * Releases are applied on the next call, so that a short key press is seen at least once.
+ */
+void CastlxEngine::pollInput() {
+	for (int i = 0; i < 128; ++i) {
+		if (_keyReleasePending[i]) {
+			_keyPressed[i] = 0;
+			_keyReleasePending[i] = 0;
+		}
+	}
+	_mouseButtonStatus &= ~_buttonReleasePending;
+	_buttonReleasePending = 0;
+
+	Common::Event event;
+	while (_eventMan->pollEvent(event)) {
+		switch (event.type) {
+		case Common::EVENT_KEYDOWN: {
+			byte scancode = keycodeToScancode(event.kbd.keycode);
+			if (scancode) {
+				_keyPressed[scancode] = 0xFF;
+				_keyReleasePending[scancode] = 0;
+				_keycode = scancode;
+			}
+			break;
+		}
+		case Common::EVENT_KEYUP: {
+			byte scancode = keycodeToScancode(event.kbd.keycode);
+			if (scancode) {
+				_keyReleasePending[scancode] = 1;
+				_keycode = 0;
+			}
+			break;
+		}
+		case Common::EVENT_LBUTTONDOWN:
+			_mouseButtonStatus |= 1;
+			_buttonReleasePending &= ~1;
+			break;
+		case Common::EVENT_LBUTTONUP:
+			_buttonReleasePending |= 1;
+			break;
+		case Common::EVENT_RBUTTONDOWN:
+			_mouseButtonStatus |= 2;
+			_buttonReleasePending &= ~2;
+			break;
+		case Common::EVENT_RBUTTONUP:
+			_buttonReleasePending |= 2;
+			break;
+		default:
+			break;
+		}
+	}
+
+	// Same as guess_getMouseStateClipped: X is halved (320 space), Y is kept even
+	Common::Point mousePos = _eventMan->getMousePos();
+	_mousePosX = CLIP<int16>(mousePos.x, _mouseMinX, _mouseMaxX) >> 1;
+	_mousePosY = CLIP<int16>(mousePos.y, _mouseMinY, _mouseMaxY) & ~1;
+
+	updateTimers();
+	presentScreen(false);
+
+	// Script busy loops (WAIT + JUMP) must not take the whole CPU
+	uint32 now = _system->getMillis();
+	if (now - _lastYieldMillis >= 10) {
+		_lastYieldMillis = now;
+		_system->delayMillis(1);
+	}
+}
+
+bool CastlxEngine::isAnyKeyPressed() const {
+	for (int i = 1; i < 128; ++i) {
+		if (_keyPressed[i])
+			return true;
+	}
+	return false;
+}
+
+/**
+ * @brief Map a ScummVM keycode to a PC set 1 scancode (QWERTY layout), 0 if unused
+ */
+byte CastlxEngine::keycodeToScancode(Common::KeyCode keycode) {
+	static const byte letters[26] = {
+		0x1E, 0x30, 0x2E, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32, // A-M
+		0x31, 0x18, 0x19, 0x10, 0x13, 0x1F, 0x14, 0x16, 0x2F, 0x11, 0x2D, 0x15, 0x2C  // N-Z
+	};
+
+	if (keycode >= Common::KEYCODE_a && keycode <= Common::KEYCODE_z)
+		return letters[keycode - Common::KEYCODE_a];
+	if (keycode >= Common::KEYCODE_1 && keycode <= Common::KEYCODE_9)
+		return 0x02 + (keycode - Common::KEYCODE_1);
+	if (keycode >= Common::KEYCODE_F1 && keycode <= Common::KEYCODE_F10)
+		return 0x3B + (keycode - Common::KEYCODE_F1);
+
+	switch (keycode) {
+	case Common::KEYCODE_0:         return 0x0B;
+	case Common::KEYCODE_ESCAPE:    return 0x01;
+	case Common::KEYCODE_BACKSPACE: return 0x0E;
+	case Common::KEYCODE_TAB:       return 0x0F;
+	case Common::KEYCODE_RETURN:
+	case Common::KEYCODE_KP_ENTER:  return 0x1C;
+	case Common::KEYCODE_LCTRL:
+	case Common::KEYCODE_RCTRL:     return 0x1D;
+	case Common::KEYCODE_LSHIFT:    return 0x2A;
+	case Common::KEYCODE_RSHIFT:    return 0x36;
+	case Common::KEYCODE_LALT:
+	case Common::KEYCODE_RALT:      return 0x38;
+	case Common::KEYCODE_SPACE:     return 0x39;
+	case Common::KEYCODE_UP:        return 0x48;
+	case Common::KEYCODE_LEFT:      return 0x4B;
+	case Common::KEYCODE_RIGHT:     return 0x4D;
+	case Common::KEYCODE_DOWN:      return 0x50;
+	case Common::KEYCODE_DELETE:    return 0x53;
+	default:                        return 0;
+	}
 }
 
 /**
@@ -908,8 +1113,7 @@ void CastlxEngine::initDisplayMode() {
 void CastlxEngine::switchSurfaceBuffers() {
 	debugC(5, kDebugGraphics, "SwitchSurfaceBuffers");
 	SWAP(_surfaceF, _surfaceV);
-	_system->copyRectToScreen((const byte *)_surfaceV->getBasePtr(0, 0), _surfaceV->pitch, 0, 0, 640, 400);
-	_system->updateScreen();
+	presentScreen(true);
 }
 
 /**
@@ -922,11 +1126,15 @@ void CastlxEngine::switchSurfaceBuffers() {
 void CastlxEngine::initMouse(int16 minX, int16 minY, int16 width, int16 height) {
 	_mouseMinX = minX;
 	_mouseMinY = minY;
-	_mouseMaxX = minX + height;
-	_mouseMaxY = minY + width;
+	_mouseMaxX = minX + width;
+	_mouseMaxY = minY + height;
 
+	// The original draws its own cursor (AFFMOUSEV/F). A system cursor with its own palette is used instead,
+	// so that it doesn't depend on the room palette
 	Graphics::Cursor *cursor = Graphics::makeDefaultWinCursor();
 	CursorMan.replaceCursor(cursor);
+	CursorMan.disableCursorPalette(false);
+	CursorMan.showMouse(true);
 	delete cursor;
 }
 
@@ -942,28 +1150,24 @@ void CastlxEngine::setMousePosition(int16 posX, int16 posY) {
 }
 
 void CastlxEngine::getMouseStateClipped() {
-	getEvents();
+	pollInput();
 }
 
 void CastlxEngine::displayMouseText(Common::String message) {
 	warning("STUB - displayMouseText");
 }
 
-void CastlxEngine::sub11104(Graphics::Surface *byteArr, Graphics::Surface *surface) {
-	warning("STUB sub11104 (guess restore surface under mouse cursor)");
+void CastlxEngine::sub11104(Graphics::Surface *src, Graphics::Surface *dest) {
+	// Restore the area under the software cursor. ScummVM uses a hardware cursor, so this is only kept for fidelity
+	opCopySurface(src, dest);
 }
 
 void CastlxEngine::sub10902() {
-	if (_byte1EFF0) {
-		_opCopyMinY = _oldMousePosX;
-		_opCopyMinX = _oldMousePosY;
-		_opCopyMaxY = 11;
-		_opCopyMaxX = 6;
+	if (!_byte1EFF0) {
+		setCopyRect(_oldMousePosY, _oldMousePosX, 11, 6);
 	} else {
-		_opCopyMinY = _oldMousePosX - 1;
-		_opCopyMinX = _oldMousePosY - 1;
-		_opCopyMaxY = 17;
-		_opCopyMaxX = 10;
+		// Bigger cursor when an inventory object is selected
+		setCopyRect(_oldMousePosY - 1, _oldMousePosX - 1, 17, 10);
 	}
 	sub11104(_surfaceB, _surfaceV);
 }
@@ -983,14 +1187,18 @@ void CastlxEngine::sub12CAF() {
 	warning("STUB - sub12CAF");
 }
 
+/**
+ * @brief Show the sprites drawn on F, keeping the last message (dirty rectangle) visible
+ */
 void CastlxEngine::loc12BFA() {
-	// CHECKME: numbers are normally in variables, this is a shortcut
-	opCOPYFB(0, 0, 640, 400);
-	opCOPYVF(0, 0, 640, 400);
+	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
+	opCOPYVF(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 
 	switchSurfaceBuffers();
 	waitRetrace();
-	opCOPYBF(0, 0, 640, 400);
+	opCOPYBF(0, 0, 400, 320);
+	opCOPYVB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
+	clearDirtyRect();
 }
 
 void CastlxEngine::sub12BF7(int idx) {
@@ -1058,16 +1266,14 @@ void CastlxEngine::opOTEPALETTE(int start, int end) {
  * @param buffer
 */
 void CastlxEngine::opMETPALETTE(byte **buffer) {
-	if (_mouseCursorVisible) {
-		warning("opMETPALETTE- missing parameters");
-	} else {
+	if (!_nativeCallDepth) {
 		skipNoiseInString(buffer);
 		_paletteFctStart = parseString(buffer);
 		skipNoiseInString(buffer);
 		_paletteFctCounter = parseString(buffer);
 	}
 	debugC(5, kDebugScript, "opMETPALETTE %d %d", _paletteFctStart, _paletteFctCounter);
-	fadeOutPalette2(&_unkPalette[_paletteFctStart * 3]);
+	fadeOutPalette2(_unkPalette);
 }
 
 /**
@@ -1142,8 +1348,7 @@ void CastlxEngine::opWAIT(byte **buffer) {
 	int target = parseString(buffer);
 
 	if (_int8Counter3 <= target) {
-		debugC(5, kDebugScript, "opWAIT - Condition not met %d > %d", _int8Counter3, target);
-		_int8Counter3 += 10;
+		debugC(9, kDebugScript, "opWAIT - Condition not met %d > %d", _int8Counter3, target);
 		return;
 	}
 
@@ -1218,8 +1423,15 @@ void CastlxEngine::opLOADSPR(int index) {
 void CastlxEngine::opPAUSE(byte **buffer) {
 	skipNoiseInString(buffer);
 	int delay = parseString(buffer);
+	debugC(5, kDebugScript, "opPAUSE %d", delay);
 
-	warning("opPAUSE : TODO implement skippable delay - %d", delay);
+	// Ends after the delay, on a mouse button or on space
+	_int8Counter3 = 0;
+	do {
+		waitRetrace();
+		if (_keyPressed[0x1D] && _keyPressed[0x2E])
+			quitGame();
+	} while (!shouldQuit() && !_mouseButtonStatus && !_keyPressed[0x39] && _int8Counter3 < delay);
 }
 
 /**
@@ -1330,170 +1542,120 @@ void CastlxEngine::opMODEPLAY(byte **buffer) { warning("opMODEPLAY"); }
 void CastlxEngine::opINCRUSTIMGV(byte **buffer) { warning("opINCRUSTIMGV"); }
 void CastlxEngine::opINCRUSTIMGF(byte **buffer) { warning("opINCRUSTIMGF"); }
 /**
- * @brief Opcode: Copy partial surface from surfaceV to surfaceF
- * @param buffer 
-*/
+ * @brief Opcode: Copy a rectangle from surfaceV to surfaceF
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
 void CastlxEngine::opCOPYVF(byte **buffer) {
-	skipNoiseInString(buffer);
-	_opCopyMinY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMinX = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxX = parseString(buffer);
-
-	// Double X
-	_opCopyMinX *= 2;
-	_opCopyMaxX *= 2;
-
-	debugC(5, kDebugScript, "opCOPYVF %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYVF %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
 	opCopySurface(_surfaceV, _surfaceF);
 }
 
-void CastlxEngine::opCOPYVF(uint16 posX, uint16 posY, uint16 width, uint16 height) {
-	_opCopyMinX = posX;
-	_opCopyMinY = posY;
-	_opCopyMaxX = width;
-	_opCopyMaxY = height;
-
-	if (!_opCopyMaxX)
+/**
+ * @brief Native call of COPYVF: same registers as the original (dx = y, cx = x, ax = height, bx = width)
+ * @note A height of 0 does nothing
+ */
+void CastlxEngine::opCOPYVF(int16 y, int16 x, int16 height, int16 width) {
+	setCopyRect(y, x, height, width);
+	if (!height)
 		return;
 
 	opCopySurface(_surfaceV, _surfaceF);
 }
 
 /**
- * @brief Opcode: Copy partial surface from surfaceF to surfaceV
- * @param buffer 
-*/
+ * @brief Opcode: Copy a rectangle from surfaceF to surfaceV
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
 void CastlxEngine::opCOPYFV(byte **buffer) {
-	skipNoiseInString(buffer);
-	_opCopyMinY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMinX = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxX = parseString(buffer);
-
-	// Double X
-	_opCopyMinX *= 2;
-	_opCopyMaxX *= 2;
-
-	debugC(5, kDebugScript, "opCOPYFV %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYFV %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
 	opCopySurface(_surfaceF, _surfaceV);
 }
 
-void CastlxEngine::opCOPYFV(uint16 posX, uint16 posY, uint16 width, uint16 height) {
-	_opCopyMinX = posX;
-	_opCopyMinY = posY;
-	_opCopyMaxX = width;
-	_opCopyMaxY = height;
-
-	if (!_opCopyMaxX)
+/**
+ * @brief Native call of COPYFV: same registers as the original (dx = y, cx = x, ax = height, bx = width)
+ * @note A height of 0 does nothing
+ */
+void CastlxEngine::opCOPYFV(int16 y, int16 x, int16 height, int16 width) {
+	setCopyRect(y, x, height, width);
+	if (!height)
 		return;
 
 	opCopySurface(_surfaceF, _surfaceV);
 }
 
 /**
- * @brief Opcode: Copy partial surface from surfaceV to surfaceB
- * @param buffer 
-*/
+ * @brief Opcode: Copy a rectangle from surfaceV to surfaceB
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
 void CastlxEngine::opCOPYVB(byte **buffer) {
-	skipNoiseInString(buffer);
-	_opCopyMinY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMinX = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxX = parseString(buffer);
-
-	// Double X
-	_opCopyMinX *= 2;
-	_opCopyMaxX *= 2;
-
-	debugC(5, kDebugScript, "opCOPYVB %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
-	opCopySurface(_surfaceV, _surfaceB);
-}
-
-void CastlxEngine::opCOPYVB(int minX, int minY, int maxX, int maxY) {
-	_opCopyMinX = minX;
-	_opCopyMinY = minY;
-	_opCopyMaxX = maxX;
-	_opCopyMaxY = maxY;
-
-	debugC(5, kDebugScript, "opCOPYVB %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYVB %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
 	opCopySurface(_surfaceV, _surfaceB);
 }
 
 /**
- * @brief Opcode: Copy partial surface from surfaceF to surfaceB
- * @param buffer 
-*/
+ * @brief Native call of COPYVB: same registers as the original (dx = y, cx = x, ax = height, bx = width)
+ * @note A height of 0 does nothing
+ */
+void CastlxEngine::opCOPYVB(int16 y, int16 x, int16 height, int16 width) {
+	setCopyRect(y, x, height, width);
+	if (!height)
+		return;
+
+	opCopySurface(_surfaceV, _surfaceB);
+}
+
+/**
+ * @brief Opcode: Copy a rectangle from surfaceF to surfaceB
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
 void CastlxEngine::opCOPYFB(byte **buffer) {
-	skipNoiseInString(buffer);
-	_opCopyMinY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMinX = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxX = parseString(buffer);
-
-	// Double X
-	_opCopyMinX *= 2;
-	_opCopyMaxX *= 2;
-
-	debugC(5, kDebugScript, "opCOPYFB %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYFB %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
 	opCopySurface(_surfaceF, _surfaceB);
 }
 
-void CastlxEngine::opCOPYFB(uint16 posX, uint16 posY, uint16 width, uint16 height) {
-	_opCopyMinX = posX;
-	_opCopyMinY = posY;
-	_opCopyMaxX = width;
-	_opCopyMaxY = height;
-
-	if (!_opCopyMaxX)
+/**
+ * @brief Native call of COPYFB: same registers as the original (dx = y, cx = x, ax = height, bx = width)
+ * @note A height of 0 does nothing
+ */
+void CastlxEngine::opCOPYFB(int16 y, int16 x, int16 height, int16 width) {
+	setCopyRect(y, x, height, width);
+	if (!height)
 		return;
 
 	opCopySurface(_surfaceF, _surfaceB);
 }
 
-void CastlxEngine::opCOPYBV(byte **buffer) { warning("opCOPYBV"); }
+/**
+ * @brief Opcode: Copy a rectangle from surfaceB to surfaceV
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
+void CastlxEngine::opCOPYBV(byte **buffer) {
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYBV %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
+	opCopySurface(_surfaceB, _surfaceV);
+}
 
 /**
- * @brief Opcode: Copy partial surface from surfaceB to surfaceF
- * @param buffer 
-*/
+ * @brief Opcode: Copy a rectangle from surfaceB to surfaceF
+ * @param buffer Script parameters: Y X HEIGHT WIDTH, in 320x400 coordinates
+ */
 void CastlxEngine::opCOPYBF(byte **buffer) {
-	skipNoiseInString(buffer);
-	_opCopyMinY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMinX = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxY = parseString(buffer);
-	skipNoiseInString(buffer);
-	_opCopyMaxX = parseString(buffer);
-
-	// Double X
-	_opCopyMinX *= 2;
-	_opCopyMaxX *= 2;
-
-	debugC(5, kDebugScript, "opCOPYBF %d %d %d %d", _opCopyMinY, _opCopyMinX, _opCopyMaxY, _opCopyMaxX);
+	parseCopyRect(buffer);
+	debugC(5, kDebugScript, "opCOPYBF %d %d %d %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
 	opCopySurface(_surfaceB, _surfaceF);
 }
 
-void CastlxEngine::opCOPYBF(uint16 posX, uint16 posY, uint16 width, uint16 height) {
-	_opCopyMinX = posX;
-	_opCopyMinY = posY;
-	_opCopyMaxX = width;
-	_opCopyMaxY = height;
-
-	if (!_opCopyMaxX)
+/**
+ * @brief Native call of COPYBF: same registers as the original (dx = y, cx = x, ax = height, bx = width)
+ * @note A height of 0 does nothing
+ */
+void CastlxEngine::opCOPYBF(int16 y, int16 x, int16 height, int16 width) {
+	setCopyRect(y, x, height, width);
+	if (!height)
 		return;
 
 	opCopySurface(_surfaceB, _surfaceF);
@@ -1572,9 +1734,9 @@ void CastlxEngine::opGAME(byte **buffer) {
 	warning("opGAME %d", index);
 
 	_flagEnableHotspots = _mouseButtonStatus;
-//	++_mouseCursorVisible;
+	++_nativeCallDepth;
 
-	if (index == 0) {
+	if (index != 0) {
 		resetDisplayStringList();
 		checkOpenInventory();
 	}
@@ -1584,8 +1746,8 @@ void CastlxEngine::opGAME(byte **buffer) {
 	if (index != 0) {
 		handleSoundOff();
 		setBackgroundHotspot();
-		--_mouseCursorVisible;
 	}
+	--_nativeCallDepth;
 }
 void CastlxEngine::opTRANSV(byte **buffer) { warning("opTRANSV"); }
 void CastlxEngine::opTRANSF(byte **buffer) { warning("opTRANSF"); }
@@ -1663,7 +1825,7 @@ void CastlxEngine::loadBackgroundAndSprites() {
 	opOTEPALETTE(0, 256);
 	_filename = Common::String::format("I%02d.IMG", _unkSpriteNumber);
 	opLOADIMG();
-	opCOPYFV(0, 0, 640, 400);
+	opCOPYFV(0, 0, 400, 320);
 	opRAZSPR(1);
 	_filename = Common::String::format("S%02d.SPR", _unkSpriteNumber);
 	opLOADSPR(1);
@@ -1675,32 +1837,19 @@ void CastlxEngine::loadBackgroundAndSprites() {
 	for (int i = 0; i < 3; ++i)
 		_unkPalette[i] = 0;
 
-	_system->getPaletteManager()->setPalette(_unkPalette, 0, 256);
-
-	opCOPYFV(0, 0, 640, 400);
-	_system->copyRectToScreen((const byte *)_surfaceF->getBasePtr(0, 0), _surfaceF->pitch, 0, 0, 640, 400);
-	_system->updateScreen();
+	opCOPYFV(0, 0, 400, 320);
 }
 
+/**
+ * @brief Draw sprite 'param' of bank 1 at its own position on F, then save its area in B
+ */
 void CastlxEngine::sub12BD6(int param) {
-	// CHECKME : This uses index instead of pointer for bx.
 	opAFFSPRITEF(param, 1, 0, 0);
 
-	byte *curBankPtr = _spritePtr[_spriteCtrl._spriteBank - 1];
-	uint16 startPos = READ_LE_UINT16(&curBankPtr[8 * _spriteCtrl._spriteId]);
-	uint16 size = READ_LE_UINT16(&curBankPtr[8 * _spriteCtrl._spriteId] + 4) * READ_LE_UINT16(&curBankPtr[8 * _spriteCtrl._spriteId] + 6);
-
-	byte *curSprite = &curBankPtr[startPos];
-	uint32 sign = READ_LE_UINT32(curSprite);
-	if (sign != MKTAG('N', 'E', 'X', 'T'))
-		error("Invalid signature");
-
-	uint16 posY = READ_LE_UINT32(curSprite + 4);
-	uint16 posX = READ_LE_UINT32(curSprite + 6);
-	uint16 height = READ_LE_UINT32(curSprite + 8);
-	uint16 width = READ_LE_UINT32(curSprite + 10);
-
-	opCOPYFB(posX, posY, width, height);
+	byte *data;
+	int16 posY, posX, height, width;
+	getSpriteHeader(1, param, &data, posY, posX, height, width);
+	opCOPYFB(posY, posX & 0xFFC, height, (width + 7) & 0xFFC);
 }
 
 void CastlxEngine::initRoom00() {
@@ -1718,34 +1867,42 @@ void CastlxEngine::initRoom00() {
 	displayInfoMessage(&_infoC068, 92, 250);
 	_displayMessageRect = 0;
 
-	do {
-		getEvents();
-		
-		if (_lastEvent.type == Common::EVENT_KEYUP && (_lastEvent.kbd.keycode == Common::KEYCODE_o || _lastEvent.kbd.keycode == Common::KEYCODE_y)) {
+	// 0x18 = O, 0x15 = Y (addition), 0x31 = N
+	for (;;) {
+		waitRetrace();
+		if (shouldQuit())
+			return;
+		if (_keyPressed[0x18] || _keyPressed[0x15]) {
 			cleanEvents();
 			sub12CAF();
 			return;
 		}
-	} while (!(_lastEvent.type == Common::EVENT_KEYUP && _lastEvent.kbd.keycode == Common::KEYCODE_n));
+		if (_keyPressed[0x31])
+			break;
+	}
 
 	displayInfoMessage(&_infoC0DA, 68, 200);
 	cleanEvents();
 
-	// TODO = check int8Counter3 + key pressed
+	int endTime = _int8Counter3 + 750;
+	_keycode = 0;
+	while (!_keycode && _int8Counter3 <= endTime && !shouldQuit())
+		waitRetrace();
 
 	sub12CAF();
 	handleExitRoom();
 	fadeInPalette2();
 
-	error("TODO exit game");
+	quitGame();
 }
 
 void CastlxEngine::initRoom01() {
 	debugC(5, kDebugScript, "STUB initRoom01");
-	if (!_flagUseTit)
+	// The sprites show the state after the action (tit pressed, seeds taken)
+	if (_flagUseTit)
 		sub12BD6(1);
 
-	if (!_flagTakeSeed)
+	if (_flagTakeSeed)
 		sub12BD6(2);
 
 	loc12BFA();
@@ -1756,9 +1913,9 @@ void CastlxEngine::initRoom01() {
 
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
 	opTRANSPARENCE(nullptr);
-	opCOPYVB(0, 0, 640, 400);
-	opCOPYVF(0, 0, 640, 400);
-	_int8Counter3 = 0;	
+	opCOPYVB(0, 0, 400, 320);
+	opCOPYVF(0, 0, 400, 320);
+	_int8Counter3 = 0;
 }
 
 void CastlxEngine::initRoom02() { warning("STUB initRoom02"); }
@@ -2006,11 +2163,11 @@ void CastlxEngine::hlGate() {
 	if (!_flagUseTit) {
 		_unkHotspotVal1 = 98;
 		_unkHotspotVal2 = 87;
-		displayExit(36, 13, 176, 242, Common::KEYCODE_UP, &_hotspot2B8A);
+		displayExit(36, 13, 176, 242, 0x48, &_hotspot2B8A); // Up arrow
 	} else {
 		_unkHotspotVal1 = 98;
 		_unkHotspotVal2 = 87;
-		displayExit(36, 13, 176, 242, Common::KEYCODE_UP, &_hotspot2C1A);
+		displayExit(36, 13, 176, 242, 0x48, &_hotspot2C1A); // Up arrow
 		if (_hotspot2C1A._field2) {
 			_hotspot2C1A._field2 = 0;
 			goRoom(2);
@@ -2084,10 +2241,10 @@ void CastlxEngine::hlGate() {
 	addHotSpotLook(43, 18, 231, 236, &_hotspot2DBA);
 	_unkHotspotVal1 = 0;
 	_unkHotspotVal2 = 0;
-	displayExit(35, 19, 114, 244, Common::KEYCODE_INVALID, &_hotspot2DBA);
+	displayExit(35, 19, 114, 244, 0, &_hotspot2DBA);
 	_unkHotspotVal1 = 0;
 	_unkHotspotVal2 = 0;
-	displayExit(43, 18, 231, 236, Common::KEYCODE_INVALID, &_hotspot2DBA);
+	displayExit(43, 18, 231, 236, 0, &_hotspot2DBA);
 	setBackgroundHotspot();
 }
 
@@ -2136,7 +2293,7 @@ void CastlxEngine::loadGst(int fileNumber) {
 	word1E7D9 = _guess_postGstSegment;
 */
 	setDisplayStringQueueIdTo0();
-	_mouseCursorVisible = false;
+	_nativeCallDepth = 0;
 
 	_label._keyword = "";
 	_label._gstLabelPtr = nullptr;
@@ -2146,15 +2303,11 @@ void CastlxEngine::loadGst(int fileNumber) {
 
 void CastlxEngine::checkExit() {
 	debugC(9, kDebugScan, "checkExit");
-	getEvents();
+	pollInput();
 
-	if (!(_lastEvent.type == Common::EVENT_KEYUP && _lastEvent.kbd.hasFlags(Common::KBD_CTRL)))
-		return;
-	
-	if (_lastEvent.kbd.keycode == Common::KEYCODE_c || _lastEvent.kbd.keycode == Common::KEYCODE_x)
-		error("TODO: checkExit - Exit game");
-
-	// The original game also check for ctrl-alt-del
+	// Ctrl-C quits. The original also reboots on Ctrl-Alt-Del, not reproduced.
+	if (_keyPressed[0x1D] && _keyPressed[0x2E])
+		quitGame();
 }
 
 void CastlxEngine::sub1024E() {
@@ -2165,7 +2318,7 @@ void CastlxEngine::sub1024E() {
 }
 
 void CastlxEngine::handleGst(byte **buffer) {
-	while (_curGstPtr < _gstEndPtr) {
+	while (_curGstPtr < _gstEndPtr && !shouldQuit()) {
 		byte curByte = *_curGstPtr;
 		if (!curByte)
 			break;
@@ -2424,7 +2577,8 @@ Common::Error CastlxEngine::run() {
 	initHardcodedLogic();
 	
 	initMouse(0, 0, 629, 399);
-	setMousePosition(640, 100);
+	setMousePosition(320, 200);
+	_lastTimerMillis = _lastPresentMillis = _lastRetraceMillis = _lastYieldMillis = _system->getMillis();
 	initDisplayMode();
 	
 	/*
@@ -2442,33 +2596,8 @@ Common::Error CastlxEngine::run() {
 	cleanEvents();
 	_int8Counter3 = 0;
 
+	// The original quits when the end of the current script is reached
 	handleGst(&_word2A302);
-	
-	// Draw a series of boxes on screen as a sample
-	for (int i = 0; i < 120; ++i)
-		_screen->frameRect(Common::Rect(i, i, 640 - i, 400 - i), i);
-	_screen->update();
-
-	// Simple event handling loop
-	byte pal[256 * 3] = { 0 };
-	Common::Event e;
-	int offset = 0;
-
-	while (!shouldQuit()) {
-		while (g_system->getEventManager()->pollEvent(e)) {
-		}
-
-		// Cycle through a simple palette
-		++offset;
-		for (int i = 0; i < 256; ++i)
-			pal[i * 3 + 1] = (i + offset) % 256;
-		g_system->getPaletteManager()->setPalette(pal, 0, 256);
-		_screen->update();
-
-		// Delay for a bit. All events loops should have a delay
-		// to prevent the system being unduly loaded
-		g_system->delayMillis(10);
-	}
 
 	return Common::kNoError;
 }
