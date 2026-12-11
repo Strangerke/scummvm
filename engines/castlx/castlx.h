@@ -37,6 +37,7 @@
 namespace Castlx {
 
 class CastlxEngine;
+class Sound;
 struct CastlxGameDescription;
 
 // struc_displayStringList: messages currently displayed
@@ -272,6 +273,8 @@ private:
 	byte *_curGstPtr;
 	byte *_song0;
 	byte *_song1;
+	uint32 _song0Size, _song1Size;
+	Sound *_sound;
 	int _lastFileSize;
 	DisplayStringQueue _displayStringList[5];
 	bool _roomChanged;         // Set by goRoom, stops the current room logic
@@ -320,14 +323,13 @@ private:
 	int _int8Counter3;
 	int _int8SlowCounter2;          // +1 every 3 timer ticks
 	uint32 _tickCount;
-	byte _byte2C0BC;
-	byte _activeSoundFl;
-	int16 _word2C0A8;
-	int16 _word2C0AA[8];
-	byte _byte2C0BE;
-	byte _byte2C0F3;
+	byte _musicStarted;             // Set once the first music has been started
+	byte _soundDisabled;            // Toggled with F10
+	int16 _songIndex;               // Song file being played: 0 = SONG0.OUT, 1 = SONG1.OUT
+	byte _musicActive;              // The timer interrupt runs the sound driver
+	byte _musicStopped;
 	int16 _roomFileNumber;          // Number used in Ixx.IMG and Sxx.SPR
-	byte _byte2C0BF;
+	byte _soundDevice;             // Returned by the driver init: 0 = PC speaker, 1 = AdLib, 2 = MPU-401
 	byte _displayMessageRect;
 
 	int16 _hotspotX, _hotspotY;
@@ -354,6 +356,8 @@ private:
 	DisplMessage _txtNothingHappens;
 	DisplMessage _txtTooManyObjects;
 	DisplMessage _txtCannotGo;
+	DisplMessage _txtSoundOff;
+	DisplMessage _txtSoundOn;
 	// Room 00: age check
 	DisplMessage _r00InfoAgeQuestion;
 	DisplMessage _r00InfoTooYoung;
@@ -829,7 +833,7 @@ private:
 	void examineInventoryObject(int objectId);
 	void showObjectImage(int image);
 	void checkOpenInventory();
-	void handleSoundOff();
+	void handleSoundOnOff();
 	bool checkHotspot(int ax, int bx, int cx, int dx);
 	bool setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::String message, DisplMessage *bp);
 	void pickMessagePosition(int16 width, int16 &y, int16 &x);
@@ -919,7 +923,7 @@ private:
 	void eraseAllMessages();
 	void showFrame();
 	void drawRoomSpriteAndShow(int idx);
-	void unkSoundFct(int idx);
+	void playSoundEffect(int id);
 	void goRoom(int id);
 
 	
@@ -997,14 +1001,9 @@ private:
 	void opTRANSF(byte **buffer);
 	void opTRANSPARENCE(byte **buffer);
 
-	void handleExitRoom();
-	byte sub1DF1D(int param1);
-	byte sub1DFD0(int param1, int param2);
-	byte sub1DF8F();
-	byte sub1DFC0(int param1, int param2, int param3);
-	byte sub1DFDD(int param1, int param2, int param3);
-	byte sub1E01E();
-	byte sub1E033(int type, int param1, int param2, int param3);
+	void stopMusic();
+	void startMusic(int songIndex);
+	void setMusicActive(byte active);
 	void loadBackgroundAndSprites();
 	void drawRoomSprite(int param);
 

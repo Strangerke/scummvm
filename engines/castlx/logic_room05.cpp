@@ -155,7 +155,7 @@ void CastlxEngine::hlDiningRoom() {
 		addHotSpotUse(71, 39, 175, 49, &_r05UsePainting);
 		_flags[kFlagPaintingMoved] |= _r05UsePainting._shownCount;
 		if (_flags[kFlagPaintingMoved]) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			drawRoomSpriteAndShow(3);
 		} else {
 			hidden = true;
@@ -174,7 +174,7 @@ void CastlxEngine::hlDiningRoom() {
 			_flags[kFlagOpenSafe] |= _r05UseOnSafe._shownCount;
 			open = _flags[kFlagOpenSafe] != 0;
 			if (open)
-				unkSoundFct(13);
+				playSoundEffect(13);
 		}
 
 		if (open && !_flags[kFlagGetMessageFragment]) {
@@ -211,7 +211,7 @@ void CastlxEngine::hlDiningRoom() {
  * @brief Candles lit: the room fills with smoke, then Maeva appears
  */
 void CastlxEngine::candelabraVision() {
-	unkSoundFct(6);
+	playSoundEffect(6);
 	drawRoomSprite(0);
 	drawRoomSprite(1);
 	drawRoomSprite(5);

@@ -92,7 +92,7 @@ void CastlxEngine::hlBedroom1() {
 		_flags[kFlagUsePerfumeOnBulb] |= _r11UseOnLamp._shownCount;
 		if (_flags[kFlagUsePerfumeOnBulb]) {
 			_inventory[0x35] = 0;
-			unkSoundFct(9);
+			playSoundEffect(9);
 			drawRoomSpriteAndShow(2);
 			waitForClick();
 			drawRoomSprite(5);

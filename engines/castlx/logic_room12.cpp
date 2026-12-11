@@ -58,7 +58,7 @@ void CastlxEngine::hlBedroom2() {
 		addHotSpotUse(185, 30, 116, 98, &_r12UseDoor);
 		_flags[kFlagSlightlyOpenDoor] |= _r12UseDoor._shownCount;
 		if (_flags[kFlagSlightlyOpenDoor]) {
-			unkSoundFct(10);
+			playSoundEffect(10);
 			drawRoomSprite(0);
 			if (_flags[kFlagGiveSilkOutfit])
 				drawRoomSprite(3);
@@ -70,7 +70,7 @@ void CastlxEngine::hlBedroom2() {
 		addHotSpotUse(185, 30, 116, 98, &_r12UseDoor_2);
 		_flags[kFlagCompletelyOpenDoor] |= _r12UseDoor_2._shownCount;
 		if (_flags[kFlagCompletelyOpenDoor]) {
-			unkSoundFct(10);
+			playSoundEffect(10);
 			drawRoomSprite(1);
 			drawRoomSprite(5);
 			if (_flags[kFlagGiveSilkOutfit])
@@ -100,7 +100,7 @@ void CastlxEngine::hlBedroom2() {
 		addHotSpotLook(300, 70, 160, 27, &_r12LookWardrobe);
 		_flags[kFlagOpenWardrobe] |= _r12UseWardrobe._shownCount;
 		if (_flags[kFlagOpenWardrobe]) {
-			unkSoundFct(10);
+			playSoundEffect(10);
 			drawRoomSpriteAndShow(2);
 		}
 	} else {

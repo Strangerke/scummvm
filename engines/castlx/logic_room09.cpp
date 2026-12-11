@@ -67,12 +67,12 @@ void CastlxEngine::hlMaevaRoom() {
 		hung = _flags[kFlagPutPaintingsOnWall] != 0;
 		if (hung) {
 			_flags[kCounterUnknown]++;
-			unkSoundFct(7);
+			playSoundEffect(7);
 			_inventory[0x11] = 0;
 			drawRoomSpriteAndShow(8);
 			waitForClick();
 			playMissionSong();
-			unkSoundFct(6);
+			playSoundEffect(6);
 			maevaPaintingAnimation();
 			eraseAllMessages();
 			displayInfoMessage(&_r09InfoMaeva, 80, 300);

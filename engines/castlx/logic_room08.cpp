@@ -63,7 +63,7 @@ void CastlxEngine::hlLibrary() {
 				_flags[kFlagUseStatueHead] |= _r08UseBustHead._shownCount;
 				headTurned = _flags[kFlagUseStatueHead] != 0;
 				if (headTurned) {
-					unkSoundFct(3);
+					playSoundEffect(3);
 					drawRoomSprite(0);
 					drawRoomSpriteAndShow(7);
 				}
@@ -77,7 +77,7 @@ void CastlxEngine::hlLibrary() {
 					addHotSpotUse(42, 40, 29, 358, &_r08UseTrapdoor);
 					_flags[kFlagUseBulb] |= _r08UseTrapdoor._shownCount;
 					if (_flags[kFlagUseBulb]) {
-						unkSoundFct(3);
+						playSoundEffect(3);
 						_inventory[0x19] = 1;
 					}
 				}
@@ -121,7 +121,7 @@ void CastlxEngine::hlLibrary() {
 		if (_flags[kCounterHearMaevaVoice2]) {
 			hideInfoMessage(&_r08InfoVoice);
 			playMissionSong();
-			unkSoundFct(6);
+			playSoundEffect(6);
 			revealSprite(1);
 			waitForClick();
 			drawRoomSprite(5);
@@ -200,7 +200,7 @@ void CastlxEngine::hlLibrary() {
 		_msgPosX = 90;
 		addHotSpotUse(82, 26, 68, 201, &_r08UseStepladder_2);
 		if (_r08UseStepladder_2._shownCount) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			drawRoomSpriteAndShow(2);
 			gameOver();
 			return;
@@ -252,7 +252,7 @@ void CastlxEngine::hlLibrary() {
 		_flags[kFlagOpenBuffet] |= _r08UseOnSideboard._shownCount;
 		open = _flags[kFlagOpenBuffet] != 0;
 		if (open) {
-			unkSoundFct(12);
+			playSoundEffect(12);
 			_inventory[0x3C] = 0;
 		}
 	}
@@ -290,7 +290,7 @@ void CastlxEngine::hlLibrary() {
 		addHotSpotLook(70, 6, 246, 248, &_r08LookLectern);
 		_flags[kFlagGetParchment] |= _r08LookLectern._shownCount;
 		if (_flags[kFlagGetParchment]) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			drawRoomSpriteAndShow(3);
 			_inventory[0x32] = 1;
 			waitForClick();
@@ -309,7 +309,7 @@ void CastlxEngine::hlLibrary() {
 	_msgPosX = 160;
 	addHotSpotLook(136, 110, 0, 0, &_r08LookBookcase);
 	if (_r08LookBookcase._shownCount) {
-		unkSoundFct(5);
+		playSoundEffect(5);
 		drawRoomSpriteAndShow(8);
 		waitForClick();
 		drawRoomSpriteAndShow(9);
@@ -333,7 +333,7 @@ void CastlxEngine::hlLibrary() {
 	_msgPosX = 16;
 	addHotSpotLook(310, 90, 215, 0, &_r08LookBookcase_2);
 	if (_r08LookBookcase_2._shownCount) {
-		unkSoundFct(5);
+		playSoundEffect(5);
 		drawRoomSpriteAndShow(10);
 		waitForClick();
 		drawRoomSpriteAndShow(11);

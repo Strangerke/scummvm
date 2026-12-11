@@ -61,7 +61,7 @@ void CastlxEngine::initRoom00() {
 		waitRetrace();
 
 	eraseAllMessages();
-	handleExitRoom();
+	stopMusic();
 	fadeInPalette2();
 
 	quitGame();
@@ -75,19 +75,10 @@ void CastlxEngine::hlInit() {
 		initRoom00();
 		return;
 	case 100:
-		if (!_byte2C0BC || !_activeSoundFl) {
-			_word2C0A8 = 0;
-			// the rest is part of a function
-			handleExitRoom();
-			sub1E033(1, 0, 0, _word2C0AA[_word2C0A8]);
-			sub1E033(3, 0, 0x80, 0x2800);
-			_byte2C0BE = 1;
-			_byte2C0BC = 1;
-		}
-		_byte2C0F3 = 0;
+		startMusic(0);
 		return;
 	case 101:
-		handleExitRoom();
+		stopMusic();
 		return;
 	default:
 		break;

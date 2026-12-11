@@ -21,7 +21,8 @@ MODULE_OBJS = \
 	logic_room12.o \
 	logic_room13.o \
 	messages.o \
-	metaengine.o
+	metaengine.o \
+	sound.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_CASTLX), DYNAMIC_PLUGIN)

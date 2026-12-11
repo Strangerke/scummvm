@@ -114,7 +114,7 @@ void CastlxEngine::hlLivingRoom() {
 				_flags[kFlagStartVCR] |= _r06UseOnVcr._shownCount;
 				if (_flags[kFlagStartVCR]) {
 					_inventory[0x1B] = 0;
-					unkSoundFct(7);
+					playSoundEffect(7);
 					drawRoomSpriteAndShow(13);
 				}
 			}
@@ -144,7 +144,7 @@ void CastlxEngine::hlLivingRoom() {
 			addHotSpotUse(62, 51, 11, 338, &_r06UseBook);
 			_flags[kFlagOpenFakeBook] |= _r06UseBook._shownCount;
 			if (_flags[kFlagOpenFakeBook]) {
-				unkSoundFct(5);
+				playSoundEffect(5);
 				_inventory[0x1B]++;
 				drawRoomSpriteAndShow(5);
 				waitForClick();
@@ -209,7 +209,7 @@ void CastlxEngine::hlLivingRoom() {
 			if (_flags[kFlagTakeDictionnaries]) {
 				_inventory[0x2C]++;
 				_inventory[0x2D]++;
-				unkSoundFct(5);
+				playSoundEffect(5);
 				drawRoomSpriteAndShow(0);
 			}
 		}
@@ -236,7 +236,7 @@ void CastlxEngine::hlLivingRoom() {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(60, 41, 243, 68, &_r06UsePainting);
 		if (_r06UsePainting._shownCount) {
-			unkSoundFct(7);
+			playSoundEffect(7);
 			_flags[kFlagFixPainting] = 1;
 		}
 	}
@@ -253,7 +253,7 @@ void CastlxEngine::hlLivingRoom() {
 		_msgPosX = 50;
 		addHotSpotUseObjectOn(32, 16, 244, 155, &_r06UseOnClock, &_inventory[0x34]);
 		if (_r06UseOnClock._shownCount) {
-			unkSoundFct(0);
+			playSoundEffect(0);
 			_flags[kFlagUseClock] = 1;
 			_defineArray[7]._value = 1;
 			drawRoomSpriteAndShow(7);
@@ -278,7 +278,7 @@ void CastlxEngine::hlLivingRoom() {
 		displayExit(93, 41, 263, 217, 0x4D, &_r06ExitHearth); // Right arrow
 		if (_r06ExitHearth._shownCount) {
 			_r06ExitHearth._shownCount = 0;
-			unkSoundFct(3);
+			playSoundEffect(3);
 			cleanEvents();
 			goRoom(7);
 			return;

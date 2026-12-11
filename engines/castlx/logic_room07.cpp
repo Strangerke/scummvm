@@ -123,7 +123,7 @@ void CastlxEngine::hlDungeon() {
 			_flags[kFlagUseDildo] |= _r07UseStrapOn_2._shownCount;
 			if (_flags[kFlagUseDildo]) {
 				playMissionSong();
-				unkSoundFct(13);
+				playSoundEffect(13);
 				drawRoomSprite(16);
 				drawRoomSpriteAndShow(17);
 			}
@@ -144,7 +144,7 @@ void CastlxEngine::hlDungeon() {
 	displayExit(133, 40, 27, 213, 0x4B, &_r07ExitSecretPassage); // Left arrow
 	if (_r07ExitSecretPassage._shownCount) {
 		_r07ExitSecretPassage._shownCount = 0;
-		unkSoundFct(3);
+		playSoundEffect(3);
 		goRoom(6);
 		return;
 	}

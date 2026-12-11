@@ -20,6 +20,7 @@
  */
 
 #include "castlx/castlx.h"
+#include "castlx/sound.h"
 #include "castlx/detection.h"
 #include "castlx/console.h"
 #include "castlx/fonts.h"
@@ -56,6 +57,8 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_gstPtr = nullptr;
 	_curGstPtr = nullptr;
 	_song0 = _song1 = nullptr;
+	_song0Size = _song1Size = 0;
+	_sound = new Sound();
 	_lastFileSize = 0;
 	_nativeCallDepth = 0;
 	_word2A302 = nullptr;
@@ -117,19 +120,17 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_dirtyY = _dirtyX = _dirtyHeight = _dirtyWidth = 0;
 	_blitOpaqueOnce = 0;
 	_int8Counter3 = 0;
-	_byte2C0BC = 0;
-	_activeSoundFl = 0;
-	_word2C0A8 = 0;
-	for (int i = 0; i < 8; ++i)
-		_word2C0AA[i] = 0;
-	_byte2C0BE = 0;
-	_byte2C0F3 = 0;
+	_musicStarted = 0;
+	_soundDisabled = 0;
+	_songIndex = 0;
+	_musicActive = 0;
+	_musicStopped = 0xFF;
 	_roomFileNumber = 0;
 	_displayMessageRect = 0;
 	
 	for (int i = 0; i < 256; ++i)
 		_blending1Map[i] = 0;
-	_byte2C0BF = 0;
+	_soundDevice = 0;
 
 	_hotspotX = _hotspotY = 0;
 	_hotspotWidth = _hotspotHeight = 0;
@@ -184,6 +185,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 CastlxEngine::~CastlxEngine() {
 	delete _screen;
 	delete[] _gstPtr;
+	delete _sound;
 	delete[] _song0;
 	delete[] _song1;
 	delete[] _backgroundImgPtr;
@@ -333,8 +335,40 @@ void CastlxEngine::loadImgFile(Common::String &filename) {
 	_backgroundImgPtr = loadFile(filename);
 }
 
-void CastlxEngine::handleSoundOff() {
-	debugC(9, kDebugScript, "STUB - handleSoundOff");
+/**
+ * @brief F10 switches the music and the sound effects off or on
+ */
+void CastlxEngine::handleSoundOnOff() {
+	if (!_keyPressed[0x44])
+		return;
+
+	eraseAllMessages();
+	_blendingCol1[0] = 200;
+	_blendingCol1[1] = 0;
+	_blendingCol1[2] = 0;
+	createTransparencyMapping();
+
+	_soundDisabled = (_soundDisabled + 1) & 1;
+	stopMusic();
+	if (_soundDisabled) {
+		displayInfoMessage(&_txtSoundOff, 90, 150);
+	} else {
+		// The music restarts when the next room starts
+		setMusicActive(0);
+		displayInfoMessage(&_txtSoundOn, 90, 150);
+	}
+
+	cleanEvents();
+	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
+	createTransparencyMapping();
+
+	int endTime = _int8Counter3 + 750;
+	_keycode = 0;
+	while (!_mouseButtonStatus && !_keycode && _int8Counter3 <= endTime && !shouldQuit())
+		waitRetrace();
+
+	eraseAllMessages();
+	cleanEvents();
 }
 
 int CastlxEngine::getRandom(int max) {
@@ -559,8 +593,12 @@ void CastlxEngine::waitSlowTicks(int count) {
 		waitRetrace();
 }
 
-void CastlxEngine::unkSoundFct(int idx) {
-	warning("STUB - unkSoundFct");
+/**
+ * @brief Play a sound effect of the song file being played.
+ * The original tests the sound flags but never acts on them, so effects are played even with the sound off
+ */
+void CastlxEngine::playSoundEffect(int id) {
+	_sound->playEffect(id, 0x80, 1);
 }
 
 /**
@@ -1142,7 +1180,7 @@ void CastlxEngine::opGAME(byte **buffer) {
 	}
 
 	if (index != 0) {
-		handleSoundOff();
+		handleSoundOnOff();
 		setBackgroundHotspot();
 	}
 	--_nativeCallDepth;
@@ -1179,57 +1217,36 @@ void CastlxEngine::opTRANSPARENCE(byte **buffer) {
 	createTransparencyMapping();
 }
 
-void CastlxEngine::handleExitRoom() {
-	warning("STUB handleExitRoom");
+/**
+ * @brief Stop the music channels. Sound effects keep playing
+ */
+void CastlxEngine::stopMusic() {
+	if (_soundDevice && _musicActive)
+		_sound->control(0, 0x40, 0);
+	_musicStopped = 0xFF;
 }
 
-byte CastlxEngine::sub1DF1D(int param1) {
-	warning("STUB - sub1DF1D %d (sound?)", param1);
-	return 0;
-}
-
-byte CastlxEngine::sub1DFD0(int param1, int param2) {
-	warning("STUB - sub1DFD0 %d %d (sound?)", param1, param2);
-	return 0;
-}
-
-byte CastlxEngine::sub1DF8F() {
-	warning("STUB - sub1DF8F (sound?)");
-	return 0;
-}
-
-byte CastlxEngine::sub1DFC0(int param1, int param2, int param3) {
-	warning("STUB - sub1DFC0 %d %d %d (sound?)", param1, param2, param3);
-	return 0;
-}
-
-byte CastlxEngine::sub1DFDD(int param1, int param2, int param3) {
-	warning("STUB - sub1DFDD %d %d %d (sound?)", param1, param2, param3);
-	return 0;
-}
-
-byte CastlxEngine::sub1E01E() {
-	warning("STUB - sub1E01E (sound?)");
-	return 0;
-}
-
-byte CastlxEngine::sub1E033(int type, int param1, int param2, int param3) {
-	switch (type) {
-	case 0:
-		return sub1DF1D(param1);
-	case 1:
-		return sub1DFD0(param1, param2);		
-	case 2:
-		return sub1DF8F();
-	case 3:
-		return sub1DFC0(param1, param2, param3);
-	case 4:
-		return sub1DFDD(param1, param2, param3);
-	case 5:
-		return sub1E01E();
-	default:
-		error("sub1E033 - unexpected type");
+/**
+ * @brief Start a song file from its first song, unless the sound was switched off after the first music
+ */
+void CastlxEngine::startMusic(int songIndex) {
+	if (!_musicStarted || !_soundDisabled) {
+		_songIndex = songIndex;
+		stopMusic();
+		if (songIndex == 0)
+			_sound->loadSong(_song0, _song0Size, 0);
+		else
+			_sound->loadSong(_song1, _song1Size, 0);
+		_sound->control(0, 0x80, 0x2800);
+		setMusicActive(1);
+		_musicStarted = 1;
 	}
+	_musicStopped = 0;
+}
+
+void CastlxEngine::setMusicActive(byte active) {
+	_musicActive = active;
+	_sound->setActive(active != 0);
 }
 
 void CastlxEngine::initOpcodes() {
@@ -1642,12 +1659,14 @@ Common::Error CastlxEngine::run() {
 	sub1AC99();
 	*/
 
-	_byte2C0BF = sub1E033(0, 0, -1,-1);
-	
+	_soundDevice = _sound->init();
+
 	Common::String filename = "SONG0.OUT";
 	_song0 = loadFile(filename);
+	_song0Size = _lastFileSize;
 	filename = "SONG1.OUT";
 	_song1 = loadFile(filename);
+	_song1Size = _lastFileSize;
 
 	// If a savegame was selected from the launcher, start in its room
 	int saveSlot = ConfMan.getInt("save_slot");

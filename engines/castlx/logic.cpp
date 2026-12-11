@@ -961,7 +961,7 @@ void CastlxEngine::eraseAllMessages() {
  * @brief Load another room script. The original jumps back to the interpreter loop, dropping the native call stack
  */
 void CastlxEngine::goRoom(int id) {
-	handleExitRoom();
+	stopMusic();
 	loadGst(id);
 	cleanEvents();
 	_int8Counter3 = 0;
@@ -1018,7 +1018,7 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
  * @brief The palette fades to red and grey, then the game restarts
  */
 void CastlxEngine::gameOver() {
-	unkSoundFct(15);
+	playSoundEffect(15);
 	fadeToRedPalette();
 	waitForClick();
 	resetGameState();

@@ -75,7 +75,7 @@ void CastlxEngine::hlCellar() {
 		addHotSpotLook(32, 27, 89, 213, &_r04LookPillar_3);
 		_flags[kFlagLookCircuitBreaker] |= _r04LookPillar_3._shownCount;
 		if (_r04UseLever._shownCount || _r04UseLever_2._shownCount) {
-			unkSoundFct(7);
+			playSoundEffect(7);
 			_defineArray[13]._value = (_defineArray[13]._value + 1) & 1;
 			waitForClick();
 			cleanEvents();
@@ -124,7 +124,7 @@ void CastlxEngine::hlCellar() {
 			_msgPosY = _msgPosX = 0;
 			addHotSpotUse(32, 12, 233, 229, &_r04UseElectricBox);
 			if (_r04UseElectricBox._shownCount) {
-				unkSoundFct(7);
+				playSoundEffect(7);
 				_flags[kStatusElectricLever] = (_flags[kStatusElectricLever] + 1) & 1;
 				if (!_flags[kStatusElectricLever]) {
 					drawRoomSpriteAndShow(1);
@@ -178,7 +178,7 @@ void CastlxEngine::hlCellar() {
 		addHotSpotTake(122, 24, 117, 224, &_r04TakeLadder_2, &_inventory[5]);
 		_flags[kFlagTakeLadder] |= _r04TakeLadder_2._shownCount;
 		if (_flags[kFlagTakeLadder]) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			drawRoomSpriteAndShow(5);
 		}
 	}
@@ -444,11 +444,11 @@ void CastlxEngine::cellarGhostMission(bool fromAura) {
 }
 
 /**
- * @brief Stop the current sound and play song 1
+ * @brief Stop the music and play SONG1.OUT
  */
 void CastlxEngine::playMissionSong() {
-	handleExitRoom();
-	unkSoundFct(1);
+	stopMusic();
+	startMusic(1);
 }
 
 } // End of namespace Castlx

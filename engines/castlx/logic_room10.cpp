@@ -99,7 +99,7 @@ void CastlxEngine::hlBathroom() {
 		addHotSpotUseObjectOn(105, 132, 188, 265, &_r10UseOnBath, &_inventory[0x13]);
 		_flags[kFlagUseBathSalts] |= _r10UseOnBath._shownCount;
 		if (_flags[kFlagUseBathSalts]) {
-			unkSoundFct(4);
+			playSoundEffect(4);
 			_inventory[0x13] = 0;
 			revealSprite(4);
 		}
@@ -152,7 +152,7 @@ void CastlxEngine::hlBathroom() {
 		addHotSpotUseObjectOn(18, 88, 172, 0, &_r10UseOnHatch_2, &_inventory[5]);
 		_flags[kFlagOpenCellarHatch] |= _r10UseOnHatch_2._shownCount;
 		if (_flags[kFlagOpenCellarHatch]) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			drawRoomSpriteAndShow(7);
 		}
 	} else {

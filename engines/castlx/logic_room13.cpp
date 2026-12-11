@@ -52,7 +52,7 @@ void CastlxEngine::hlAttic() {
 		_flags[kFlagOpenChest] |= _r13UseOnChest._shownCount;
 		if (_flags[kFlagOpenChest]) {
 			_inventory[0x37] = 0;
-			unkSoundFct(7);
+			playSoundEffect(7);
 			drawRoomSpriteAndShow(2);
 		}
 	} else if (!_flags[kFlagLookMaevaPictures]) {
@@ -89,7 +89,7 @@ void CastlxEngine::hlAttic() {
 		addHotSpotUse(20, 9, 162, 224, &_r13UseHelm);
 		_flags[kFlagGetKeyInHelm] |= _r13UseHelm._shownCount;
 		if (_flags[kFlagGetKeyInHelm]) {
-			unkSoundFct(9);
+			playSoundEffect(9);
 			drawRoomSpriteAndShow(0);
 			waitForClick();
 			drawRoomSprite(1);

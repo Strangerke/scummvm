@@ -31,6 +31,8 @@ void CastlxEngine::initMessages() {
 	_txtNothingHappens.init(35, Common::String("L'utilisation de cet objet ne d\xE9""clenche rien de sp\xE9""cial."), Common::String("RIEN"));
 	_txtTooManyObjects.init(42, Common::String("Vous ne pouvez pas r\xE9""cup\xE9""rer cet objet, $vous en transportez trop. $D\xE9""posez les objets superflus dans la poubelle de la cuisine."), Common::String("RIEN"));
 	_txtCannotGo.init(30, Common::String("Impossible d'y aller."), Common::String(""));
+	_txtSoundOff.init(60, Common::String("$ Musique et Sons DESACTIVES.$"), Common::String(" "));
+	_txtSoundOn.init(60, Common::String("$  Musique et Sons  ACTIVES. $"), Common::String(" "));
 
 	// Room 00: age check
 	_r00InfoAgeQuestion.init(28, Common::String("$  Avant de commencer vous $devez nous pr\xE9""ciser si vous$   avez plus de 18 ans ?$$    (O) Oui     (N) Non$"), Common::String(" "));

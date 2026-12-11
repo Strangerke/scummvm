@@ -60,7 +60,7 @@ void CastlxEngine::hlKitchen() {
 			addHotSpotUse(70, 46, 274, 251, &_r03UseHatch);
 			_flags[kFlagUseCellarStairs] |= _r03UseHatch._shownCount;
 			if (_flags[kFlagUseCellarStairs]) {
-				unkSoundFct(3);
+				playSoundEffect(3);
 				drawRoomSpriteAndShow(3);
 				hatchUsed = true;
 			}
@@ -93,7 +93,7 @@ void CastlxEngine::hlKitchen() {
 		addHotSpotUse(89, 55, 188, 0, &_r03UseWindow);
 		_flags[kFlagOpenWindow] |= _r03UseWindow._shownCount;
 		if (_flags[kFlagOpenWindow])
-			unkSoundFct(3);
+			playSoundEffect(3);
 
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(24, 64, 82, 180, &_r03UseOnStove, &_inventory[0x18]);
@@ -182,7 +182,7 @@ void CastlxEngine::hlKitchen() {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(16, 23, 128, 200, &_r03UseDrawer);
 		if (_r03UseDrawer._shownCount) {
-			unkSoundFct(14);
+			playSoundEffect(14);
 			eraseAllMessages();
 			++_kitchenDrawerOpen;
 			drawKitchenDrawer();
@@ -207,7 +207,7 @@ void CastlxEngine::hlKitchen() {
 		addHotSpotUseObjectOn(64, 80, 64, 14, &_r03UseOnGrid, &_inventory[0x16]);
 		_flags[kFlagTakeCookingBookPage] |= _r03UseOnGrid._shownCount;
 		if (_flags[kFlagTakeCookingBookPage]) {
-			unkSoundFct(9);
+			playSoundEffect(9);
 			_inventory[4] = 1;
 			drawRoomSpriteAndShow(8);
 		}
@@ -218,7 +218,7 @@ void CastlxEngine::hlKitchen() {
 	addHotSpotLook(55, 25, 102, 227, &_r03LookTrashBin);
 	if (_r03LookTrashBin._shownCount) {
 		_r03LookTrashBin._shownCount = 0;
-		unkSoundFct(10);
+		playSoundEffect(10);
 		handleTrashBin();
 	}
 
@@ -274,7 +274,7 @@ void CastlxEngine::hlKitchenDrawer() {
 
 	if (!(_selectedObjectFlags & 0x80) && _flagEnableHotspots && checkHotspot(400, 320, 0, 0)) {
 		eraseAllMessages();
-		unkSoundFct(14);
+		playSoundEffect(14);
 		drawRoomSpriteAndShow(10);
 		_kitchenDrawerOpen = 0;
 	}

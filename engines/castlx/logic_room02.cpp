@@ -119,7 +119,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotUse(17, 6, 104, 256, &_r02UseSwitch);
 		if (_r02UseSwitch._shownCount) {
 			if (!_flags[kStatusLightSwitch]) {
-				unkSoundFct(9);
+				playSoundEffect(9);
 				_flags[kStatusLightSwitch] = 1;
 				drawRoomSprite(1);
 				drawRoomSprite(2);
@@ -140,7 +140,7 @@ void CastlxEngine::hlHall() {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(17, 7, 104, 256, &_r02UseSwitch_2);
 		if (_r02UseSwitch_2._shownCount && _flags[kStatusLightSwitch]) {
-			unkSoundFct(9);
+			playSoundEffect(9);
 			_flags[kStatusLightSwitch] = 0;
 			drawRoomSprite(6);
 			drawRoomSprite(7);
@@ -218,7 +218,7 @@ void CastlxEngine::hlHall() {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(86, 25, 13, 75, &_r02UseOnLibraryDoor, &_inventory[0x28]);
 		if (_r02UseOnLibraryDoor._shownCount) {
-			unkSoundFct(3);
+			playSoundEffect(3);
 			++_flags[kFlagOpenLibraryDoor];
 			_inventory[0x28] = 0;
 		}
@@ -283,7 +283,7 @@ void CastlxEngine::hlHall() {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(75, 22, 115, 92, &_r02UseOnBathroomDoor, &_inventory[0x3B]);
 		if (_r02UseOnBathroomDoor._shownCount) {
-			unkSoundFct(12);
+			playSoundEffect(12);
 			++_flags[kFlagOpenBathRoom];
 		}
 	} else {
@@ -462,14 +462,13 @@ void CastlxEngine::endGame() {
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
 	createTransparencyMapping();
 	displayInfoMessage(&_r02InfoCongratulations, 86, 352);
-	handleExitRoom();
-	unkSoundFct(1);
+	playMissionSong();
 	waitForClick();
 	displayInfoMessage(&_r02InfoCopyright, 86, 356);
 	waitForClick();
 	cleanEvents();
 	waitForInput();
-	handleExitRoom();
+	stopMusic();
 
 	resetGameState();
 	goRoom(0);

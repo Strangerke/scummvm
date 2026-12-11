@@ -51,7 +51,7 @@ void CastlxEngine::hlGate() {
 
 		if (_flags[kFlagUseTit]) {
 			drawRoomSpriteAndShow(1);
-			unkSoundFct(7);
+			playSoundEffect(7);
 		}
 	}
 
