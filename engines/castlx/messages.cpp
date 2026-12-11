@@ -194,6 +194,40 @@ void CastlxEngine::initMessages() {
 	_r04LookCrate_2.init(30, Common::String("Elle ne contient plus que divers ustensiles \xE9lectriques inutilisables ..."), Common::String("CAISSE"));
 	_r04TakeTools.init(30, Common::String("Ok, vous avez d\xE9sormais des piles et un tournevis."), Common::String("USTENSILES"));
 	_r04ExitKitchen.init(0, Common::String(""), Common::String("CUISINE"));
+
+	// Room 05: dining room
+	_r05InfoMaeva.init(30, Common::String("Bonjour, mon courageux chevalier. Je vois que tu progresses dans l'exploration de cette demeure et de ses secrets puisque tu as s\xFB m'y ramener... pour quelques trop courts instants. Surtout ne t'avise pas de go\xFBter au souper, des champignons v\xE9n\xE9neux se sont gliss\xE9s parmi ceux ayant servi \xE0 pr\xE9parer la soupe. Dans les semaines qui ont pr\xE9""c\xE9""d\xE9 mon d\xE9part, il y a eu de nombreux incidents de ce type: ch\xFBte de pots de fleurs, fils \xE9lectriques d\xE9nud\xE9s, ... Sans doute s'agit-il de co\xEFncidences mais j'en doute. C'est comme-ci des forces obscures avaient tent\xE9 de m'\xE9liminer par n'importe quel moyen . Je suppose qu'il faut y voir un autre aspect de la mal\xE9""diction. Prend garde \xE0 toi, il subsiste peut-\xEAtre d'autres pi\xE8ges qui m'\xE9taient destin\xE9s. Maintenant, je dois partir. A bient\xF4t."), Common::String(" "));
+	_r05InfoMaeva_2.init(30, Common::String("Sa voix se fait lointaine et seul un murmure vous parvient ... biblioth\xE8que ... ouvrages ... minuit."), Common::String(" "));
+	_r05LookTable.init(40, Common::String("Les couverts sont dispos\xE9s, et curieusement il n'y a aucune trace de poussi\xE8re. De plus, certaines assiettes contiennent encore de la soupe."), Common::String("TABLE"));
+	_r05LookPlate.init(30, Common::String("Cette assiette est en porcelaine mais vide."), Common::String("ASSIETTE"));
+	_r05LookPlate_2.init(30, Common::String("Cette assiette en porcelaine est \xE0 moiti\xE9 remplie par une soupe de champignons. L'odeur qui s'en d\xE9gage n'est pas tr\xE8s engageante."), Common::String("ASSIETTE"));
+	_r05UseSoup.init(30, Common::String("$Tout compte fait, cette soupe \xE9tait loin d'\xEAtre l'insipide brouet que vous supposiez.$"), Common::String("SOUPE"));
+	_r05InfoSoup.init(40, Common::String("$Mais! $Mais, votre estomac vous d\xE9mange. Cette sensation d\xE9sagr\xE9""able s'amplifie. $Cela devient insupportable.$"), Common::String("SOUPE"));
+	_r05InfoSoup_2.init(40, Common::String("Vous \xEAtes pris de vomissements.$Vous vous rendez compte que le plat devait \xEAtre empoisonn\xE9 et qu'il s'agit de votre dernier repas.$Jamais vous ne verrez Ma\xEBva.$Castl'x a fait une nouvelle victime, telle est votre ultime pens\xE9""e."), Common::String("SOUPE"));
+	_r05LookCutlery.init(30, Common::String("Ils sont en argent."), Common::String("COUVERTS"));
+	_r05TakeCutlery.init(45, Common::String("Vous prenez quelques couverts en argent."), Common::String("COUVERTS"));
+	_r05LookArmchair.init(30, Common::String("C'\xE9tait celui qu'occupait habituellement Ma\xEBva."), Common::String("FAUTEUIL"));
+	_r05LookCup.init(40, Common::String("Cette coupe en cristal est vide."), Common::String("COUPE"));
+	_r05LookCup_2.init(30, Common::String("Et dire que Ma\xEBva a pos\xE9 ses l\xE8vres sur cette coupe. D'ailleurs, vous sentez sa pr\xE9sence diffuse."), Common::String("COUPE"));
+	_r05TakeCup.init(30, Common::String("Vous prenez sur vous cette coupe au cas o\xF9 Ma\xEBva aurait soif lors d'une prochaine apparition. Pourtant vous doutez qu'un fant\xF4me puisse \xEAtre sujet au manque de nourriture ou de boisson!"), Common::String("COUPE"));
+	_r05LookCandelabra.init(30, Common::String("Les chandelles sont neuves."), Common::String("CHANDELIER"));
+	_r05TakeCandelabra.init(30, Common::String("Vous risquez de l'ab\xEEmer.Par contre, en grattant un peu les bougies, vous vous apercevez qu'elles d\xE9gagent une senteur inhabituelle."), Common::String("CHANDELIER"));
+	_r05LookCandelabra_2.init(30, Common::String("Attention \xE0 vous car les chandelles sont allum\xE9""es..."), Common::String("CHANDELIER"));
+	_r05TakeCandelabra_2.init(30, Common::String("Maladroit que vous \xEAtes, vos habits prennent feu. $Jamais vous ne verrez Daphn\xE9. Castl'x a fait une nouvelle victime, telle est votre ultime pens\xE9""e."), Common::String("CHANDELIER"));
+	_r05UseOnCandelabra.init(30, Common::String("Une douce senteur envahit la pi\xE8""ce. Au bout de quelques instants, une \xE9trange torpeur s'empare de vous. Mieux vaudrait vous asseoir..."), Common::String("CHANDELIER"));
+	_r05ExitLivingRoom.init(0, Common::String(""), Common::String("SALON"));
+	_r05ExitHall.init(0, Common::String(""), Common::String("HALL"));
+	_r05LookPainting.init(30, Common::String("Rien de sp\xE9""cial \xE0 voir $sur ce tableau."), Common::String("TABLEAU"));
+	_r05LookPainting_2.init(30, Common::String("Il ne se d\xE9marque gu\xE8re des autres si ce n'est qu'il est l\xE9g\xE8rement inclin\xE9."), Common::String("TABLEAU"));
+	_r05UsePainting.init(30, Common::String("En le manipulant pour le remettre d'aplomb, vous le soulevez et apercevez un coffre-fort mural."), Common::String("TABLEAU"));
+	_r05LookSafe.init(30, Common::String("Il est ferm\xE9 et poss\xE8""de 7 molettes crant\xE9""es qui acceptent aussi bien des chiffres que des lettres. Vous n'osez imaginer le nombre de combinaisons possibles."), Common::String("COFFRE"));
+	_r05UseSafe.init(30, Common::String("La chance \xE9tant avec vous en cette p\xE9riode (n'avez-vous pas gagn\xE9 10 F la semaine pass\xE9""e au loto!), vous essayez quelques combinaisons, sans r\xE9sultats."), Common::String("COFFRE"));
+	_r05UseOnSafe.init(40, Common::String("Daphn\xE9""1, voil\xE0 qui fait sept lettres.$       Pourquoi ne pas essayer? $                 clic$                 clic$                 clic$                 clic$                 clic$                 clic$                 cloc$Bravo, c'\xE9tait la bonne combinaison. Voyons un peu ce que ce coffre a dans le ventre..."), Common::String("COFFRE"));
+	_r05LookSafe_2.init(50, Common::String("Le coffre contient un morceau du message."), Common::String("COFFRE"));
+	_r05UseSafe_2.init(30, Common::String("Vous r\xE9""cup\xE9rez un autre morceau du message."), Common::String("COFFRE"));
+	_r05LookChandelier.init(25, Common::String("Il est de taille plus modeste compar\xE9 \xE0 celui du hall, mais tout aussi magnifique."), Common::String("LUSTRE"));
+	_r05TakeChandelier.init(25, Common::String("Allons, il est bien mieux o\xF9 il est."), Common::String("LUSTRE"));
+	_r05LookMirror.init(0, Common::String(""), Common::String("MIROIR"));
 }
 
 } // End of namespace Castlx

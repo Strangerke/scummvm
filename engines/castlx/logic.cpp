@@ -972,7 +972,6 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 	_int8Counter3 = 0;
 }
 
-void CastlxEngine::initRoom05() { warning("STUB initRoom05"); }
 
 void CastlxEngine::initRoom06() { warning("STUB initRoom06"); }
 
@@ -1015,6 +1014,21 @@ void CastlxEngine::resetGameState() {
 	++_inventory[0x26];
 	for (int i = 0; i < 16; ++i)
 		_defineArray[i]._value = 0;
+}
+
+/**
+ * @brief Wait for a number of ticks (145.65 Hz), or until a key or a mouse button is pressed
+ */
+void CastlxEngine::waitTicksOrInput(int ticks) {
+	cleanEvents();
+	_keycode = 0;
+	int end = _int8Counter3 + ticks;
+	while (!shouldQuit()) {
+		waitRetrace();
+		opREADMOUSE(nullptr);
+		if (_keycode || _mouseButtonStatus || _int8Counter3 > end)
+			break;
+	}
 }
 
 /**
@@ -1158,7 +1172,6 @@ int CastlxEngine::countTrashBinObjects() const {
 	return count;
 }
 
-void CastlxEngine::hlDiningRoom() { warning("STUB hlDiningRoom"); }
 
 void CastlxEngine::hlLivingRoom() { warning("STUB hlLivingRoom"); }
 

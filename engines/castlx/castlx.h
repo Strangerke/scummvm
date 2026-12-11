@@ -515,6 +515,40 @@ private:
 	DisplMessage _r04TakeTools;
 	DisplMessage _r04ExitKitchen;
 
+	// Room 05: dining room
+	DisplMessage _r05InfoMaeva;
+	DisplMessage _r05InfoMaeva_2;
+	DisplMessage _r05LookTable;
+	DisplMessage _r05LookPlate;
+	DisplMessage _r05LookPlate_2;
+	DisplMessage _r05UseSoup;
+	DisplMessage _r05InfoSoup;
+	DisplMessage _r05InfoSoup_2;
+	DisplMessage _r05LookCutlery;
+	DisplMessage _r05TakeCutlery;
+	DisplMessage _r05LookArmchair;
+	DisplMessage _r05LookCup;
+	DisplMessage _r05LookCup_2;
+	DisplMessage _r05TakeCup;
+	DisplMessage _r05LookCandelabra;
+	DisplMessage _r05TakeCandelabra;
+	DisplMessage _r05LookCandelabra_2;
+	DisplMessage _r05TakeCandelabra_2;
+	DisplMessage _r05UseOnCandelabra;
+	DisplMessage _r05ExitLivingRoom;
+	DisplMessage _r05ExitHall;
+	DisplMessage _r05LookPainting;
+	DisplMessage _r05LookPainting_2;
+	DisplMessage _r05UsePainting;
+	DisplMessage _r05LookSafe;
+	DisplMessage _r05UseSafe;
+	DisplMessage _r05UseOnSafe;
+	DisplMessage _r05LookSafe_2;
+	DisplMessage _r05UseSafe_2;
+	DisplMessage _r05LookChandelier;
+	DisplMessage _r05TakeChandelier;
+	DisplMessage _r05LookMirror;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -583,6 +617,10 @@ private:
 	void fadeToRedPalette();
 	void initRoomCommon(bool fadeIn = true);
 	void leaveHall(int room);
+	void candelabraVision();
+	void mirrorVision();
+	void maevaVision();
+	void waitTicksOrInput(int ticks);
 	void cellarLightStep();
 	void fadeCellarLight(int target);
 	void cellarGhostMission(bool fromAura);
