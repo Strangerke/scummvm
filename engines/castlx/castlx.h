@@ -101,6 +101,157 @@ struct Label {
 	byte *_gstLabelPtr;
 };
 
+/**
+ * Game flags, in the order of the original flag table. Saved games and the game reset follow it
+ */
+enum {
+	kSavegameVersion = 1
+};
+
+enum GameFlag {
+	kFlagLookTit,
+	kFlagUseTit,
+	kFlagLookAlley,
+	kFlagTakeSeed,
+	kFlagEnterHall,
+	kFlagHearMoanings,
+	kFlagHearGhost,
+	kStatusLightSwitch,
+	kFlagTakeAmChair,
+	kUnusedFlag,
+	kFlagTakeMessage,   // The armchair is under the painting
+	kFlagTakeMessage_2,   // The message stuck behind the painting is taken
+	kFlagSeeKeyInBasin,
+	kFlagTakeKeyInBasin,
+	kFlagOpenLibraryDoor,
+	kFlagOpenBathRoom,
+	kFlagLookChandelier,
+	kFlagLookChandelier_2,
+	kFlagUseRemovableWall,
+	kFlagUseLiquorOnUrn,
+	kFlagSmellKitchen,
+	kFlagLookHatch,
+	kFlagUseCellarStairs,
+	kStatusKitchenHood,
+	kFlagTakeMarmite,
+	kFlagSearchDrawer,
+	kStatusKitchenDrawerDescription,
+	kFlagTakeCookingBook,
+	kFlagTakeCorkscrew,
+	kFlagTakeCookingBookPage,
+	kFlagMissingGinger,
+	kFlagSoupComplete,
+	kFlagOpenWindow,
+	kFlagUnkFlag,
+	kFlagUnkFlag_0,
+	kFlagUnkFlag_1,
+	kFlagLookLadder,
+	kFlagLookElectricBox,
+	kFlagLookElectricBox_2,
+	kStatusElectricLever,
+	kFlagLookCircuitBreaker,
+	kUnusedFlag_2,
+	kFlagUseOnBottle,
+	kFlagLookPicture,
+	kFlagReachableBottles,
+	kFlagTakeBottle,
+	kFlagTakeLadder,
+	kFlagFindEngravedText,
+	kFlagCleanEngravedText,
+	kFlagTranslateEngravedText,
+	kFlagSearchBox,
+	kFlagEmptyBox,
+	kFlagChaliceTaken,
+	kFlagStrangeNumbness,
+	kFlagPaintingMoved,
+	kFlagOpenSafe,
+	kFlagGetMessageFragment,
+	kFlagGetSilverCuttlery,
+	kFlagTakeRemote,
+	kFlagStartVCR,
+	kFlagOpenFakeBook,
+	kFlagSwitchVCR,
+	kFlagExamineDuckPottery,
+	kFlagTakeDuckPottery,
+	kFlagOpenDuckPottery,
+	kFlagSearchBathrobe,
+	kFlagTakeHandkerchief,
+	kFlagLookDictionnaries,
+	kFlagTakeDictionnaries,
+	kFlagLookBoatInBottle_1,
+	kFlagLookBoatInBottle_2,
+	kFlagFixPainting,
+	kFlagUseClock,
+	kFlagTakeAshtray,
+	kFlagTakeKeyInVase,
+	kFlagDungeonFirstDescription,
+	kFlagUseBatteriesInDildo,
+	kFlagLookDildo,
+	kFlagUseDildo,
+	kFlagTakeDildo,
+	kFlagTakeEroticObject4,
+	kFlagTakeEroticObject1,
+	kFlagTakeEroticObject2,
+	kFlagTakeEroticObject3,
+	kFlagTakeEroticObject5,
+	kFlagTakeLubricant,
+	kFlagTakeFamiliarThing1,
+	kFlagTakeFamiliarThing2,
+	kFlagLookLibraryBook,
+	kFlagGetMissingRecipePage,
+	kFlagExamineStool,
+	kFlagMoveStool,
+	kFlagOpenBuffet,
+	kFlagGetTurpentine,
+	kFlagLookPaintings,
+	kFlagGetParchment,
+	kFlagLookMaevaPaintings1,
+	kFlagLookMaevaPaintings2,
+	kFlagCleanMaevaPaintings,
+	kFlagLookUnnamedBook,
+	kFlagSeeBustStria,
+	kFlagUseStatueHead,
+	kFlagUseBulb,
+	kFlagChangeBulb,
+	kCounterHearMaevaVoice1,
+	kCounterHearMaevaVoice2,
+	kFlagExamineStatuette,
+	kFlagDescribeMaevaRoom,
+	kFlagLookUnderBed,
+	kFlagPutPaintingsOnWall,
+	kFlagGetEnvelope,
+	kFlagGetOrnament,
+	kFlagGetClothInVase,
+	kCounterUnknown,
+	kFlagLookMasonryWork,
+	kFlagGetMaevaTowel,
+	kUnusedFlag_3,
+	kFlagTakeSponge,
+	kFlagTakeLeaf,
+	kFlagTakeBathSalts,
+	kFlagUseBathSalts,
+	kFlagHearMaevaVoice_Bathroom,
+	kFlagOpenCellarHatch,
+	kFlagGetSilkOutfit,
+	kFlagTakePerfume,
+	kFlagUsePerfumeOnBulb,
+	kFlagSlightlyOpenDoor,
+	kFlagCompletelyOpenDoor,
+	kFlagTakeMatchbox,
+	kFlagOpenWardrobe,
+	kFlagUnknownUseObject1,
+	kFlagLookDesk,
+	kFlagGetPaperclip,
+	kFlagOpenChest,
+	kFlagLookMaevaPictures,
+	kFlagUnknownUseObject2,
+	kFlagMoveChest,
+	kFlagUnknownUseObject3,
+	kFlagGetKeyInHelm,
+	kFlagGetPistols,
+	kFlagCount
+};
+
 struct DefinedVar {
 	Common::String _name;
 	int _value;
@@ -278,32 +429,8 @@ private:
 	DisplMessage _r02InfoCopyright;
 
 	bool _ageChecked;
-	int8 _flagLookTit;
-	int8 _flagUseTit;
-	int8 _flagLookAlley;
-	int8 _flagTakeSeed;
-	int8 _flagEnterHall;
-	int8 _flagHearMoanings;
-	int8 _flagHearGhost;
-	int8 _statusLightSwitch;
-	int8 _flagTakeAmChair;
-	int8 _flagTakeMessage;          // The armchair is under the painting
-	int8 _flagTakeMessage_2;        // The message stuck behind the painting is taken
-	int8 _flagSeeKeyInBasin;
-	int8 _flagTakeKeyInBasin;
-	int8 _flagOpenLibraryDoor;
-	int8 _flagOpenBathRoom;
-	int8 _flagLookChandelier;
-	int8 _flagLookChandelier_2;
-	int8 _flagUseRemovableWall;
-	int8 _flagUseLiquorOnUrn;
-	int8 _flagUnkFlag;
-	int8 _flagUnkFlag_0;
-	int8 _flagUnknownUseObject2;
-	int8 _flagGetMessageFragment;
-	int8 _flagGetParchment;
-	int8 _flagGetMissingRecipePage;
-	int8 _flagLookLadder;
+	int8 _flags[kFlagCount];
+	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
 	byte _inventorySavedPalette[768];
 	byte *_savedSpriteBank2;
 	int16 _selectedObjectId;        // Inventory index of the selected object
@@ -576,12 +703,8 @@ public:
 		    (f == kSupportsReturnToLauncher);
 	};
 
-	bool canLoadGameStateCurrently(Common::U32String *msg) override {
-		return true;
-	}
-	bool canSaveGameStateCurrently(Common::U32String *msg) override {
-		return true;
-	}
+	bool canLoadGameStateCurrently(Common::U32String *msg) override;
+	bool canSaveGameStateCurrently(Common::U32String *msg) override;
 
 	/**
 	 * Uses a serializer to allow implementing savegame

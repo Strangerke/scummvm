@@ -168,16 +168,10 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	// Room 00 flags
 	_ageChecked = false;
 	// Room 01 flags
-	_flagLookTit = _flagUseTit = _flagLookAlley = _flagTakeSeed = 0;
-	_flagEnterHall = _flagHearMoanings = _flagHearGhost = _statusLightSwitch = 0;
-	_flagTakeAmChair = _flagTakeMessage = _flagTakeMessage_2 = 0;
-	_flagSeeKeyInBasin = _flagTakeKeyInBasin = _flagOpenLibraryDoor = _flagOpenBathRoom = 0;
-	_flagLookChandelier = _flagLookChandelier_2 = _flagUseRemovableWall = _flagUseLiquorOnUrn = 0;
-	_flagUnkFlag = _flagUnkFlag_0 = 0;
-	_flagGetMessageFragment = _flagGetParchment = _flagGetMissingRecipePage = _flagUnknownUseObject2 = 0;
 	_selectedObjectId = -1;
 	memset(_savedPalette, 0, sizeof(_savedPalette));
-	_flagLookLadder = 0;
+	memset(_flags, 0, sizeof(_flags));
+	_pendingRoom = -1;
 	memset(_inventorySavedPalette, 0, sizeof(_inventorySavedPalette));
 	_savedSpriteBank2 = nullptr;
 	_int8SlowCounter2 = 0;
@@ -597,7 +591,7 @@ static const ObjectDescription kObjectDescriptions[] = {
 };
 
 
-// Index of the ladder in kObjectDescriptions: examining it sets _flagLookLadder
+// Index of the ladder in kObjectDescriptions: examining it sets kFlagLookLadder
 static const int kLadderDescription = 7;
 
 // Inventory slots on screen (Y, X): 6 on the first row, then 5 per row
@@ -790,7 +784,7 @@ void CastlxEngine::examineInventoryObject(int objectId) {
 			continue;
 
 		if (i == kLadderDescription)
-			_flagLookLadder = 1;
+			_flags[kFlagLookLadder] = 1;
 
 		_messageMaxLineLength = desc.width;
 		showCenteredMessage(desc.text, 0, 200);
@@ -2646,7 +2640,15 @@ void CastlxEngine::opGAME(byte **buffer) {
 		checkOpenInventory();
 	}
 
-	(this->*_hardcodedLogic[index])();
+	if (_pendingRoom != -1) {
+		// A game was loaded: enter its room
+		int room = _pendingRoom;
+		_pendingRoom = -1;
+		eraseAllMessages();
+		goRoom(room);
+	} else {
+		(this->*_hardcodedLogic[index])();
+	}
 
 	// goRoom: the new script starts from scratch, loadGst already reset _nativeCallDepth
 	if (_roomChanged) {
@@ -2822,10 +2824,10 @@ void CastlxEngine::initRoom00() {
 void CastlxEngine::initRoom01() {
 	debugC(5, kDebugScript, "STUB initRoom01");
 	// The sprites show the state after the action (tit pressed, seeds taken)
-	if (_flagUseTit)
+	if (_flags[kFlagUseTit])
 		drawRoomSprite(1);
 
-	if (_flagTakeSeed)
+	if (_flags[kFlagTakeSeed])
 		drawRoomSprite(2);
 
 	showFrame();
@@ -3064,30 +3066,30 @@ void CastlxEngine::hlInit() {
 
 void CastlxEngine::hlGate() {
 	
-	if (!_flagLookTit) {
+	if (!_flags[kFlagLookTit]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(34, 45, 46, 167, &_r01LookBust);
-		_flagLookTit |= _r01LookBust._field2;
+		_flags[kFlagLookTit] |= _r01LookBust._field2;
 	}
 
-	if (_flagLookTit && !_flagUseTit) {
+	if (_flags[kFlagLookTit] && !_flags[kFlagUseTit]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(10, 9, 48, 174, &_r01UseNipple);
-		_flagUseTit |= _r01UseNipple._field2;
+		_flags[kFlagUseTit] |= _r01UseNipple._field2;
 
-		if (_flagUseTit) {
+		if (_flags[kFlagUseTit]) {
 			drawRoomSpriteAndShow(1);
 			unkSoundFct(7);
 		}
 	}
 
-	if (!_flagUseTit) {
+	if (!_flags[kFlagUseTit]) {
 		_msgPosY = 98;
 		_msgPosX = 87;
 		addHotSpotLook(36, 13, 176, 242, &_r01LookGate);
 	}
 
-	if (!_flagUseTit) {
+	if (!_flags[kFlagUseTit]) {
 		_msgPosY = 98;
 		_msgPosX = 87;
 		displayExit(36, 13, 176, 242, 0x48, &_r01LookGate); // Up arrow
@@ -3109,7 +3111,7 @@ void CastlxEngine::hlGate() {
 	_msgPosY = _msgPosX = 0;
 	addHotSpotLook(111, 102, 131, 168, &_r01LookHouse);
 
-	if (!_flagLookAlley) {
+	if (!_flags[kFlagLookAlley]) {
 		_msgPosY = 120;
 		_msgPosX = 10;
 		addHotSpotTake(51, 50, 139, 365, &_r01TakeGravel, &_inventory[0x1C]);
@@ -3142,18 +3144,18 @@ void CastlxEngine::hlGate() {
 	_msgPosY = 120;
 	_msgPosX = 10;
 	addHotSpotLook(17, 24, 172, 279, &_r01LookAlley);
-	_flagLookAlley |= _r01LookAlley._field2;
+	_flags[kFlagLookAlley] |= _r01LookAlley._field2;
 
 	_msgPosY = 0;
 	_msgPosX = 0;
 	addHotSpotLook(121, 136, 82, 279, &_r01LookLawn);
 
-	if (!_flagTakeSeed) {
+	if (!_flags[kFlagTakeSeed]) {
 		_msgPosY = 120;
 		_msgPosX = 0;
 		addHotSpotTake(34, 18, 240, 322, &_r01TakeSeeds, &_inventory[0]);
-		_flagTakeSeed |= _r01TakeSeeds._field2;
-		if (_flagTakeSeed)
+		_flags[kFlagTakeSeed] |= _r01TakeSeeds._field2;
+		if (_flags[kFlagTakeSeed])
 			drawRoomSpriteAndShow(2);
 	}
 
@@ -3176,21 +3178,21 @@ void CastlxEngine::hlGate() {
 }
 
 void CastlxEngine::initRoom02() {
-	if (_statusLightSwitch) {
+	if (_flags[kStatusLightSwitch]) {
 		drawRoomSprite(1);
 		drawRoomSprite(2);
 		drawRoomSprite(3);
-		if (_flagTakeMessage_2)
+		if (_flags[kFlagTakeMessage_2])
 			drawRoomSprite(12);
 	}
 
-	if (_flagTakeMessage)
+	if (_flags[kFlagTakeMessage])
 		drawRoomSprite(13);
 
-	if (!_flagTakeAmChair)
+	if (!_flags[kFlagTakeAmChair])
 		drawRoomSprite(4);
 
-	if (_flagUseRemovableWall)
+	if (_flags[kFlagUseRemovableWall])
 		drawRoomSprite(0);
 
 	showFrame();
@@ -3199,32 +3201,32 @@ void CastlxEngine::initRoom02() {
 
 void CastlxEngine::hlHall() {
 	// Timed messages
-	if (!_flagUnkFlag_0 && _int8Counter3 > 1 && !_flagEnterHall && !isMessageDisplayed()) {
+	if (!_flags[kFlagUnkFlag_0] && _int8Counter3 > 1 && !_flags[kFlagEnterHall] && !isMessageDisplayed()) {
 		displayInfoMessage(&_r02InfoEnterHall, 100, 25);
-		++_flagEnterHall;
+		++_flags[kFlagEnterHall];
 	}
 
-	if (!_flagUnkFlag_0 && _int8Counter3 > 150 && !_flagHearMoanings) {
+	if (!_flags[kFlagUnkFlag_0] && _int8Counter3 > 150 && !_flags[kFlagHearMoanings]) {
 		displayInfoMessage(&_r02InfoMoanings, 20, 320);
-		++_flagHearMoanings;
+		++_flags[kFlagHearMoanings];
 	}
 
 	// Not on the first visit
-	if (!_flagUnkFlag_0 && _defineArray[2]._value != 1 && _int8Counter3 > 600 && !_flagHearGhost && !isMessageDisplayed()) {
+	if (!_flags[kFlagUnkFlag_0] && _defineArray[2]._value != 1 && _int8Counter3 > 600 && !_flags[kFlagHearGhost] && !isMessageDisplayed()) {
 		displayInfoMessage(&_r02InfoGhost, 160, 350);
-		++_flagHearGhost;
+		++_flags[kFlagHearGhost];
 	}
 
 	// Armchair
-	if (!_flagTakeAmChair) {
+	if (!_flags[kFlagTakeAmChair]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(73, 31, 150, 253, &_r02LookArmchair);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotTake(73, 31, 150, 253, &_r02TakeArmchair, &_inventory[1]);
-		_flagTakeAmChair |= _r02TakeArmchair._field2;
-		if (_flagTakeAmChair)
+		_flags[kFlagTakeAmChair] |= _r02TakeArmchair._field2;
+		if (_flags[kFlagTakeAmChair])
 			drawRoomSpriteAndShow(10);
-	} else if (_flagTakeMessage) {
+	} else if (_flags[kFlagTakeMessage]) {
 		// The armchair is under the painting
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(73, 28, 78, 253, &_r02LookArmchair);
@@ -3232,7 +3234,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotTake(73, 28, 78, 253, &_r02TakeArmchair, &_inventory[1]);
 		if (_r02TakeArmchair._field2) {
 			drawRoomSpriteAndShow(9);
-			_flagTakeMessage = 0;
+			_flags[kFlagTakeMessage] = 0;
 		}
 	}
 
@@ -3264,19 +3266,19 @@ void CastlxEngine::hlHall() {
 	}
 
 	// Light switch
-	if (!_statusLightSwitch) {
+	if (!_flags[kStatusLightSwitch]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(17, 6, 104, 256, &_r02LookSwitch);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(17, 6, 104, 256, &_r02UseSwitch);
 		if (_r02UseSwitch._field2) {
-			if (!_statusLightSwitch) {
+			if (!_flags[kStatusLightSwitch]) {
 				unkSoundFct(9);
-				_statusLightSwitch = 1;
+				_flags[kStatusLightSwitch] = 1;
 				drawRoomSprite(1);
 				drawRoomSprite(2);
 				drawRoomSprite(3);
-				if (_flagTakeMessage_2)
+				if (_flags[kFlagTakeMessage_2])
 					drawRoomSprite(12);
 				showFrame();
 			}
@@ -3291,9 +3293,9 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(17, 7, 104, 256, &_r02LookSwitch);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(17, 7, 104, 256, &_r02UseSwitch_2);
-		if (_r02UseSwitch_2._field2 && _statusLightSwitch) {
+		if (_r02UseSwitch_2._field2 && _flags[kStatusLightSwitch]) {
 			unkSoundFct(9);
-			_statusLightSwitch = 0;
+			_flags[kStatusLightSwitch] = 0;
 			drawRoomSprite(6);
 			drawRoomSprite(7);
 			drawRoomSpriteAndShow(8);
@@ -3301,12 +3303,12 @@ void CastlxEngine::hlHall() {
 	}
 
 	// Paintings, and the message stuck behind one of them
-	if (_statusLightSwitch) {
+	if (_flags[kStatusLightSwitch]) {
 		bool lookPaintings = true;
-		if (!_flagTakeMessage_2) {
+		if (!_flags[kFlagTakeMessage_2]) {
 			_msgPosY = _msgPosX = 0;
 			addHotSpotLook(6, 6, 96, 192, &_r02LookMessage);
-			if (!_flagTakeMessage) {
+			if (!_flags[kFlagTakeMessage]) {
 				_msgPosY = _msgPosX = 0;
 				addHotSpotTake(6, 6, 96, 192, &_r02TakeMessage, nullptr);
 				_msgPosY = _msgPosX = 0;
@@ -3314,7 +3316,7 @@ void CastlxEngine::hlHall() {
 				_msgPosY = _msgPosX = 0;
 				addHotSpotUseObjectOn(73, 28, 78, 253, &_r02UseOnScaffold, &_inventory[1]);
 				if (_r02UseOnScaffold._field2) {
-					_flagTakeMessage = 1;
+					_flags[kFlagTakeMessage] = 1;
 					_inventory[1] = 0;
 					drawRoomSpriteAndShow(13);
 					lookPaintings = false;
@@ -3322,8 +3324,8 @@ void CastlxEngine::hlHall() {
 			} else {
 				_msgPosY = _msgPosX = 0;
 				addHotSpotTake(6, 6, 96, 192, &_r02TakeMessage_2, &_inventory[0x30]);
-				_flagTakeMessage_2 |= _r02TakeMessage_2._field2;
-				if (_flagTakeMessage_2)
+				_flags[kFlagTakeMessage_2] |= _r02TakeMessage_2._field2;
+				if (_flags[kFlagTakeMessage_2])
 					drawRoomSpriteAndShow(12);
 			}
 		}
@@ -3344,19 +3346,19 @@ void CastlxEngine::hlHall() {
 	addHotSpotLook(95, 24, 273, 66, &_r02LookMaevaPortrait);
 
 	// Basin and its key
-	if (!_flagTakeKeyInBasin) {
-		if (!_flagSeeKeyInBasin) {
+	if (!_flags[kFlagTakeKeyInBasin]) {
+		if (!_flags[kFlagSeeKeyInBasin]) {
 			_msgPosY = _msgPosX = 0;
 			addHotSpotLook(26, 10, 208, 205, &_r02LookBasin);
-			_flagSeeKeyInBasin |= _r02LookBasin._field2;
+			_flags[kFlagSeeKeyInBasin] |= _r02LookBasin._field2;
 		}
 
-		if (_flagSeeKeyInBasin) {
+		if (_flags[kFlagSeeKeyInBasin]) {
 			_msgPosY = _msgPosX = 0;
 			addHotSpotLook(26, 10, 208, 205, &_r02LookBasin);
 			_msgPosY = _msgPosX = 0;
 			addHotSpotTake(26, 10, 208, 205, &_r02TakeBasin, &_inventory[0x28]);
-			_flagTakeKeyInBasin |= _r02TakeBasin._field2;
+			_flags[kFlagTakeKeyInBasin] |= _r02TakeBasin._field2;
 		}
 	}
 
@@ -3364,14 +3366,14 @@ void CastlxEngine::hlHall() {
 	addHotSpotTake(95, 24, 273, 66, &_r02TakeMaevaPortrait, nullptr);
 
 	// Library door
-	if (!_flagOpenLibraryDoor) {
+	if (!_flags[kFlagOpenLibraryDoor]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(86, 25, 13, 75, &_r02LookLibraryDoor);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(86, 25, 13, 75, &_r02UseOnLibraryDoor, &_inventory[0x28]);
 		if (_r02UseOnLibraryDoor._field2) {
 			unkSoundFct(3);
-			++_flagOpenLibraryDoor;
+			++_flags[kFlagOpenLibraryDoor];
 			_inventory[0x28] = 0;
 		}
 	} else {
@@ -3427,7 +3429,7 @@ void CastlxEngine::hlHall() {
 	}
 
 	// Bathroom door
-	if (!_flagOpenBathRoom) {
+	if (!_flags[kFlagOpenBathRoom]) {
 		_msgPosY = _msgPosX = 0;
 		displayExit(75, 22, 115, 92, 0x04, &_r02LookBathroomDoor); // 3
 		_msgPosY = _msgPosX = 0;
@@ -3436,7 +3438,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotUseObjectOn(75, 22, 115, 92, &_r02UseOnBathroomDoor, &_inventory[0x3B]);
 		if (_r02UseOnBathroomDoor._field2) {
 			unkSoundFct(12);
-			++_flagOpenBathRoom;
+			++_flags[kFlagOpenBathRoom];
 		}
 	} else {
 		_msgPosY = _msgPosX = 0;
@@ -3451,16 +3453,16 @@ void CastlxEngine::hlHall() {
 	}
 
 	// Chandelier: the third look is fatal
-	if (!_flagLookChandelier) {
+	if (!_flags[kFlagLookChandelier]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(176, 78, 201, 0, &_r02LookChandelier);
-		_flagLookChandelier |= _r02LookChandelier._field2;
+		_flags[kFlagLookChandelier] |= _r02LookChandelier._field2;
 	}
 
-	if (!_flagLookChandelier_2) {
+	if (!_flags[kFlagLookChandelier_2]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(176, 78, 201, 0, &_r02LookChandelier_2);
-		_flagLookChandelier_2 |= _r02LookChandelier_2._field2;
+		_flags[kFlagLookChandelier_2] |= _r02LookChandelier_2._field2;
 	}
 
 	_msgPosY = _msgPosX = 0;
@@ -3483,17 +3485,17 @@ void CastlxEngine::hlHall() {
 	_msgPosY = _msgPosX = 0;
 	displayExit(73, 45, 219, 245, 0, &_r02ExitStairs);
 
-	if (!_flagUnknownUseObject2)
+	if (!_flags[kFlagUnknownUseObject2])
 		return;
 
 	// Hidden wall and the urn
-	if (!_flagUseRemovableWall) {
+	if (!_flags[kFlagUseRemovableWall]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(39, 32, 17, 174, &_r02LookWall);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(39, 32, 17, 174, &_r02UseWall);
-		_flagUseRemovableWall |= _r02UseWall._field2;
-		if (!_flagUseRemovableWall)
+		_flags[kFlagUseRemovableWall] |= _r02UseWall._field2;
+		if (!_flags[kFlagUseRemovableWall])
 			return;
 
 		drawRoomSpriteAndShow(0);
@@ -3505,11 +3507,11 @@ void CastlxEngine::hlHall() {
 	addHotSpotLook(22, 19, 22, 182, &_r02LookRecess);
 
 	// At least 2 of the 3 message parts
-	if (_flagTakeMessage_2 + _flagGetMessageFragment + _flagGetParchment < 2)
+	if (_flags[kFlagTakeMessage_2] + _flags[kFlagGetMessageFragment] + _flags[kFlagGetParchment] < 2)
 		return;
 
 	// The potion ingredients
-	if (!_inventory[0x17] || !_flagGetMissingRecipePage || !_inventory[4] || !_inventory[0x21] || !_inventory[0] || !_inventory[2]) {
+	if (!_inventory[0x17] || !_flags[kFlagGetMissingRecipePage] || !_inventory[4] || !_inventory[0x21] || !_inventory[0] || !_inventory[2]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn, &_inventory[0]);
 		_msgPosY = _msgPosX = 0;
@@ -3522,7 +3524,7 @@ void CastlxEngine::hlHall() {
 		return;
 	}
 
-	if (!_flagUseLiquorOnUrn) {
+	if (!_flags[kFlagUseLiquorOnUrn]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_2, &_inventory[0]);
 		_msgPosY = _msgPosX = 0;
@@ -3533,8 +3535,8 @@ void CastlxEngine::hlHall() {
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_2, &_inventory[2]);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_2, &_inventory[0x21]);
-		_flagUseLiquorOnUrn |= _r02UseOnUrn_2._field2;
-		if (!_flagUseLiquorOnUrn)
+		_flags[kFlagUseLiquorOnUrn] |= _r02UseOnUrn_2._field2;
+		if (!_flags[kFlagUseLiquorOnUrn])
 			return;
 
 		if (!drinkPotion())
@@ -3631,19 +3633,19 @@ void CastlxEngine::endGame() {
  * @brief Leave the hall to another room. Out of the house and the kitchen, the ghost's lamentations make you faint first
  */
 void CastlxEngine::leaveHall(int room) {
-	if (_flagUseLiquorOnUrn) {
+	if (_flags[kFlagUseLiquorOnUrn]) {
 		eraseAllMessages();
 		displayInfoMessage(&_r02InfoNoExit, 90, 200);
 		return;
 	}
 
-	if (_flagUnkFlag) {
+	if (_flags[kFlagUnkFlag]) {
 		goRoom(room);
 		return;
 	}
 
 	eraseAllMessages();
-	if (room == 1 || room == 3 || _flagUnkFlag_0) {
+	if (room == 1 || room == 3 || _flags[kFlagUnkFlag_0]) {
 		goRoom(room);
 		return;
 	}
@@ -3691,18 +3693,9 @@ void CastlxEngine::gameOver() {
 
 /**
  * @brief Clear the game flags, the inventory, the trash bin and the script variables
- * @todo Add the flags of the other rooms when they are implemented
  */
 void CastlxEngine::resetGameState() {
-	_flagLookTit = _flagUseTit = _flagLookAlley = _flagTakeSeed = 0;
-	_flagLookLadder = 0;
-	_flagEnterHall = _flagHearMoanings = _flagHearGhost = _statusLightSwitch = 0;
-	_flagTakeAmChair = _flagTakeMessage = _flagTakeMessage_2 = 0;
-	_flagSeeKeyInBasin = _flagTakeKeyInBasin = _flagOpenLibraryDoor = _flagOpenBathRoom = 0;
-	_flagLookChandelier = _flagLookChandelier_2 = _flagUseRemovableWall = _flagUseLiquorOnUrn = 0;
-	_flagUnkFlag = _flagUnkFlag_0 = 0;
-	_flagGetMessageFragment = _flagGetParchment = _flagGetMissingRecipePage = _flagUnknownUseObject2 = 0;
-
+	memset(_flags, 0, sizeof(_flags));
 	memset(_inventory, 0, sizeof(_inventory));
 	memset(_trashbin, 0, sizeof(_trashbin));
 	++_inventory[0x26];
@@ -4039,11 +4032,6 @@ Common::Error CastlxEngine::run() {
 	// Set the engine's debugger console
 	setDebugger(new Console());
 
-	// If a savegame was selected from the launcher, load it
-	int saveSlot = ConfMan.getInt("save_slot");
-	if (saveSlot != -1)
-		(void)loadGameState(saveSlot);
-
 	initOpcodes();
 	initHardcodedLogic();
 	
@@ -4063,7 +4051,15 @@ Common::Error CastlxEngine::run() {
 	filename = "SONG1.OUT";
 	_song1 = loadFile(filename);
 
-	loadGst(0);
+	// If a savegame was selected from the launcher, start in its room
+	int saveSlot = ConfMan.getInt("save_slot");
+	int startRoom = 0;
+	if (saveSlot != -1 && loadGameState(saveSlot).getCode() == Common::kNoError) {
+		startRoom = _pendingRoom;
+		_pendingRoom = -1;
+	}
+
+	loadGst(startRoom);
 	cleanEvents();
 	_int8Counter3 = 0;
 
@@ -4073,15 +4069,51 @@ Common::Error CastlxEngine::run() {
 	return Common::kNoError;
 }
 
+/**
+ * @brief Same content as the original CASTLX.BKP: script variables, inventory, trash bin, then the game flags
+ */
 Common::Error CastlxEngine::syncGame(Common::Serializer &s) {
-	// The Serializer has methods isLoading() and isSaving()
-	// if you need to specific steps; for example setting
-	// an array size after reading it's length, whereas
-	// for saving it would write the existing array's length
-	int dummy = 0;
-	s.syncAsUint32LE(dummy);
+	if (!s.syncVersion(kSavegameVersion))
+		return Common::kUnknownError;
+
+	if (s.isLoading()) {
+		resetGameState();
+		// The names are defined by 00.GST, which is skipped when a game is loaded from the launcher
+		_defineArray[0]._name = "Salle";
+		for (int i = 1; i <= 13; ++i)
+			_defineArray[i]._name = Common::String::format("Passage%02d", i);
+	}
+
+	// _Salle, then _Passage01 to _Passage13 and one more variable
+	for (int i = 0; i < 15; ++i) {
+		int16 value = _defineArray[i]._value;
+		s.syncAsSint16LE(value);
+		_defineArray[i]._value = value;
+	}
+
+	s.syncBytes(_inventory, sizeof(_inventory));
+	s.syncBytes(_trashbin, sizeof(_trashbin));
+	s.syncBytes((byte *)_flags, sizeof(_flags));
+
+	if (s.isLoading()) {
+		if (s.err())
+			return Common::kReadingFailed;
+		_pendingRoom = _defineArray[0]._value;
+	}
 
 	return Common::kNoError;
+}
+
+/**
+ * @brief Saving and loading are possible in the rooms, outside of the inventory
+ */
+bool CastlxEngine::canLoadGameStateCurrently(Common::U32String *msg) {
+	return !_savedSpriteBank2;
+}
+
+bool CastlxEngine::canSaveGameStateCurrently(Common::U32String *msg) {
+	int room = _defineArray[0]._value;
+	return room >= 1 && room <= 13 && _pendingRoom == -1 && !_savedSpriteBank2;
 }
 
 } // End of namespace Castlx
