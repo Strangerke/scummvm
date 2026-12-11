@@ -228,6 +228,57 @@ void CastlxEngine::initMessages() {
 	_r05LookChandelier.init(25, Common::String("Il est de taille plus modeste compar\xE9 \xE0 celui du hall, mais tout aussi magnifique."), Common::String("LUSTRE"));
 	_r05TakeChandelier.init(25, Common::String("Allons, il est bien mieux o\xF9 il est."), Common::String("LUSTRE"));
 	_r05LookMirror.init(0, Common::String(""), Common::String("MIROIR"));
+
+	// Room 06: living room
+	_r06LookCushion.init(30, Common::String("Il est bien rembourr\xE9 et recouvert de satin."), Common::String("COUSSIN"));
+	_r06LookClock.init(30, Common::String("Mod\xE8le classique avec un carillon 'Westminster'."), Common::String("HORLOGE"));
+	_r06TakeClock.init(30, Common::String("Votre montre indique l'heure et est nettement moins encombrante! $(En plus elle semble scell\xE9""e sur la chemin\xE9""e.)"), Common::String("HORLOGE"));
+	_r06LookTv.init(30, Common::String("Il s'agit d'un t\xE9l\xE9viseur haut de gamme."), Common::String("TELEVISEUR"));
+	_r06LookVcr.init(30, Common::String("Il s'agit d'un magn\xE9toscope. Vous prenez la t\xE9l\xE9""commande qui \xE9tait pos\xE9""e dessus."), Common::String("MAGNETOSCOPE"));
+	_r06LookVcr_2.init(30, Common::String("Il s'agit d'un magn\xE9toscope."), Common::String("MAGNETOSCOPE"));
+	_r06UseOnVcr.init(30, Common::String("Vous allez assister \xE0 une s\xE9""ance priv\xE9""e. Vous devinez la signification du terme S\xE9""ance Priv\xE9""e."), Common::String("MAGNETOSCOPE TV"));
+	_r06UseTv.init(30, Common::String("L'appareil ne se met pas en marche. C'est comme-ci il n'\xE9tait pas aliment\xE9, pourtant son cable est bien branch\xE9 \xE0 la prise murale."), Common::String("TV"));
+	_r06UseTv_2.init(30, Common::String("Utilisez la t\xE9l\xE9""commande."), Common::String("TV"));
+	_r06UseVcr.init(30, Common::String("Utilisez la t\xE9l\xE9""commande."), Common::String("MAGNETOSCOPE"));
+	_r06UseVcr_2.init(30, Common::String("L'appareil ne se met pas en marche. C'est comme-ci il n'\xE9tait pas aliment\xE9, pourtant son cable est bien branch\xE9 \xE0 la prise murale."), Common::String("MAGNETOSCOPE"));
+	_r06LookBook.init(50, Common::String("Curieux ouvrage, il s'agit en fait $d'un boitier en forme de livre."), Common::String("LIVRE"));
+	_r06UseBook.init(30, Common::String("En l'ouvrant, vous notez son contenu: une cassette vid\xE9o que vous prenez avec vous."), Common::String("LIVRE"));
+	_r06UseOnVcr_2.init(35, Common::String("Allumez d'abord l'appareil."), Common::String("MAGNETOSCOPE"));
+	_r06UseOnVcr_3.init(22, Common::String("Vous venez d'allumer le magn\xE9toscope $et le t\xE9l\xE9viseur."), Common::String("MAGNETOSCOPE"));
+	_r06LookPaintings.init(30, Common::String("La qualit\xE9 in\xE9gale des toiles vous laisse \xE0 penser que certaines doivent \xEAtre de p\xE2les reproductions."), Common::String("TABLEAU"));
+	_r06LookPainting.init(30, Common::String("Il s'agit d'une excellente reproduction d'une toile \xE9rotique."), Common::String("TABLEAU"));
+	_r06LookCandelabra.init(30, Common::String("Il est \xE0 4 branches et ne comporte aucune chandelle."), Common::String("CHANDELIER"));
+	_r06TakeCandelabra.init(35, Common::String("Il risque d'ab\xEEmer vos poches."), Common::String("CHANDELIER"));
+	_r06LookDuck.init(30, Common::String("Il s'agit d'une poterie."), Common::String("CANARD"));
+	_r06UseOnDuck.init(30, Common::String("Il s'agit d'une poterie. $Vous remarquez que le cou est viss\xE9 sur le corps."), Common::String("CANARD"));
+	_r06LookDuck_2.init(40, Common::String("Le cou parait viss\xE9 sur le corps."), Common::String("CANARD"));
+	_r06TakeDuck.init(30, Common::String("Vous prenez avec pr\xE9""caution cette poterie en forme de canard."), Common::String("CANARD"));
+	_r06UseDuck.init(30, Common::String("Effectivement, vous s\xE9parez la t\xEAte du reste du corps. Ce dernier est creux et contient un vibromasseur en or que vous r\xE9""cup\xE9rez. Ma\xEBva l'avait cach\xE9 ici en cas d'urgence."), Common::String("CANARD"));
+	_r06LookHearth.init(30, Common::String("Etrange, le feu br\xFBle, pourtant la b\xFB""che aurait d\xFB \xEAtre consum\xE9""e depuis longtemps. Vous ne ressentez aucune sensation de chaleur ni de br\xFBlures."), Common::String("ATRE"));
+	_r06LookHearth_2.init(30, Common::String("Vous apercevez une ouverture derri\xE8re l'\xE2tre, suffisamment large pour y p\xE9n\xE9trer."), Common::String("ATRE"));
+	_r06ExitHearth.init(0, Common::String(""), Common::String("ATRE"));
+	_r06LookBookcase.init(30, Common::String("La bibloth\xE8que contient de nombreux ouvrages historiques."), Common::String("BIBLIOTHEQUE"));
+	_r06LookBathrobe.init(30, Common::String("Il s'agit d'un peignoir. En le soulevant vous apercevez un mouchoir."), Common::String("PEIGNOIR"));
+	_r06LookHandkerchief.init(30, Common::String("Il est grav\xE9 \xE0 la lettre M."), Common::String("MOUCHOIR"));
+	_r06TakeHandkerchief.init(50, Common::String("Ok, vous venez de prendre un mouchoir."), Common::String("MOUCHOIR"));
+	_r06LookDictionaries.init(30, Common::String("Il s'agit de dictionnaires."), Common::String("LIVRES"));
+	_r06TakeDictionaries.init(40, Common::String("Vous prenez ces ouvrages. $En les prenant, vous d\xE9""couvrez un objet qui \xE9tait dissimul\xE9 derri\xE8re.$Vous r\xE9""cup\xE9rez \xE9galement sur l'\xE9tag\xE8re 2 disquettes de jeu pour micro."), Common::String("LIVRES"));
+	_r06LookBottle.init(30, Common::String("Il s'agit d'une bouteille dont le contenu est un bateau miniature."), Common::String("BOUTEILLE"));
+	_r06TakeBottle.init(30, Common::String("Vous r\xE9""cup\xE9rez la bouteille et en la regardant de plus pr\xE8s vous d\xE9""chiffrez le nom de bapt\xE8me du bateau.$Il s'agit du DAPHNE 1."), Common::String("BOUTEILLE"));
+	_r06LookPainting_2.init(50, Common::String("Ce tableau parait l\xE9g\xE8rement pench\xE9."), Common::String("TABLEAU"));
+	_r06UsePainting.init(50, Common::String("Voil\xE0, vous l'avez remis d'aplomb."), Common::String("TABLEAU"));
+	_r06UseClock.init(30, Common::String("L'heure est exacte et de plus, il faudrait pouvoir tourner les vis de r\xE9glages des aiguilles."), Common::String("HORLOGE"));
+	_r06UseOnClock.init(30, Common::String("Vous ne r\xE9sistez pas au plaisir de faire d\xE9""crire un tour de cadran aux aiguilles. A un moment donn\xE9, un claquement se fait entendre et ..."), Common::String("HORLOGE"));
+	_r06LookAshtray.init(50, Common::String("Il est en onyx et repose $sur des ouvrages \xE0 la reliure \xE9paisse."), Common::String("CENDRIER"));
+	_r06TakeAshtray.init(30, Common::String("Ok, vous venez de prendre un cendrier. Il est vide."), Common::String("CENDRIER"));
+	_r06LookVase.init(30, Common::String("Il semble que le vase $ne soit pas vide."), Common::String("VASE"));
+	_r06TakeVase.init(34, Common::String("Ce vase est bien trop fragile pour le prendre, par contre vous r\xE9""cup\xE9rez une petite cl\xE9."), Common::String("VASE"));
+	_r06LookVase_2.init(30, Common::String("Ce vase est d\xE9sormais vide."), Common::String("VASE"));
+	_r06ExitDiningRoom.init(0, Common::String(""), Common::String("SALLE A MANGER"));
+	_r06LookVase_3.init(50, Common::String("Ce vase contient des fleurs s\xE9""ch\xE9""es."), Common::String("VASE"));
+	_r06LookHalogenLamp.init(30, Common::String("Cet halog\xE8ne ne marche pas. L'ampoule doit \xEAtre grill\xE9""e."), Common::String("HALOGENE"));
+	_r06UseOnTv.init(30, Common::String("Le t\xE9l\xE9viseur est allum\xE9."), Common::String("TV"));
+	_r06UseOnVcr_4.init(30, Common::String("Le magn\xE9toscope est allum\xE9."), Common::String("MAGNETOSCOPE"));
 }
 
 } // End of namespace Castlx

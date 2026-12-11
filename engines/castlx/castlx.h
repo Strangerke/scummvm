@@ -549,6 +549,57 @@ private:
 	DisplMessage _r05TakeChandelier;
 	DisplMessage _r05LookMirror;
 
+	// Room 06: living room
+	DisplMessage _r06LookCushion;
+	DisplMessage _r06LookClock;
+	DisplMessage _r06TakeClock;
+	DisplMessage _r06LookTv;
+	DisplMessage _r06LookVcr;
+	DisplMessage _r06LookVcr_2;
+	DisplMessage _r06UseOnVcr;
+	DisplMessage _r06UseTv;
+	DisplMessage _r06UseTv_2;
+	DisplMessage _r06UseVcr;
+	DisplMessage _r06UseVcr_2;
+	DisplMessage _r06LookBook;
+	DisplMessage _r06UseBook;
+	DisplMessage _r06UseOnVcr_2;
+	DisplMessage _r06UseOnVcr_3;
+	DisplMessage _r06LookPaintings;
+	DisplMessage _r06LookPainting;
+	DisplMessage _r06LookCandelabra;
+	DisplMessage _r06TakeCandelabra;
+	DisplMessage _r06LookDuck;
+	DisplMessage _r06UseOnDuck;
+	DisplMessage _r06LookDuck_2;
+	DisplMessage _r06TakeDuck;
+	DisplMessage _r06UseDuck;
+	DisplMessage _r06LookHearth;
+	DisplMessage _r06LookHearth_2;
+	DisplMessage _r06ExitHearth;
+	DisplMessage _r06LookBookcase;
+	DisplMessage _r06LookBathrobe;
+	DisplMessage _r06LookHandkerchief;
+	DisplMessage _r06TakeHandkerchief;
+	DisplMessage _r06LookDictionaries;
+	DisplMessage _r06TakeDictionaries;
+	DisplMessage _r06LookBottle;
+	DisplMessage _r06TakeBottle;
+	DisplMessage _r06LookPainting_2;
+	DisplMessage _r06UsePainting;
+	DisplMessage _r06UseClock;
+	DisplMessage _r06UseOnClock;
+	DisplMessage _r06LookAshtray;
+	DisplMessage _r06TakeAshtray;
+	DisplMessage _r06LookVase;
+	DisplMessage _r06TakeVase;
+	DisplMessage _r06LookVase_2;
+	DisplMessage _r06ExitDiningRoom;
+	DisplMessage _r06LookVase_3;
+	DisplMessage _r06LookHalogenLamp;
+	DisplMessage _r06UseOnTv;
+	DisplMessage _r06UseOnVcr_4;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode

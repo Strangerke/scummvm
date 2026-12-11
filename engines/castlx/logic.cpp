@@ -973,7 +973,6 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 }
 
 
-void CastlxEngine::initRoom06() { warning("STUB initRoom06"); }
 
 void CastlxEngine::initRoom07() { warning("STUB initRoom07"); }
 
@@ -1173,7 +1172,6 @@ int CastlxEngine::countTrashBinObjects() const {
 }
 
 
-void CastlxEngine::hlLivingRoom() { warning("STUB hlLivingRoom"); }
 
 void CastlxEngine::hlDungeon() { warning("STUB hlDungeon"); }
 

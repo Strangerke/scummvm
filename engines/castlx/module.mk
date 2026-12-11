@@ -12,6 +12,7 @@ MODULE_OBJS = \
 	logic_room03.o \
 	logic_room04.o \
 	logic_room05.o \
+	logic_room06.o \
 	messages.o \
 	metaengine.o
 
