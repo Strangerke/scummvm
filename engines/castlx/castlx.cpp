@@ -139,6 +139,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_byte1EFF0 = 0;
 	_byte1F49D = 0;
 	_word19144 = 0;
+	_lastQueueSlot = -1;
 	_word19140 = 0;
 	_blitBoundaryMinX = _blitBoundaryMinY = 0;
 	_blitBoundaryMaxX = 320;
@@ -439,28 +440,43 @@ void CastlxEngine::createTransparencyMapping() {
 	}
 }
 
-void CastlxEngine::sub19306(Common::String ptr, int16 posX, int16 poxY) {
-	warning("STUB sub19306");
+/**
+ * @brief Erase a message: copy its area from the clean F page to B and V
+ */
+void CastlxEngine::eraseMessage(DisplayStringQueue &entry) {
+	if (!entry._rectHeight)
+		return;
+
+	opCOPYFB(entry._rectY, entry._rectX, entry._rectHeight, entry._rectWidth);
+	opCOPYFV(entry._rectY, entry._rectX, entry._rectHeight, entry._rectWidth);
+	entry._rectHeight = 0;
 }
 
+/**
+ * @brief Erase the messages whose display time is over
+ */
 void CastlxEngine::resetDisplayStringList() {
 	debugC(9, kDebugScript, "resetDisplayStringList");
 	for (int i = 0; i < 5; ++i) {
-		if (!_displayStringList[i]._id)
+		DisplayStringQueue &entry = _displayStringList[i];
+		if (!entry._id)
 			continue;
 
-		if (_int8Counter3 > READ_LE_INT16(_displayStringList[i]._headerPtr)) {
-			_displayStringList[i]._id = 0;
-			
-			sub19306(_displayStringList[i]._message, _displayStringList[i]._posX, _displayStringList[i]._posY);
-		}
+		DisplMessage *header = (DisplMessage *)entry._headerPtr;
+		if (header && (uint16)_int8Counter3 <= header->_field1)
+			continue;
+
+		if (header)
+			header->_field2 = 0;
+		entry._id = 0;
+		eraseMessage(entry);
 	}
 }
 
 void CastlxEngine::sub1228A() {
 	warning("STUB - sub1228A");
 	if (_word14502) {
-		sub12CAF();
+		eraseAllMessages();
 	} else {
 		warning("STUB - inventory?");
 	}
@@ -492,7 +508,7 @@ bool CastlxEngine::checkHotspot(int ax, int bx, int cx, int dx) {
 }
 
 bool CastlxEngine::setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::String message, DisplMessage *bp) {
-	warning("setDisplayStringQueue");
+	debugC(9, kDebugScript, "setDisplayStringQueue");
 	for (int i = 0; i < 5; ++i) {
 		if (!_displayStringList[i]._id) {
 			_displayStringList[i]._id = di;
@@ -500,6 +516,8 @@ bool CastlxEngine::setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::S
 			_displayStringList[i]._posY = cx;
 			_displayStringList[i]._message = message;
 			_displayStringList[i]._headerPtr = bp;
+			_displayStringList[i]._rectHeight = 0;
+			_lastQueueSlot = i;
 			return true;
 		}
 	}
@@ -649,10 +667,15 @@ void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
 
 	_surfaceF = back;
 
-	// TODO: Temporary, until messages are erased by resetDisplayStringList/sub19306 when they expire
-	uint32 endTime = _system->getMillis() + 2000;
-	while (_system->getMillis() < endTime && !shouldQuit())
-		waitRetrace();
+	// Remember the area for eraseMessage
+	if (_lastQueueSlot >= 0) {
+		DisplayStringQueue &entry = _displayStringList[_lastQueueSlot];
+		entry._rectY = _dirtyY;
+		entry._rectX = _dirtyX;
+		entry._rectHeight = _dirtyHeight;
+		entry._rectWidth = _dirtyWidth;
+		_lastQueueSlot = -1;
+	}
 }
 
 void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message) {
@@ -724,7 +747,7 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 	debugC(9, kDebugScript, "STUB - displayExit");
 
 	if (scancode && _keyPressed[scancode]) {
-		sub12CAF();
+		eraseAllMessages();
 		cleanEvents();
 		++message->_field2;
 		int16 msgY, msgX;
@@ -803,7 +826,7 @@ void CastlxEngine::clearDirtyRect() {
 
 /**
  * @brief Copy the _opCopy rectangle (320x400 coordinates) from src to dest
- * @note Negative positions are clipped like in sub11475. Clipping to the surface is an addition.
+ * @note Negative positions are clipped like in the original. Clipping to the surface is an addition.
  */
 void CastlxEngine::opCopySurface(Graphics::Surface *src, Graphics::Surface *dest) {
 	debugC(5, kDebugGraphics, "opCopySurface y %d x %d h %d w %d", _opCopyY, _opCopyX, _opCopyHeight, _opCopyWidth);
@@ -863,7 +886,7 @@ void CastlxEngine::setSpriteBlitBoundaries(int16 type) {
 }
 
 /**
- * @brief Find a sprite in a bank and read its NEXT header (guess_handleNext)
+ * @brief Find a sprite in a bank and read its NEXT header
  * @param data Set to the first pixel byte (planar data, 4 planes of height * width / 4 bytes)
  * @return false if the sprite has no NEXT header
  */
@@ -956,7 +979,7 @@ int CastlxEngine::getRandom(int max) {
 }
 
 /**
- * @brief Wait until all mouse buttons and keys are released (guess_cleanEvents)
+ * @brief Wait until all mouse buttons and keys are released
 */
 void CastlxEngine::cleanEvents() {
 	debugC(5, kDebugScript, "cleanEvents");
@@ -1050,7 +1073,7 @@ void CastlxEngine::pollInput() {
 		}
 	}
 
-	// Same as guess_getMouseStateClipped: X is halved (320 space), Y is kept even
+	// Like the original: X is halved (320 space), Y is kept even
 	Common::Point mousePos = _eventMan->getMousePos();
 	_mousePosX = CLIP<int16>(mousePos.x, _mouseMinX, _mouseMaxX) >> 1;
 	_mousePosY = CLIP<int16>(mousePos.y, _mouseMinY, _mouseMaxY) & ~1;
@@ -1206,7 +1229,7 @@ void CastlxEngine::fillRect(Graphics::Surface *surface, int16 y, int16 x, int16 
 }
 
 /**
- * @brief Darken a rectangle with the transparency mapping (sub_19081, TRANSV/TRANSF)
+ * @brief Darken a rectangle with the transparency mapping (TRANSV/TRANSF)
  */
 void CastlxEngine::blendRect(Graphics::Surface *surface, int16 y, int16 x, int16 height, int16 width) {
 	int minY = MAX<int>(y, 0), maxY = MIN<int>(y + height, 400);
@@ -1227,7 +1250,7 @@ void CastlxEngine::drawVertLine(Graphics::Surface *surface, int16 y, int16 x, in
 }
 
 /**
- * @brief sub_18FCC: cleared (if _byte1E7EA) or darkened panel on V, with a white frame
+ * @brief Cleared (if _byte1E7EA) or darkened panel on V, with a white frame
  */
 void CastlxEngine::drawPanelV(int16 y, int16 x, int16 height, int16 width) {
 	if (_byte1E7EA) {
@@ -1244,7 +1267,7 @@ void CastlxEngine::drawPanelV(int16 y, int16 x, int16 height, int16 width) {
 }
 
 /**
- * @brief sub_1C04A: white frame on V (selected action)
+ * @brief White frame on V (selected action)
  */
 void CastlxEngine::drawFrameV(int16 y, int16 x, int16 height, int16 width) {
 	drawHorLine(_surfaceV, y, x, width, 0xFF);
@@ -1254,7 +1277,7 @@ void CastlxEngine::drawFrameV(int16 y, int16 x, int16 height, int16 width) {
 }
 
 /**
- * @brief Replaces sub_1A769 (8 pixels wide bitmap font, centered by the caller)
+ * @brief Text centered on V. The original uses an 8 pixel wide bitmap font, centered by the caller
  */
 void CastlxEngine::drawCenteredTextV(const Common::String &text, int16 y) {
 	const Graphics::Font *font = getFont();
@@ -1276,7 +1299,7 @@ static const int16 kActionIconIds[3][6] = {
 };
 
 /**
- * @brief guess_getNewMessageType: action box under the mouse
+ * @brief Action box under the mouse
  * @param hovered Set to the box index (0-5), 6 if none
  * @return Box number + 1 if clicked with the left button and allowed in this mode, else 0
  */
@@ -1309,7 +1332,7 @@ int CastlxEngine::getNewMessageType(int &hovered) {
 }
 
 /**
- * @brief guess_displayActionString: action name (and hotspot name) above the icons
+ * @brief Action name (and hotspot name) above the icons
  */
 void CastlxEngine::displayActionString() {
 	if (_messageType >= 0 && _messageType != _lastActionShown) {
@@ -1337,7 +1360,7 @@ void CastlxEngine::displayActionString() {
 }
 
 /**
- * @brief guess_displayMouseText: action menu, opened when a hotspot is clicked
+ * @brief Action menu, opened when a hotspot is clicked
  * @note Moving the menu with the up/down arrows is not implemented yet
  */
 void CastlxEngine::displayMouseText(DisplMessage *message) {
@@ -1349,7 +1372,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	_lastActionShown = -1;
 	int savedCounter = _int8Counter3;
 	waitRetrace();
-	sub12CAF();
+	eraseAllMessages();
 
 	do {
 		waitRetrace();
@@ -1397,7 +1420,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 		}
 
 		if (_actionMenuMode == 0 && (_keyPressed[0x48] || _keyPressed[0x50])) {
-			// TODO: loc_11B01, the arrows move the menu up and down
+			// TODO: the arrows move the menu up and down
 			continue;
 		}
 
@@ -1407,7 +1430,6 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 		}
 	}
 
-	// loc_11D78
 	setMouseMinMax(0, 0, 629, 399);
 	if (_actionMenuMode == 0 && (_word14502 || _messageType != 4)) {
 		// Erase the menu: the clean page becomes visible, then is copied back on the other one
@@ -1431,7 +1453,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	if (_messageType == 4) {
 		_messageType = -1;
 		if (!_word14502) {
-			// TODO: sub_1AC99 blacks out the palette here. Skipped while the inventory (sub1228A) is a stub
+			// TODO: the original blacks out the palette here. Skipped while the inventory is a stub
 			waitRetrace();
 			opCOPYFB(_actionMenuY + 10, 4, 16, 312);
 			opCOPYFV(_actionMenuY + 10, 4, 16, 312);
@@ -1446,7 +1468,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	_flagEnableHotspots = savedFlag;
 
 	if (_messageType == 5) {
-		warning("STUB - guess_handleOptionMenu");
+		warning("STUB - Options menu");
 		_messageType = -1;
 	}
 }
@@ -1477,8 +1499,24 @@ void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) 
 		sub1915D(info->_detail, cx, dx);	
 }
 
-void CastlxEngine::sub12CAF() {
-	warning("STUB - sub12CAF");
+/**
+ * @brief Erase all the displayed messages, then clear the queue and the dirty rectangle
+ */
+void CastlxEngine::eraseAllMessages() {
+	waitRetrace();
+	for (int i = 0; i < 5; ++i) {
+		DisplayStringQueue &entry = _displayStringList[i];
+		if (!entry._id)
+			continue;
+
+		DisplMessage *header = (DisplMessage *)entry._headerPtr;
+		if (header)
+			header->_field2 = 0;
+		entry._id = 0;
+		eraseMessage(entry);
+	}
+
+	clearDirtyRect();
 }
 
 /**
@@ -2175,7 +2213,7 @@ void CastlxEngine::initRoom00() {
 	debug("initRoom00");
 	if (_ageChecked) {
 		cleanEvents();
-		sub12CAF();
+		eraseAllMessages();
 		return;
 	}
 
@@ -2193,7 +2231,7 @@ void CastlxEngine::initRoom00() {
 			return;
 		if (_keyPressed[0x18] || _keyPressed[0x15]) {
 			cleanEvents();
-			sub12CAF();
+			eraseAllMessages();
 			return;
 		}
 		if (_keyPressed[0x31])
@@ -2208,7 +2246,7 @@ void CastlxEngine::initRoom00() {
 	while (!_keycode && _int8Counter3 <= endTime && !shouldQuit())
 		waitRetrace();
 
-	sub12CAF();
+	eraseAllMessages();
 	handleExitRoom();
 	fadeInPalette2();
 

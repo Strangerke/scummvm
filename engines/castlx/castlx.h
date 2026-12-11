@@ -39,17 +39,21 @@ namespace Castlx {
 class CastlxEngine;
 struct CastlxGameDescription;
 
+// struc_displayStringList: messages currently displayed
 struct DisplayStringQueue {
-	int16 _id;
-	int16 _posX;
-	int16 _posY;
+	int16 _id;                 // In the original, a pointer to _field2 of the header. 0 = free slot
+	int16 _posX;               // Holds Y (dx), same as the original
+	int16 _posY;               // Holds X (cx), same as the original
 	Common::String _message;
-	void *_headerPtr;
+	void *_headerPtr;          // DisplMessage *, its _field1 is the expiry time
+	// Area drawn by sub1918D, in 320x400. The original recomputes it from its fixed width font
+	int16 _rectY, _rectX, _rectHeight, _rectWidth;
 
 	DisplayStringQueue() {
 		_id = _posX = _posY = 0;
 		_message = "";
 		_headerPtr = nullptr;
+		_rectY = _rectX = _rectHeight = _rectWidth = 0;
 	}
 };
 
@@ -119,6 +123,7 @@ private:
 	byte *_song1;
 	int _lastFileSize;
 	DisplayStringQueue _displayStringList[5];
+	int _lastQueueSlot;        // Slot filled by the last setDisplayStringQueue call, -1 if none
 	// Non-zero while an opcode is called from native code: parameters then come from the caller, not from the script
 	int _nativeCallDepth;
 	byte *_word2A302;
@@ -214,7 +219,7 @@ private:
 	byte _trashbin[62];
 	int _messageType;              // Selected action: 0 take, 1 activate, 2 go to, 3 examine, 4 inventory, 5 options, -1 none
 
-	// Action menu (guess_displayMouseText)
+	// Action menu
 	int16 _actionMenuY, _actionMenuX;
 	int16 _actionMenuMode;         // 0 normal, 1 inventory object, 2 trash bin
 	int16 _lastActionShown;
@@ -235,7 +240,7 @@ private:
 	void loadImgFile(Common::String &filename);
 	void loadImgToSurface(byte *imgBuffer, Graphics::Surface *surface);
 	void createTransparencyMapping();
-	void sub19306(Common::String message, int16 posX, int16 poxY);
+	void eraseMessage(DisplayStringQueue &entry);
 	void resetDisplayStringList();
 	void sub1228A();
 	void checkOpenInventory();
@@ -290,7 +295,7 @@ private:
 	void sub11104(Graphics::Surface *byteArr, Graphics::Surface *surface);
 	void sub10902();
 	void displayInfoMessage(DisplMessage *info_message, uint16 cx, uint16 dx);
-	void sub12CAF();
+	void eraseAllMessages();
 	void loc12BFA();
 	void sub12BF7(int idx);
 	void unkSoundFct(int idx);
