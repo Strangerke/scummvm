@@ -401,6 +401,25 @@ void CastlxEngine::initMessages() {
 	_r10LookStool.init(30, Common::String("Il s'agit d'un tabouret."), Common::String("TABOURET"));
 	_r10LookLamp.init(30, Common::String("Cette lampe est \xE9teinte."), Common::String("LAMPE"));
 	_r10LookChestOfDrawers.init(30, Common::String("En ouvrant la commode vous apercevez une tenue en soie que vous r\xE9""cup\xE9rez."), Common::String("COMMODE"));
+
+	// Room 11: first guest bedroom
+	_r11InfoMaeva.init(30, Common::String("Je ne peux r\xE9sister \xE0 un tel plaisir des sens. Ce parfum me rend folle."), Common::String(" "));
+	_r11LookAshtray.init(30, Common::String("Il est en alb\xE2tre."), Common::String("CENDRIER"));
+	_r11LookPerfume.init(30, Common::String("En provenance direct d'un grand parfumeur de Paris."), Common::String("PARFUM"));
+	_r11TakePerfume.init(50, Common::String("Vous venez de prendre un flacon de parfum."), Common::String("PARFUM"));
+	_r11LookLamp.init(40, Common::String("L'ampoule vous intrigue: $elle est presque plate et $recouverte d'une fine $couche m\xE9tallique."), Common::String("LAMPE"));
+	_r11TakeLamp.init(30, Common::String("Vous risquez de vous br\xFBler."), Common::String("LAMPE"));
+	_r11LookFlowers.init(30, Common::String("Ces fausses fleurs sont tr\xE8s bien imit\xE9""es."), Common::String("FLEURS"));
+	_r11LookBed.init(45, Common::String("Le lit a l'air particuli\xE8rement bien rembourr\xE9 mais les ressorts du matelas grincent quelque peu."), Common::String("LIT"));
+	_r11LookPhoto.init(30, Common::String("C'est une photo de Ma\xEBva en compagnie d'une de ses amies."), Common::String("PHOTO"));
+	_r11UseOnLamp.init(45, Common::String("Vous versez quelques gouttes de parfum sur l'ampoule qui se met aussit\xF4t \xE0 gr\xE9siller mais n'explose pas. $Au contraire, ce sont des vol\xFBtes de brume qui envahissent la pi\xE8""ce en y r\xE9pandant une senteur exquise."), Common::String("LAMPE"));
+	_r11ExitHall.init(0, Common::String(""), Common::String("HALL"));
+	_r11LookPainting.init(40, Common::String("Tout comme les deux autres, $ce tableau repr\xE9sente des nus."), Common::String("TABLEAU"));
+	_r11LookLamp_2.init(30, Common::String("Cette lampe est allum\xE9""e."), Common::String("LAMPE"));
+	_r11LookBedsideTable.init(25, Common::String("C'est une table de chevet d'\xE9poque."), Common::String("TABLE DE CHEVET"));
+	_r11LookChestOfDrawers.init(30, Common::String("C'est une tr\xE8s jolie commode."), Common::String("COMMODE"));
+	_r11LookCushions.init(35, Common::String("Tr\xE8s doux au toucher."), Common::String("COUSSINS"));
+	_r11LookMaeva.init(35, Common::String("Il s'agit bien de Ma\xEBva."), Common::String("MAEVA"));
 }
 
 } // End of namespace Castlx

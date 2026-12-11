@@ -722,6 +722,25 @@ private:
 	DisplMessage _r10LookLamp;
 	DisplMessage _r10LookChestOfDrawers;
 
+	// Room 11: first guest bedroom
+	DisplMessage _r11InfoMaeva;
+	DisplMessage _r11LookAshtray;
+	DisplMessage _r11LookPerfume;
+	DisplMessage _r11TakePerfume;
+	DisplMessage _r11LookLamp;
+	DisplMessage _r11TakeLamp;
+	DisplMessage _r11LookFlowers;
+	DisplMessage _r11LookBed;
+	DisplMessage _r11LookPhoto;
+	DisplMessage _r11UseOnLamp;
+	DisplMessage _r11ExitHall;
+	DisplMessage _r11LookPainting;
+	DisplMessage _r11LookLamp_2;
+	DisplMessage _r11LookBedsideTable;
+	DisplMessage _r11LookChestOfDrawers;
+	DisplMessage _r11LookCushions;
+	DisplMessage _r11LookMaeva;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
