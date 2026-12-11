@@ -110,6 +110,46 @@ void CastlxEngine::initMessages() {
 	_r02InfoAwakening.init(40, Common::String("Vous \xE9mergez de l'inconscience.$ Un visage se penche sur vous."), Common::String(" "));
 	_r02InfoCongratulations.init(30, Common::String("Bravo, tu as r\xE9ussi \xE0 vaincre la mal\xE9""diction de Castl'X.        Nous voici r\xE9unis ..."), Common::String(" "));
 	_r02InfoCopyright.init(30, Common::String("$      (c) MEDIAGOGO 1996      "), Common::String(" "));
+
+	// Room 03: kitchen
+	_r03InfoSmell.init(50, Common::String("La cuisine semble d'une propret\xE9 parfaite. $Une l\xE9g\xE8re odeur de gaz vous chatouille le nez."), Common::String("CUISINE"));
+	_r03LookHatch.init(30, Common::String("A tout coup, cette trappe permet d'acc\xE9""der \xE0 la cave."), Common::String("TRAPPE"));
+	_r03ExitHatch.init(40, Common::String("Essayez plut\xF4t de la soulever."), Common::String("TRAPPE"));
+	_r03UseHatch.init(35, Common::String("Effectivement un escalier tr\xE8s raide s'enfonce dans le sol."), Common::String("TRAPPE"));
+	_r03LookSink.init(40, Common::String("Parfaitement propre et en \xE9tat."), Common::String("EVIER"));
+	_r03LookStove.init(30, Common::String("Apr\xE8s manipulation des boutons, il semble qu'elle soit utilisable."), Common::String("GAZINIERE"));
+	_r03UseOnStove.init(30, Common::String("Au moment o\xF9 vous grattez l'allumette vous r\xE9""alisez votre erreur: l'air \xE9tait impr\xE9gn\xE9 de gaz. Dommage ... l'explosion suit de quelques instants vos derni\xE8res pens\xE9""es."), Common::String("GAZINIERE"));
+	_r03UseOnStove_2.init(30, Common::String("Vous v\xE9rifiez le bon fonctionnement de l'appareil et vous vous f\xE9licitez r\xE9troactivement d'avoir ouvert la fen\xEAtre. Gaz et \xE9tincelle n'ont jamais fait bon m\xE9nage."), Common::String("GAZINIERE"));
+	_r03LookWindow.init(30, Common::String("Elle est \xE0 double vitrage; cela vaut mieux car la saison commence \xE0 fraichir."), Common::String("FENETRE"));
+	_r03UseWindow.init(30, Common::String("Ce n'est point une mauvaise id\xE9""e \xE9tant donn\xE9 la concentration \xE9lev\xE9""e de gaz."), Common::String("FENETRE"));
+	_r03LookHood.init(30, Common::String("Elle peut fonctionner en mode aspiration ou soufflerie."), Common::String("HOTTE"));
+	_r03UseHood.init(30, Common::String("$L'appareil se met en marche.$"), Common::String("HOTTE"));
+	_r03InfoBut.init(30, Common::String("$Mais, ...$"), Common::String(" "));
+	_r03InfoObjectOnGrid.init(30, Common::String("$...mais il semble qu'un objet soit tomb\xE9 sur la grille de protection.$"), Common::String(" "));
+	_r03LookObject.init(25, Common::String("Il s'agit d'un papier gras sur lequel on distingue des signes."), Common::String("OBJET"));
+	_r03TakeObject.init(35, Common::String("Les mailles de la grille $sont trop fines."), Common::String("OBJET"));
+	_r03LookGrid.init(50, Common::String("Elle est fix\xE9""e par quelques vis. $Il ne devrait pas \xEAtre trop dur de la d\xE9monter."), Common::String("GRILLE"));
+	_r03LookPlant.init(40, Common::String("Voil\xE0 une esp\xE8""ce exotique qui aurait $bien besoin d'\xEAtre arros\xE9""e."), Common::String("PLANTE"));
+	_r03LookPot.init(30, Common::String("Rien de sp\xE9""cial n'est dissimul\xE9 \xE0 l'int\xE9rieur."), Common::String("MARMITE"));
+	_r03TakePot.init(40, Common::String("Vous venez de prendre une marmite."), Common::String("MARMITE"));
+	_r03LookPans.init(40, Common::String("Il s'agit d'ustensiles en cuivre."), Common::String("CASSEROLES"));
+	_r03LookDrawer.init(30, Common::String("Il ne contient que des couverts sans int\xE9r\xEAt particulier."), Common::String("TIROIR"));
+	_r03LookDrawer_2.init(30, Common::String("S'y trouvent un tire-bouchon et un livret de cuisine."), Common::String("TIROIR"));
+	_r03UseDrawer.init(0, Common::String(""), Common::String("TIROIR"));
+	_r03LookBook.init(25, Common::String("Il s'agit d'un recueil culinaire de recettes orientales. Certaines pages sont manquantes."), Common::String("LIVRE"));
+	_r03TakeBook.init(30, Common::String("Ok, vous venez de prendre un livre de recettes."), Common::String("LIVRE"));
+	_r03LookCorkscrew.init(30, Common::String("Il s'agit d'un tire-bouchon."), Common::String("TIRE-BOUCHON"));
+	_r03TakeCorkscrew.init(30, Common::String("Ok, vous venez de prendre un tire-bouchon."), Common::String("TIRE-BOUCHON"));
+	_r03UseOnGrid.init(30, Common::String("Apr\xE8s avoir retir\xE9 la grille, vous r\xE9""cup\xE9rez l'objet qui s'av\xE8re \xEAtre une page tr\xE8s endommag\xE9""e d'un livre de recettes."), Common::String(""));
+	_r03UseOnPans.init(30, Common::String("Vous avez r\xE9uni tous les ingr\xE9""dients sauf le Gingembre."), Common::String("CASSEROLES"));
+	_r03UseOnPans_2.init(30, Common::String("Et voil\xE0 pour mettre la derni\xE8re touche \xE0 cette excellente recette."), Common::String("CASSEROLES"));
+	_r03LookPans_2.init(30, Common::String("Cette casserole contient d\xE9sormais une excellente recette aphrodisiaque."), Common::String("CASSEROLES"));
+	_r03ExitCellar.init(0, Common::String(""), Common::String("CAVE"));
+	_r03ExitHall.init(0, Common::String(""), Common::String("HALL"));
+	_r03InfoTrashBinEmpty.init(30, Common::String("La poubelle est vide."), Common::String("POUBELLE"));
+	_r03UseOnTrashBin.init(50, Common::String("Vous venez de d\xE9posez cet objet dans la poubelle."), Common::String("POUBELLE"));
+	_r03UseOnTrashBin_2.init(50, Common::String("La poubelle est pleine."), Common::String("POUBELLE"));
+	_r03LookTrashBin.init(0, Common::String(""), Common::String("POUBELLE"));
 }
 
 } // End of namespace Castlx

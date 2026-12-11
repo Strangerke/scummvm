@@ -336,14 +336,14 @@ private:
 	int8 _hotspotHit;
 	
 	byte _selectedObjectFlags;      // Bit 7: an inventory object is selected
-	byte _byte1F49D;
+	byte _anyObjectSlot;          // Always 1: slot for addHotSpotUseObjectOn when any object can be used
 	uint16 _messageDuration;
 	uint16 _messageMaxLineLength;   // In characters
 
 	bool _centerMessage;            // Center the message box on the given position
 	SpriteCtrl _spriteCtrl;
 	int16 _boundaryType;
-	int16 _word14502;
+	int16 _kitchenDrawerOpen;      // Kitchen drawer shown: only its objects are active
 	int16 _blitBoundaryMinX, _blitBoundaryMinY, _blitBoundaryMaxX, _blitBoundaryMaxY;
 	
 	// Messages are named _r<room><action><object>, with _2, _3... for the other messages of the same object
@@ -428,6 +428,46 @@ private:
 	DisplMessage _r02InfoCongratulations;
 	DisplMessage _r02InfoCopyright;
 
+	// Room 03: kitchen
+	DisplMessage _r03InfoSmell;
+	DisplMessage _r03LookHatch;
+	DisplMessage _r03ExitHatch;
+	DisplMessage _r03UseHatch;
+	DisplMessage _r03LookSink;
+	DisplMessage _r03LookStove;
+	DisplMessage _r03UseOnStove;
+	DisplMessage _r03UseOnStove_2;
+	DisplMessage _r03LookWindow;
+	DisplMessage _r03UseWindow;
+	DisplMessage _r03LookHood;
+	DisplMessage _r03UseHood;
+	DisplMessage _r03InfoBut;
+	DisplMessage _r03InfoObjectOnGrid;
+	DisplMessage _r03LookObject;
+	DisplMessage _r03TakeObject;
+	DisplMessage _r03LookGrid;
+	DisplMessage _r03LookPlant;
+	DisplMessage _r03LookPot;
+	DisplMessage _r03TakePot;
+	DisplMessage _r03LookPans;
+	DisplMessage _r03LookDrawer;
+	DisplMessage _r03LookDrawer_2;
+	DisplMessage _r03UseDrawer;
+	DisplMessage _r03LookBook;
+	DisplMessage _r03TakeBook;
+	DisplMessage _r03LookCorkscrew;
+	DisplMessage _r03TakeCorkscrew;
+	DisplMessage _r03UseOnGrid;
+	DisplMessage _r03UseOnPans;
+	DisplMessage _r03UseOnPans_2;
+	DisplMessage _r03LookPans_2;
+	DisplMessage _r03ExitCellar;
+	DisplMessage _r03ExitHall;
+	DisplMessage _r03InfoTrashBinEmpty;
+	DisplMessage _r03UseOnTrashBin;
+	DisplMessage _r03UseOnTrashBin_2;
+	DisplMessage _r03LookTrashBin;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -496,6 +536,13 @@ private:
 	void fadeToRedPalette();
 	void initRoomCommon();
 	void leaveHall(int room);
+	void hlKitchenDrawer();
+	void drawKitchenDrawer();
+	void waitMessageOrInput();
+	void handleTrashBin();
+	void drawTrashBinObjects();
+	int getTrashBinObjectAtMouse();
+	int countTrashBinObjects() const;
 	bool drinkPotion();
 	void endGame();
 	void gameOver();
