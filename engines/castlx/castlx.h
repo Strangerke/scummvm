@@ -627,6 +627,48 @@ private:
 	DisplMessage _r07ExitSecretPassage;
 	DisplMessage _r07LookDoor;
 
+	// Room 08: library
+	DisplMessage _r08InfoVoice;
+	DisplMessage _r08LookPortrait;
+	DisplMessage _r08LookBust;
+	DisplMessage _r08LookPaintings;
+	DisplMessage _r08LookBookcase;
+	DisplMessage _r08LookBookcase_2;
+	DisplMessage _r08LookBook;
+	DisplMessage _r08LookPage;
+	DisplMessage _r08UseOnPage;
+	DisplMessage _r08LookPage_2;
+	DisplMessage _r08LookStepladder;
+	DisplMessage _r08UseStepladder;
+	DisplMessage _r08UseStepladder_2;
+	DisplMessage _r08LookSideboard;
+	DisplMessage _r08UseOnSideboard;
+	DisplMessage _r08LookSideboard_2;
+	DisplMessage _r08LookSideboard_3;
+	DisplMessage _r08LookPainting;
+	DisplMessage _r08LookPainting_2;
+	DisplMessage _r08LookLectern;
+	DisplMessage _r08LookLectern_2;
+	DisplMessage _r08LookPortrait_2;
+	DisplMessage _r08LookPortrait_3;
+	DisplMessage _r08LookPortrait_4;
+	DisplMessage _r08UseOnPortrait;
+	DisplMessage _r08LookBookcase_3;
+	DisplMessage _r08LookNotebook;
+	DisplMessage _r08LookStatuette;
+	DisplMessage _r08TakeBust;
+	DisplMessage _r08UseOnBust;
+	DisplMessage _r08LookBustHead;
+	DisplMessage _r08UseBustHead;
+	DisplMessage _r08LookTrapdoor;
+	DisplMessage _r08UseTrapdoor;
+	DisplMessage _r08UseLamp;
+	DisplMessage _r08UseOnLamp;
+	DisplMessage _r08LookLamp;
+	DisplMessage _r08LookLamp_2;
+	DisplMessage _r08UseOnLamp_2;
+	DisplMessage _r08ExitHall;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -756,6 +798,7 @@ private:
 
 	void eraseMouseCursor();
 	void displayInfoMessage(DisplMessage *info_message, uint16 cx, uint16 dx);
+	void hideInfoMessage(DisplMessage *info_message);
 	void eraseAllMessages();
 	void showFrame();
 	void drawRoomSpriteAndShow(int idx);

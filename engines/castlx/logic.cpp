@@ -874,6 +874,25 @@ void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) 
 	}
 }
 
+/**
+ * @brief Remove an info message from the screen before its time is over
+ */
+void CastlxEngine::hideInfoMessage(DisplMessage *info) {
+	if (!info->_shownCount)
+		return;
+
+	info->_shownCount = 0;
+	// The original only scans the first 4 of the 5 slots
+	for (int i = 0; i < 4; ++i) {
+		DisplayStringQueue &entry = _displayStringList[i];
+		if (entry._id && entry._headerPtr == info) {
+			entry._id = 0;
+			eraseMessage(entry);
+			return;
+		}
+	}
+}
+
 bool CastlxEngine::isMessageDisplayed() const {
 	for (int i = 0; i < 5; ++i) {
 		if (_displayStringList[i]._id)
@@ -973,7 +992,6 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 
 
 
-void CastlxEngine::initRoom08() { warning("STUB initRoom08"); }
 
 void CastlxEngine::initRoom09() { warning("STUB initRoom09"); }
 
@@ -1171,7 +1189,6 @@ int CastlxEngine::countTrashBinObjects() const {
 
 
 
-void CastlxEngine::hlLibrary() { warning("STUB hlLibrary"); }
 
 void CastlxEngine::hlMaevaRoom() { warning("STUB hlMaevaRoom"); }
 

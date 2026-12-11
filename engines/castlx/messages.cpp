@@ -306,6 +306,48 @@ void CastlxEngine::initMessages() {
 	_r07TakeEroticObject_3.init(30, Common::String("Bient\xF4t vous serez \xE0-m\xEAme d'ouvrir une boutique."), Common::String("OBJET EROTIQUE"));
 	_r07ExitSecretPassage.init(0, Common::String(""), Common::String("PASSAGE SECRET"));
 	_r07LookDoor.init(30, Common::String("Cette porte est condamn\xE9""e."), Common::String("PORTE"));
+
+	// Room 08: library
+	_r08InfoVoice.init(60, Common::String("Il vous semble entendre une voix famili\xE8re$il manque ... cet objet ... en haut ..."), Common::String(" "));
+	_r08LookPortrait.init(30, Common::String("Il s'agit d'une repr\xE9sentation de Ma\xEBva. L'artiste, pourtant de renom, n'\xE9tait pas en grande forme le jour o\xF9 il a r\xE9""alis\xE9 cette peinture! En utilisant l'escabeau, vous pourriez peut-\xEAtre examiner de plus pr\xE8s l'oeuvre."), Common::String("TABLEAU"));
+	_r08LookBust.init(30, Common::String("Ce buste vous semble familier. Il doit \xEAtre identique \xE0 une sculpture r\xE9""cement pr\xE9sent\xE9""e dans un guide mus\xE9ographique. Effectivement, il s'agit bien d'une reproduction d'un buste d'Aphrodite."), Common::String("BUSTE"));
+	_r08LookPaintings.init(30, Common::String("Toutes les peintures repr\xE9sentent des sc\xE8nes \xE9rotiques. Plusieurs styles picturaux sont pr\xE9sents."), Common::String("TABLEAU"));
+	_r08LookBookcase.init(30, Common::String("Il s'agit d'ouvrages consacr\xE9s \xE0 l'amour sous toutes ses formes."), Common::String("BIBLIOTHEQUE"));
+	_r08LookBookcase_2.init(30, Common::String("De nombreux ouvrages \xE9sot\xE9riques garnissent les rayons. Beaucoup sont consacr\xE9s aux m\xE9""diums."), Common::String("BIBLIOTHEQUE"));
+	_r08LookBook.init(30, Common::String("Ce livre semble en tr\xE8s mauvais \xE9tat car les pages commencent \xE0 en d\xE9passer."), Common::String("LIVRE"));
+	_r08LookPage.init(30, Common::String("Tiens, il s'agit d'une page d'un livre de recettes orientales."), Common::String("PAGE"));
+	_r08UseOnPage.init(30, Common::String("Jackpot! C'est la page qui manquait. Les ingr\xE9""dients sont tous pr\xE9sents dans la cuisine \xE0 l'exception des graines de Gingembre."), Common::String("PAGE"));
+	_r08LookPage_2.init(30, Common::String("La description de la recette est compl\xE8te. Il ne vous reste plus qu'\xE0 mettre vos talents de cuisinier en action pour confectionner ce mets."), Common::String("PAGE"));
+	_r08LookStepladder.init(30, Common::String("Il permet d'acc\xE9""der aux ouvrages sur les rayons sup\xE9rieurs de la biblioth\xE8que.$Il a l'air robuste mais...l'avant-derni\xE8re marche est fendue. M\xE9""fiance."), Common::String("ESCABEAU"));
+	_r08UseStepladder.init(30, Common::String("Vous d\xE9placez l'escabeau dans la pi\xE8""ce et pr\xE9""f\xE9rez ne pas prendre appui sur la marche douteuse. Vous pouvez ainsi furetez dans tous les recoins des \xE9tag\xE8res ou admirer de plus pr\xE8s le tableau."), Common::String("ESCABEAU"));
+	_r08UseStepladder_2.init(30, Common::String("Vous grimpez au sommet de l'escabeau quand, dans un craquement, votre pied se d\xE9robe. Une marche vient de c\xE9""der et vous \xEAtes projet\xE9 en arri\xE8re. Manque de chance, votre nuque heurte le bord de la table. Castl'X a eu raison de vous."), Common::String("ESCABEAU"));
+	_r08LookSideboard.init(30, Common::String("Il est ferm\xE9 \xE0 clef."), Common::String("BUFFET"));
+	_r08UseOnSideboard.init(30, Common::String("Un clic se fait entendre. Le buffet est d\xE9sormais ouvert."), Common::String("BUFFET"));
+	_r08LookSideboard_2.init(30, Common::String("Le buffet contient une bouteille d'essence de T\xE9r\xE9""benthine peu entam\xE9""e que vous r\xE9""cup\xE9rez."), Common::String("BUFFET"));
+	_r08LookSideboard_3.init(30, Common::String("Il est vide."), Common::String("BUFFET"));
+	_r08LookPainting.init(30, Common::String("Le tableau sur le piedestal est sign\xE9 d'un peintre r\xE9put\xE9. Voil\xE0 pourquoi il b\xE9n\xE9""ficie de cette mise en valeur particuli\xE8re."), Common::String("TABLEAU"));
+	_r08LookPainting_2.init(30, Common::String("Le tableau n'a pas chang\xE9 depuis votre examen pr\xE9""c\xE9""dent. Par contre, le tube du lutrin semble creux."), Common::String("TABLEAU"));
+	_r08LookLectern.init(30, Common::String("Vous le d\xE9montez et constatez qu'il est creux et qu'un parchemin est roul\xE9 \xE0 l'int\xE9rieur. Vous le retirez d\xE9licatement."), Common::String("LUTRIN"));
+	_r08LookLectern_2.init(30, Common::String("Rien \xE0 voir de sp\xE9""cial"), Common::String("LUTRIN"));
+	_r08LookPortrait_2.init(30, Common::String("Ce portrait de Ma\xEBva a \xE9t\xE9 r\xE9""alis\xE9 \xE0 la peinture \xE0 l'huile. A la patine, vous estimez qu'il est tr\xE8s r\xE9""cent. Etrange, l'artiste est connu pour avoir arr\xEAt\xE9 ses activit\xE9s depuis une dizaine d'ann\xE9""es."), Common::String("TABLEAU"));
+	_r08LookPortrait_3.init(30, Common::String("En v\xE9rifiant la signature, vous effleurez le tableau. La peinture s'attache \xE0 votre peau. Vous grattez un peu et constatez que la couche superficielle s'\xF4te ais\xE9ment. Dessous, vous devinez une autre toile."), Common::String("TABLEAU"));
+	_r08LookPortrait_4.init(50, Common::String("Il s'agit d'une oeuvre criante de v\xE9rit\xE9. $Somme toute, la r\xE9putation de l'artiste $est loin d'\xEAtre usurp\xE9""e."), Common::String("TABLEAU"));
+	_r08UseOnPortrait.init(30, Common::String("Peu \xE0 peu et en nettoyant le tableau, vous r\xE9v\xE9lez la v\xE9ritable nature de l'oeuvre."), Common::String("TABLEAU"));
+	_r08LookBookcase_3.init(30, Common::String("Vous parcourez rapidement les titres des livres quand l'un d'entre eux, vierge de toute mention attire votre attention."), Common::String("BIBLIOTHEQUE"));
+	_r08LookNotebook.init(40, Common::String("C'est un carnet personnel avec des notes. Sur la derni\xE8re page, une mention manuscrite soulign\xE9""e au feutre rouge indique : $'Les bijoux seraient d'excellents vecteurs concernant les transes m\xE9""diumniques \xE0 condition d'avoir l'\xE9""clairage ad\xE9quat.'"), Common::String("LIVRE"));
+	_r08LookStatuette.init(40, Common::String("Il s'agit d'une copie \xE0 \xE9""chelle r\xE9""duite d'une sculpture antique. Vous notez que les diff\xE9rentes statuettes pr\xE9sentes dans la pi\xE8""ce semblent fixer un livre \xE0 la couverture jaunie pos\xE9 sur la deuxi\xE8me rang\xE9""e du bas."), Common::String("STATUETTE"));
+	_r08TakeBust.init(30, Common::String("Pour quoi faire? En plus, vous risquez de l'endommager. En essayant de le soulever pour jauger son poids, vous remarquez une fine strie sur la circonf\xE9rence du cou."), Common::String("TETE DE BUSTE"));
+	_r08UseOnBust.init(30, Common::String("En y regardant de plus pr\xE8s vous remarquez une fine strie sur la circonf\xE9rence du cou."), Common::String("TETE DE BUSTE"));
+	_r08LookBustHead.init(30, Common::String("Le buste comporte deux morceaux coll\xE9s."), Common::String("TETE"));
+	_r08UseBustHead.init(40, Common::String("La t\xEAte pivote et vous entendez $un clic derri\xE8re vous."), Common::String("TETE"));
+	_r08LookTrapdoor.init(30, Common::String("Une latte du plancher dispose d'un m\xE9""canisme sophistiqu\xE9 d'ouverture."), Common::String("TRAPPE"));
+	_r08UseTrapdoor.init(40, Common::String("Il y a une ampoule halog\xE8ne $\xE0 l'int\xE9rieur et vous la r\xE9""cup\xE9rez."), Common::String("TRAPPE"));
+	_r08UseLamp.init(30, Common::String("Votre action ne d\xE9""clenche rien de sp\xE9""cial."), Common::String("LAMPE"));
+	_r08UseOnLamp.init(30, Common::String("Les culots correspondent bien. Vous \xE9""changez donc les ampoules. La pi\xE8""ce vous semble tout \xE0 coup diff\xE9rente et pourtant rien n'a chang\xE9."), Common::String("LAMPE"));
+	_r08LookLamp.init(30, Common::String("Cette lampe ne marche pas pourtant l'ampoule semble en bon \xE9tat."), Common::String("LAMPE"));
+	_r08LookLamp_2.init(30, Common::String("L'ampoule est grill\xE9""e. Il est d\xE9sormais impossible de remettre la lampe en \xE9tat $de marche."), Common::String("LAMPE"));
+	_r08UseOnLamp_2.init(30, Common::String("Je revis !$Quelle joie de me retrouver au milieu de mes lectures favorites. Je donnerais cher pour pouvoir encore feuilleter ces livres. Cela ne tient qu'\xE0 toi. Tu es sur la bonne voie."), Common::String("COLLIER"));
+	_r08ExitHall.init(0, Common::String(""), Common::String("HALL"));
 }
 
 } // End of namespace Castlx
