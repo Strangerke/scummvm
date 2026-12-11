@@ -177,6 +177,9 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_flagGetMessageFragment = _flagGetParchment = _flagGetMissingRecipePage = _flagUnknownUseObject2 = 0;
 	_selectedObjectId = -1;
 	memset(_savedPalette, 0, sizeof(_savedPalette));
+	_flagLookLadder = 0;
+	memset(_inventorySavedPalette, 0, sizeof(_inventorySavedPalette));
+	_savedSpriteBank2 = nullptr;
 	_int8SlowCounter2 = 0;
 	_tickCount = 0;
 	
@@ -412,7 +415,7 @@ void CastlxEngine::waitRetrace() {
 
 void CastlxEngine::setPartialPalette(byte *palette) {
 	waitRetrace();
-	_system->getPaletteManager()->setPalette(palette, _paletteFctStart, _paletteFctCounter);
+	_system->getPaletteManager()->setPalette(palette + _paletteFctStart * 3, _paletteFctStart, _paletteFctCounter);
 }
 
 /**
@@ -545,13 +548,369 @@ void CastlxEngine::resetDisplayStringList() {
 	}
 }
 
+struct ObjectDescription {
+	byte action;       // Action type, always 3 (examine)
+	byte object;       // Inventory index
+	byte width;        // Line length in characters
+	const char *text;
+};
+
+static const char *const kObjectNames[] = {
+	"GRAINE", // 0
+	"FAUTEUIL", // 1
+	"MARMITE", // 2
+	"CASSEROLE", // 3
+	"RECETTE", // 4
+	"ECHELLE", // 5
+	"BOUTEILLE", // 6
+	"BOUTEILLE", // 7
+	"VIBRO ANNELE", // 8
+	"GRAND VIBRO", // 9
+	"PILES", // 10
+	"VIBRO REALISTE", // 11
+	"LUBRIFIANT", // 12
+	"VIBRO GONFLABLE", // 13
+	"CORSET", // 14
+	"PROTHESE", // 15
+	"ENVELOPPE", // 16
+	"TABLEAU", // 17
+	"SERVIETTE", // 18
+	"SELS DE BAIN", // 19
+	"EPONGE", // 20
+	"CLE EN FER", // 21
+	"TIRE BOUCHON", // 22
+	"LIVRE RECETTES", // 23
+	"ALLUMETTES", // 24
+	"AMPOULE", // 25
+	"CLE VERROU", // 26
+	"K7 VIDEO", // 27
+	"GRAVILLONS", // 28
+	"COUVERTS", // 29
+	"BOUTEILLE BATEAU", // 30
+	"BOUTEILLE BATEAU", // 31
+	"DICTIONNAIRES", // 32
+	"LIQUEUR DU PLAISIR", // 33
+	"CHANDELIER", // 34
+	"CENDRIER", // 35
+	"CANARD", // 36
+	"VASE", // 37
+	"LOUPE", // 38
+	"FEUILLE", // 39
+	"CLE EN BRONZE", // 40
+	"PARURE", // 41
+	"PISTOLET", // 42
+	"CHANDELIER A 5 BOUGIES", // 43
+	"DISK BOMB'X", // 44
+	"DISK DAL'X", // 45
+	"COUPE", // 46
+	"ESSENCE TEREBENTHINE", // 47
+	"MESSAGE 1", // 48
+	"MESSAGE 2", // 49
+	"MESSAGE 3", // 50
+	"MOUCHOIR", // 51
+	"TOURNEVIS", // 52
+	"PARFUM", // 53
+	"PLAN", // 54
+	"CLE COFFRE", // 55
+	"TELECOMMANDE", // 56
+	"VIBRO EN OR", // 57
+	"CHIFFON", // 58
+	"TROMBONE", // 59
+	"CLE EN OR", // 60
+	"TENUE EN DENTELLE", // 61
+};
+
+static const ObjectDescription kObjectDescriptions[] = {
+	{ 3, 0x00, 30, "Si vos connaissances botaniques ne vous abusent pas, il s'agit de graines de Gingembre, un aphrodisiaque r\xE9put\xE9." }, // GRAINE
+	{ 3, 0x17, 30, "Il s'agit d'un recueil culinaire de recettes orientales. Certaines pages sont manquantes. Le d\xE9tail de la recette et la liste des ingr\xE9""dients n'y figurent pas." }, // LIVRE RECETTES
+	{ 3, 0x04, 30, "Vous d\xE9""chiffrez p\xE9niblement le texte. Mais voil\xE0 qui est int\xE9ressant : la recette de la soupe au gingembre. D'apr\xE8s l'auteur, ce mets est r\xE9put\xE9 pour ses vertus aphrodisiaques. Las, il manque la page suivante qui donne les ingr\xE9""dients. Peut-\xEAtre est-elle dans le livre?" }, // RECETTE
+	{ 3, 0x18, 50, "Elle contient encore quelques allumettes." }, // ALLUMETTES
+	{ 3, 0x01, 30, "Il s'agit d'un v\xE9ritable fauteuil Louis XVI." }, // FAUTEUIL
+	{ 3, 0x02, 30, "C'est un mod\xE8le en fonte d'une capacit\xE9 de 6 \xE0 7 litres." }, // MARMITE
+	{ 3, 0x18, 50, "Elle contient encore quelques allumettes." }, // ALLUMETTES
+	{ 3, 0x05, 30, "D'une hauteur sup\xE9rieure \xE0 3m, cet objet risque de s'av\xE9rer utile. N'oubliez pas de faire attention au barreau qui semble pr\xE8t \xE0 casser..." }, // ECHELLE
+	{ 3, 0x06, 30, "Cette bouteille contenait une photo de Ma\xEBva. Le clich\xE9 n'a pas r\xE9sist\xE9 au temps." }, // BOUTEILLE
+	{ 3, 0x08, 30, "Vous imaginez ais\xE9ment l'utilisation de cet objet." }, // VIBRO ANNELE
+	{ 3, 0x0B, 30, "Il s'agit d'un mod\xE8le $r\xE9""aliste \xE0 ventouse." }, // VIBRO REALISTE
+	{ 3, 0x09, 30, "C'est un mod\xE8le classique de teinte argent\xE9""e." }, // GRAND VIBRO
+	{ 3, 0x0A, 30, "Il s'agit de 2 piles de mod\xE8le R6 et de 1.5 Volt." }, // PILES
+	{ 3, 0x0C, 50, "Il s'agit d'un gel gras lubrifiant." }, // LUBRIFIANT
+	{ 3, 0x0D, 30, "Ce mod\xE8le comprend un dispositif de gonflage. Dernier cri!" }, // VIBRO GONFLABLE
+	{ 3, 0x0F, 30, "Il s'agit du compagnon m\xE9""canique favori de la ch\xE2telaine. Il est fix\xE9 sur un support le mettant en valeur." }, // PROTHESE
+	{ 3, 0x0E, 30, "Un ensemble en dentelle. En connaisseur, vous notez imm\xE9""diatement que le soutien-gorge est un 95 B." }, // CORSET
+	{ 3, 0x3D, 50, "C'est un ensemble en soie noire." }, // TENUE EN DENTELLE
+	{ 3, 0x10, 40, "Il s'agit d'une missive \xE9""crite par Ma\xEBva \xE0 l'attention de sa gouvernante:$$Irina, je ne retrouve plus mon ensemble en dentelle noir; L'avez-vous vu ou mis au nettoyage. Si vous le retrouvez, merci de le ranger dans l'armoire de l'autre chambre." }, // ENVELOPPE
+	{ 3, 0x12, 30, "Cette serviette de bain porte l'initiale M." }, // SERVIETTE
+	{ 3, 0x13, 30, "D\xE9lassants et relaxants, ils sont parfum\xE9s \xE0 la lavande et doivent teinter l'eau d'un bleu azur." }, // SELS DE BAIN
+	{ 3, 0x14, 30, "C'est une v\xE9ritable $\xE9ponge synth\xE9tique !" }, // EPONGE
+	{ 3, 0x19, 30, "C'est une ampoule de type halog\xE8ne mais qui semble avoir \xE9t\xE9 modifi\xE9""e artisanalement. Le filament est d'une \xE9paisseur inhabituelle." }, // AMPOULE
+	{ 3, 0x1C, 30, "Cette poign\xE9""e de gravillons provient de l'all\xE9""e principale du jardin." }, // GRAVILLONS
+	{ 3, 0x16, 30, "Utile si vous tombez sur une bonne bouteille." }, // TIRE BOUCHON
+	{ 3, 0x1A, 30, "Cette cl\xE9 plate devrait certainement convenir \xE0 un verrou." }, // CLE VERROU
+	{ 3, 0x1D, 50, "Ces couverts sont en argent massif." }, // COUVERTS
+	{ 3, 0x20, 30, "Ces deux gros Roberts sont imposants. Si l'un est un classique dictionnaire de la langue fran\xE7""aise, l'autre est consacr\xE9 \xE0 la langue latine." }, // DICTIONNAIRES
+	{ 3, 0x21, 30, "Liqueur du plaisir: Vous vous promettez d'y go\xFBter d\xE8s que Ma\xEBva sera retourn\xE9""e parmi nous." }, // LIQUEUR DU PLAISIR
+	{ 3, 0x23, 30, "Ce cendrier est en onyx." }, // CENDRIER
+	{ 3, 0x24, 30, "Il s'agit d'une poterie en terre cuite peint et d\xE9""cor\xE9 avec finesse." }, // CANARD
+	{ 3, 0x29, 30, "La valeur de ce collier doit \xEAtre consid\xE9rable au vu de l'assortiment de diamants et autres pierres pr\xE9""cieuses qui l'ornent." }, // PARURE
+	{ 3, 0x27, 30, "C'est une feuille de plante exotique. Sa senteur est d\xE9licieuse." }, // FEUILLE
+	{ 3, 0x3B, 30, "C'est un objet anodin mais qui manque toujours quand on en a besoin!" }, // TROMBONE
+	{ 3, 0x35, 30, "En provenance direct d'un grand parfumeur de Paris." }, // PARFUM
+	{ 3, 0x3C, 40, "Sans doute pour ouvrir un meuble." }, // CLE EN OR
+	{ 3, 0x28, 40, "Cette cl\xE9 permet d'ouvrir une des portes donnant sur le hall." }, // CLE EN BRONZE
+	{ 3, 0x39, 30, "Son poids devait \xEAtre quelque peu handicapant." }, // VIBRO EN OR
+	{ 3, 0x34, 40, "L'outil de base par excellence." }, // TOURNEVIS
+	{ 3, 0x33, 30, "Ce mouchoir finement brod\xE9 porte la lettre M." }, // MOUCHOIR
+	{ 3, 0x3A, 40, "C'est un chiffon \xE0 poussi\xE8re enduit d'un produit antistatique." }, // CHIFFON
+	{ 3, 0x38, 30, "Cette t\xE9l\xE9""commande contr\xF4le le magn\xE9toscope et la t\xE9l\xE9." }, // TELECOMMANDE
+	{ 3, 0x2C, 55, "Un autre jeu hilarant pour votre micro: 50 niveaux de jeu, 2 phases distinctes, ultra-convivial car jouable \xE0 4 simultan\xE9ment. Disponible aupr\xE8s de $M\xE9""diagogo, 210 rue du Faubourg St-Martin, 75010 Paris$contre 69F plus 15F de frais d'exp\xE9""dition.$N'oubliez pas de pr\xE9""ciser votre type d'ordinateur." }, // DISK BOMB'X
+	{ 3, 0x2D, 55, "Encore un jeu d'action et de r\xE9""flexion coquin pour votre micro: 30 niveaux dont 15 en mode 2 joueurs. Reconstituez un puzzle dont les \xE9l\xE9ments sont \xE9parpill\xE9s dans un labyrinthe en 3D. Le puzzle prendra alors les traits d'une charmante jeune femme. Disponible aupr\xE8s de $M\xE9""diagogo, 210 rue du Faubourg St-Martin, 75010 Paris$contre 69F plus 15F de frais d'exp\xE9""dition.$N'oubliez pas de pr\xE9""ciser votre type d'ordinateur." }, // DISK DAL'X
+	{ 3, 0x11, 30, "Il s'agit d'une peinture repr\xE9sentant deux amoureux enlac\xE9s. Quelle id\xE9""e d'avoir cach\xE9 ce tableau sous le lit." }, // TABLEAU
+	{ 3, 0x2F, 50, "La bouteille de solvant est peu entam\xE9""e." }, // ESSENCE TEREBENTHINE
+	{ 3, 0x1B, 60, "Elle comporte une \xE9tiquette \xE9""crite \xE0 la main: $            SEANCE PRIVEE No 3..." }, // K7 VIDEO
+	{ 3, 0x2A, 32, "Il s'agit de vieux pistolets de collection." }, // PISTOLET
+	{ 3, 0x26, 35, "Vous l'avez trouv\xE9""e dans la panoplie de Sherlock Holmes $de votre neveu!" }, // LOUPE
+	{ 3, 0x2E, 35, "En cristal et finement cisel\xE9""e." }, // COUPE
+};
+
+
+// Index of the ladder in kObjectDescriptions: examining it sets _flagLookLadder
+static const int kLadderDescription = 7;
+
+// Inventory slots on screen (Y, X): 6 on the first row, then 5 per row
+static const int16 kInventorySlotPos[25][2] = {
+	{  10,  93 }, {  10, 131 }, {  10, 169 }, {  10, 207 }, {  10, 245 }, {  10, 283 },
+	{  86, 131 }, {  86, 169 }, {  86, 207 }, {  86, 245 }, {  86, 283 },
+	{ 162, 131 }, { 162, 169 }, { 162, 207 }, { 162, 245 }, { 162, 283 },
+	{ 238, 131 }, { 238, 169 }, { 238, 207 }, { 238, 245 }, { 238, 283 },
+	{ 314, 169 }, { 314, 207 }, { 314, 245 }, { 314, 283 }
+};
+
+/**
+ * @brief Inventory screen: click an object to open its action menu (use or examine). Right click or space to leave
+ */
 void CastlxEngine::handleInventory() {
-	warning("STUB - handleInventory");
 	if (_word14502) {
 		eraseAllMessages();
-	} else {
-		warning("STUB - inventory?");
+		return;
 	}
+
+	int savedCounter = _int8Counter3;
+	_selectedObjectId = -1;
+	_paletteFctStart = 0;
+	_paletteFctCounter = 256;
+	memcpy(_inventorySavedPalette, _unkPalette, 768);
+	blackOutPalette();
+	waitRetrace();
+	eraseAllMessages();
+	_selectedObjectFlags = 0;
+	loadInventorySprites();
+	cleanEvents();
+
+	loadFullScreenImage("I90.IMG");
+	_filename = "P90.PAL";
+	opLOADPALETTE(219);
+	drawInventoryObjects();
+	switchSurfaceBuffers();
+	opCOPYVB(0, 0, 400, 320);
+	setPaletteFrom(_unkPalette);
+
+	while (!shouldQuit()) {
+		waitRetrace();
+		int object = getInventoryObjectAtMouse();
+		if (object) {
+			_selectedObjectId = object - 1;
+			_hotspotName = kObjectNames[_selectedObjectId];
+			_actionMenuMode = 1;
+			displayMouseText(nullptr);
+			_actionMenuMode = 0;
+			break;
+		}
+
+		// Right button or space
+		if ((_mouseButtonStatus & 2) || _keyPressed[0x39])
+			break;
+	}
+
+	cleanEvents();
+	waitRetrace();
+	blackOutPalette();
+	opCOPYFB(0, 0, 400, 320);
+	opCOPYFV(0, 0, 400, 320);
+	memcpy(_unkPalette, _inventorySavedPalette, 768);
+	// TODO: in room 4, the original restores colors 0-218 at the current light level of the room
+	setPaletteFrom(_unkPalette);
+
+	if (_selectedObjectId != -1)
+		examineInventoryObject(_selectedObjectId);
+
+	_mouseButtonStatus = 0;
+	_flagEnableHotspots = 0;
+	unloadInventorySprites();
+	_int8Counter3 = savedCounter;
+}
+
+/**
+ * @brief Set the whole palette to black, without changing the palette buffers
+ */
+void CastlxEngine::blackOutPalette() {
+	static byte black[768] = { 0 };
+	waitRetrace();
+	_paletteFctStart = 0;
+	_paletteFctCounter = 256;
+	setPartialPalette(black);
+}
+
+/**
+ * @brief Copy src to _unkPalette2 and show it
+ */
+void CastlxEngine::setPaletteFrom(const byte *src) {
+	setScaledPalette(src + _paletteFctStart * 3, 256);
+}
+
+/**
+ * @brief Load a full screen image on F. The room image buffer is kept
+ */
+void CastlxEngine::loadFullScreenImage(const Common::String &filename) {
+	byte *roomImage = _backgroundImgPtr;
+	_filename = filename;
+	opLOADIMG();
+	delete[] _backgroundImgPtr;
+	_backgroundImgPtr = roomImage;
+}
+
+/**
+ * @brief Inventory sprites (S90.SPR) in bank 2, instead of the action menu icons
+ */
+void CastlxEngine::loadInventorySprites() {
+	_savedSpriteBank2 = _spritePtr[1];
+	_filename = "S90.SPR";
+	_spritePtr[1] = loadFile(_filename);
+}
+
+/**
+ * @brief Back to the action menu icons in bank 2. The original reloads the room sprites and S91.SPR
+ */
+void CastlxEngine::unloadInventorySprites() {
+	delete[] _spritePtr[1];
+	_spritePtr[1] = _savedSpriteBank2;
+	_savedSpriteBank2 = nullptr;
+}
+
+/**
+ * @brief Draw the carried objects on F, 25 at most: a frame per slot, then the object
+ */
+void CastlxEngine::drawInventoryObjects() {
+	int slot = 0;
+	for (int i = 0; i < ARRAYSIZE(_inventory) && slot < ARRAYSIZE(kInventorySlotPos); ++i) {
+		if (!_inventory[i])
+			continue;
+
+		_blitOpaqueOnce = 1;
+		opAFFSPRITEF(0x53 + slot, 2, 0, 0);
+		_blitOpaqueOnce = 1;
+		opAFFSPRITEF(0x15 + i, 2, kInventorySlotPos[slot][1], kInventorySlotPos[slot][0]);
+		++slot;
+	}
+}
+
+/**
+ * @brief On a left click, find the carried object under the mouse
+ * @return Its inventory index + 1, 0 if none
+ */
+int CastlxEngine::getInventoryObjectAtMouse() {
+	if (!(_mouseButtonStatus & 1))
+		return 0;
+
+	int slot = 0;
+	for (int i = 0; i < ARRAYSIZE(_inventory) && slot < ARRAYSIZE(kInventorySlotPos); ++i) {
+		if (!_inventory[i])
+			continue;
+
+		int16 y = kInventorySlotPos[slot][0];
+		int16 x = kInventorySlotPos[slot][1];
+		if (_mousePosY >= y && _mousePosY < y + 72 && _mousePosX >= x && _mousePosX < x + 36) {
+			cleanEvents();
+			return i + 1;
+		}
+		++slot;
+	}
+	return 0;
+}
+
+/**
+ * @brief Action chosen on an inventory object: a full screen picture for some of them, otherwise its description
+ */
+void CastlxEngine::examineInventoryObject(int objectId) {
+	if (_messageType == 3) {
+		int image = -1;
+		if (objectId == 0x36)
+			image = 0;
+		else if (objectId == 0x1E || objectId == 0x1F)
+			image = 9;
+		else if (objectId >= 0x30 && objectId <= 0x32) {
+			// The 3 parts of the message, then the whole message once they are all carried
+			image = 1 + objectId - 0x30;
+			if (_inventory[0x30] && _inventory[0x31] && _inventory[0x32])
+				image = 7;
+		}
+
+		if (image >= 0) {
+			showObjectImage(image);
+			return;
+		}
+	}
+
+	for (int i = 0; i < ARRAYSIZE(kObjectDescriptions); ++i) {
+		const ObjectDescription &desc = kObjectDescriptions[i];
+		if (desc.action != _messageType || desc.object != objectId)
+			continue;
+
+		if (i == kLadderDescription)
+			_flagLookLadder = 1;
+
+		_messageMaxLineLength = desc.width;
+		showCenteredMessage(desc.text, 0, 200);
+		_int8Counter3 = 0;
+		_keycode = 0;
+		while (!_keycode && !_mouseButtonStatus && _int8Counter3 <= 3000 && !shouldQuit())
+			waitRetrace();
+
+		cleanEvents();
+		// The original restores the band 130-270
+		waitRetrace();
+		opCOPYFV(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
+		opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
+		return;
+	}
+}
+
+/**
+ * @brief Show I8x.IMG full screen until a key or a click (or about 3 minutes)
+ */
+void CastlxEngine::showObjectImage(int image) {
+	waitSlowTicks(40);
+	eraseAllMessages();
+	memcpy(_inventorySavedPalette, _unkPalette, 768);
+	fadeInPalette2();
+	switchSurfaceBuffers();
+	fillRect(_surfaceF, 0, 0, 400, 320, 0);
+	loadFullScreenImage(Common::String::format("I8%d.IMG", image));
+	switchSurfaceBuffers();
+	fadeOutPalette2(_unkPalette);
+	cleanEvents();
+
+	int end = _int8Counter3 + 0x69E8;
+	_keycode = 0;
+	while (!_keycode && !_mouseButtonStatus && _int8Counter3 <= end && !shouldQuit())
+		waitRetrace();
+
+	fadeInPalette2();
+	waitRetrace();
+	opCOPYFB(0, 0, 400, 320);
+	opCOPYFV(0, 0, 400, 320);
+	memcpy(_unkPalette, _inventorySavedPalette, 768);
+	fadeOutPalette2(_unkPalette);
 }
 
 void CastlxEngine::checkOpenInventory() {
@@ -635,6 +994,8 @@ void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
 	int lineCtr = 0;
 	int maxLength = 0;
 	int maxLineSize = 640 - cx * 2;
+	if (_centerMessage && _messageMaxLineLength)
+		maxLineSize = _messageMaxLineLength * 10;
 	Common::String curLine[10] = {"","","","","","","","","",""};
 	Common::String curWord = "";
 	while (*ptr) {
@@ -683,12 +1044,16 @@ void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
 		++ptr;
 	}
 
+	int delta = _displayMessageRect ? 10 : 0;
 	int posX = cx * 2;
 	int posY = dx;
-	int delta = 0;
+	if (_centerMessage) {
+		posX = 320 - (maxLength + delta) / 2;
+		posY = dx - lineCtr * font->getFontHeight() / 2;
+	}
+
 	int color = 0xFF;
 	if (_displayMessageRect) {
-		delta = 10;
 		// +2 and -2 are used to cut corner
 		_surfaceF->drawLine(posX + 2, posY, posX + maxLength + delta - 1, posY, color);
 		_surfaceF->drawLine(posX + 2, posY + lineCtr * font->getFontHeight(), posX + maxLength + delta - 1, posY + lineCtr * font->getFontHeight(), color);
@@ -708,6 +1073,7 @@ void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
 	}
 
 	ptr = head;
+	int boxX = posX;
 	posX += delta / 2;
 	for (int i = 0; i < lineCtr; ++i) {
 		font->drawString(_surfaceF, curLine[i], posX, posY + i * font->getFontHeight(), font->getStringWidth(curLine[i]), color);
@@ -716,24 +1082,34 @@ void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
 	_messageDuration = detail.size() * 16; // Delay added in order to read message
 
 	// Remember the message area (in 320 coordinates) and save it in B, like the original
-	_dirtyY = dx;
-	_dirtyX = cx;
+	_dirtyY = posY;
+	_dirtyX = boxX / 2;
 	_dirtyHeight = lineCtr * font->getFontHeight() + 1;
 	_dirtyWidth = (delta + maxLength + 2 + 1) / 2 + 1;
 	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 }
 
+/**
+ * @brief Show a message centered on (160, dx), with lines of at most _messageMaxLineLength characters
+ */
+void CastlxEngine::showCenteredMessage(Common::String si, int16 cx, int16 dx) {
+	_centerMessage = true;
+	showMessage(si, cx, dx);
+}
+
 void CastlxEngine::showMessage(Common::String si, int16 cx, int16 dx) {
 	debugC(5, kDebugScript, "showMessage");
-	_centerMessage = false;
-	if (si.empty())
+	if (si.empty()) {
+		_centerMessage = false;
 		return;
+	}
 
 	Graphics::Surface *back = _surfaceF;
 
 	switchSurfaceBuffers();
 	waitRetrace();
 	drawMessage(si, cx, dx);
+	_centerMessage = false;
 	switchSurfaceBuffers();
 	waitRetrace();
 
@@ -1613,7 +1989,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	if (_messageType == 4) {
 		_messageType = -1;
 		if (!_word14502) {
-			// TODO: the original blacks out the palette here. Skipped while the inventory is a stub
+			blackOutPalette();
 			waitRetrace();
 			opCOPYFB(_actionMenuY + 10, 4, 16, 312);
 			opCOPYFV(_actionMenuY + 10, 4, 16, 312);
@@ -3396,6 +3772,7 @@ void CastlxEngine::gameOver() {
  */
 void CastlxEngine::resetGameState() {
 	_flagLookTit = _flagUseTit = _flagLookAlley = _flagTakeSeed = 0;
+	_flagLookLadder = 0;
 	_flagEnterHall = _flagHearMoanings = _flagHearGhost = _statusLightSwitch = 0;
 	_flagTakeAmChair = _flagTakeMessage = _flagTakeMessage_2 = 0;
 	_flagSeeKeyInBasin = _flagTakeKeyInBasin = _flagOpenLibraryDoor = _flagOpenBathRoom = 0;

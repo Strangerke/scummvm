@@ -300,6 +300,9 @@ private:
 	int8 _flagGetMessageFragment;
 	int8 _flagGetParchment;
 	int8 _flagGetMissingRecipePage;
+	int8 _flagLookLadder;
+	byte _inventorySavedPalette[768];
+	byte *_savedSpriteBank2;
 	int16 _selectedObjectId;        // Inventory index of the selected object
 	byte _savedPalette[768];
 
@@ -331,6 +334,15 @@ private:
 	void eraseMessage(DisplayStringQueue &entry);
 	void resetDisplayStringList();
 	void handleInventory();
+	void blackOutPalette();
+	void setPaletteFrom(const byte *src);
+	void loadFullScreenImage(const Common::String &filename);
+	void loadInventorySprites();
+	void unloadInventorySprites();
+	void drawInventoryObjects();
+	int getInventoryObjectAtMouse();
+	void examineInventoryObject(int objectId);
+	void showObjectImage(int image);
 	void checkOpenInventory();
 	void handleSoundOff();
 	bool checkHotspot(int ax, int bx, int cx, int dx);
@@ -339,6 +351,7 @@ private:
 	void getMessagePosition(DisplMessage *message, int16 &y, int16 &x);
 	void drawMessage(Common::String si, int16 cx, int16 dx);
 	void showMessage(Common::String si, int16 cx, int16 dx);
+	void showCenteredMessage(Common::String si, int16 cx, int16 dx);
 	void addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, byte *slot);
