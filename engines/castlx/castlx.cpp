@@ -169,6 +169,16 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_ageChecked = false;
 	// Room 01 flags
 	_flagLookTit = _flagUseTit = _flagLookAlley = _flagTakeSeed = 0;
+	_flagEnterHall = _flagHearMoanings = _flagHearGhost = _statusLightSwitch = 0;
+	_flagTakeAmChair = _flagTakeMessage = _flagTakeMessage_2 = 0;
+	_flagSeeKeyInBasin = _flagTakeKeyInBasin = _flagOpenLibraryDoor = _flagOpenBathRoom = 0;
+	_flagLookChandelier = _flagLookChandelier_2 = _flagUseRemovableWall = _flagUseLiquorOnUrn = 0;
+	_flagUnkFlag = _flagUnkFlag_0 = 0;
+	_flagGetMessageFragment = _flagGetParchment = _flagGetMissingRecipePage = _flagUnknownUseObject2 = 0;
+	_selectedObjectId = -1;
+	memset(_savedPalette, 0, sizeof(_savedPalette));
+	_int8SlowCounter2 = 0;
+	_tickCount = 0;
 	
 	_hotspot2871.init(35, Common::String("L'utilisation de cet objet ne d\xE9""clenche rien de sp\xE9""cial."), Common::String("RIEN"));
 	
@@ -184,6 +194,66 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_hotspot2D32.init(35, Common::String("Ok, vous venez de ramasser... $quelques graines."), Common::String("GRAINE"));
 	_txtTooManyObjects.init(42, Common::String("Vous ne pouvez pas r\xE9""cup\xE9""rer cet objet, $vous en transportez trop. $D\xE9""posez les objets superflus dans la poubelle de la cuisine."), Common::String("RIEN"));
 	_hotspot2D70.init(35, Common::String("Ok, vous venez de ramasser... $une poign\xE9""e de gravillons."), Common::String("GRAVILLONS"));
+	_info2E84.init(50, Common::String("Vous finissez par reprendre connaissance..."), Common::String("HALL"));
+	_info2EBA.init(50, Common::String("Vous p\xE9n\xE9trez dans un vaste hall $o\xF9 le marbre le dispute aux dorures."), Common::String("ENTREE HALL"));
+	_info2F12.init(45, Common::String("Il vous semble entendre $des g\xE9missements venant du sol."), Common::String("CAVE"));
+	_info2F56.init(25, Common::String("On dirait bien que quelqu'un appelle. Le son semble provenir du sous-sol."), Common::String("FANTOME"));
+	_info2FAE.init(40, Common::String("Les lamentations s'amplifient quand vous vous \xE9loignez du hall.$Cela devient insupportable, $vos tympans vont \xE9""clater.$$Vous sombrez dans l'inconscience."), Common::String(""));
+	_hotspot304E.init(35, Common::String("Vous venez d'allumer la lumi\xE8re."), Common::String("INTERRUPTEUR"));
+	_hotspot3082.init(35, Common::String("Vous venez d'\xE9teindre la lumi\xE8re."), Common::String("INTERRUPTEUR"));
+	_hotspot30B6.init(50, Common::String("Il doit commander l'\xE9""clairage de la pi\xE8""ce"), Common::String("INTERRUPTEUR"));
+	_hotspot30F2.init(25, Common::String("Il s'agit d'un v\xE9ritable fauteuil Louis XVI"), Common::String("FAUTEUIL"));
+	_hotspot312C.init(25, Common::String("Vous ne pourrez pas l'emmener bien loin et de plus, il a une r\xE9""elle valeur. Fa\xEEtes y donc attention."), Common::String("FAUTEUIL"));
+	_hotspot31A0.init(40, Common::String("Voil\xE0 un meilleur emplacement $pour ce fauteuil."), Common::String("ECHAFFAUDAGE"));
+	_hotspot3242.init(50, Common::String("L'escalier-double m\xE8ne \xE0 l'\xE9tage sup\xE9rieur $o\xF9 se trouvent bureau et chambres."), Common::String("ESCALIER"));
+	_hotspot329E.init(30, Common::String("Indiquez la pi\xE8""ce o\xF9 $vous d\xE9sirez vous rendre."), Common::String("ESCALIER"));
+	_hotspot32DC.init(25, Common::String("Cette porte donne acc\xE8s aux cuisines."), Common::String("CUISINE"));
+	_hotspot330E.init(0, Common::String(""), Common::String("CUISINE"));
+	_hotspot331C.init(0, Common::String(""), Common::String("SORTIE"));
+	_hotspot3328.init(0, Common::String(""), Common::String("SALLE A MANGER"));
+	_hotspot333C.init(25, Common::String("Il s'agit d'un tableau repr\xE9sentant un jeune \xE9ph\xE8""be dans une posture tr\xE8s onirique."), Common::String("PEINTURE"));
+	_hotspot339E.init(45, Common::String("L'esquisse permet d'appr\xE9""cier $le corps parfait d'un jeune mod\xE8le."), Common::String("PEINTURE"));
+	_hotspot33EE.init(25, Common::String("En d\xE9pit de l'\xE9""clairage insuffisant, il s'agit de toute \xE9vidence d'un croquis \xE9rotique."), Common::String("PEINTURE"));
+	_hotspot3454.init(45, Common::String("Il semble qu'un morceau de papier $soit coinc\xE9 entre le cadre et la toile."), Common::String("MESSAGE"));
+	_hotspot34AC.init(25, Common::String("Il est un peu haut pour que vous puissiez l'atteindre."), Common::String("MESSAGE"));
+	_hotspot34F0.init(30, Common::String("Vous escaladez pr\xE9""cautionneusement le fauteuil et r\xE9ussissez \xE0 attraper le message."), Common::String("MESSAGE"));
+	_hotspot3552.init(25, Common::String("La tenue l\xE9g\xE8re du mod\xE8le d\xE9note avec son port aristocratique."), Common::String("TABLEAU DE MAEVA"));
+	_hotspot35A8.init(30, Common::String("La vasque contient une cl\xE9."), Common::String("VASQUE"));
+	_hotspot35D0.init(37, Common::String("Vous laissez la vasque mais r\xE9""cup\xE9rez la cl\xE9 qu'elle contenait."), Common::String("VASQUE"));
+	_hotspot361C.init(50, Common::String("A moins d'en avoir une utilisation pr\xE9""cise, $pourquoi modifier l'agencement de ce hall?"), Common::String("TABLEAU DE MAEVA"));
+	_hotspot368A.init(25, Common::String("Ce tableau est trop bien fix\xE9 au mur."), Common::String("PEINTURE"));
+	_hotspot36BE.init(40, Common::String("La porte de la biblioth\xE8que $est ferm\xE9""e \xE0 clef."), Common::String("PORTE BIBLIOTHEQUE"));
+	_hotspot3706.init(0, Common::String(""), Common::String("PORTE BIBLIOTHEQUE"));
+	_hotspot371E.init(25, Common::String("La serrure est ouverte."), Common::String("PORTE BIBLIOTHEQUE"));
+	_hotspot374E.init(25, Common::String("La cl\xE9 ne convient pas \xE0 cette serrure."), Common::String("PORTE"));
+	_hotspot3780.init(25, Common::String("La chambre de Ma\xEBva se trouve derri\xE8re."), Common::String("PORTE CHAMBRE DE MAEVA"));
+	_hotspot37C4.init(0, Common::String(""), Common::String("PORTE CHAMBRE DE MAEVA"));
+	_hotspot37E0.init(40, Common::String("Les chambres d'amis sont \xE0 l'\xE9tage."), Common::String("PORTE CHAMBRE"));
+	_hotspot3816.init(0, Common::String(""), Common::String("PORTE CHAMBRE"));
+	_hotspot3828.init(0, Common::String(""), Common::String("PORTE CHAMBRE"));
+	_hotspot383A.init(35, Common::String("Malheureusement, cette porte semble ferm\xE9""e \xE0 clef."), Common::String("PORTE SALLE DE BAINS"));
+	_hotspot3886.init(25, Common::String("La porte est ouverte."), Common::String("PORTE SALLE DE BAINS"));
+	_hotspot38B6.init(0, Common::String(""), Common::String("PORTE SALLE DE BAINS"));
+	_hotspot38D0.init(35, Common::String("Comme dans les films de James Bond, vous crochetez la serrure.$A votre grande satisfaction, votre tentative est couronn\xE9""e de succ\xE8s."), Common::String("PORTE SALLE DE BAINS"));
+	_hotspot3970.init(25, Common::String("Il s'agit d'une pi\xE8""ce de grande valeur qui doit faire son poids."), Common::String("LUSTRE"));
+	_hotspot39BE.init(25, Common::String("D\xE9""cidement, ce lustre vous \xE9merveille."), Common::String("LUSTRE"));
+	_hotspot39F2.init(35, Common::String("Mais votre satisfaction contemplative se transforme en terreur quand ses fixations c\xE8""dent et qu'il s'\xE9""crase sur vous. $Dans un fracas de verre bris\xE9 vous comprenez que la mal\xE9""diction de Castl'X \xE0 encore frapp\xE9."), Common::String("LUSTRE"));
+	_hotspot3AD0.init(25, Common::String("Allons, il est bien mieux o\xF9 il est."), Common::String("LUSTRE"));
+	_hotspot3B00.init(30, Common::String("Vous notez qu'un pan de mur peut pivoter."), Common::String("PAROI"));
+	_hotspot3B34.init(30, Common::String("Voil\xE0 une cache habilement camoufl\xE9""e. Elle est ind\xE9tectable si on ne connait pas son existence."), Common::String("PAROI"));
+	_hotspot3BA0.init(38, Common::String("Elle contient les cendres de Ma\xEBva. $Cela confirme vos pires craintes; $elle a quitt\xE9 notre monde. $Mais peut-\xEAtre qu'en levant $la mal\xE9""diction, pourra-t'elle $revenir parmi les vivants!"), Common::String("URNE"));
+	_hotspot3C64.init(45, Common::String("Elle contient une urne fun\xE9raire."), Common::String("CACHE"));
+	_hotspot3C90.init(41, Common::String("La potion n\xE9""cessite un ingr\xE9""dient qu'il vous manque. R\xE9""f\xE9rez-vous au livre de recettes ou au message en trois parties."), Common::String("URNE"));
+	_hotspot3D10.init(0, Common::String(""), Common::String("URNE"));
+	_info3D1C.init(40, Common::String("Vous avez suivi la recette et rajout\xE9 un verre de liqueur du plaisir. $Vous avalez la mixture d'un trait. $Aussit\xF4t, vos sens de la perception $s'en trouvent alt\xE9r\xE9s."), Common::String("URNE"));
+	_hotspot3DCC.init(0, Common::String(""), Common::String("URNE"));
+	_info3DD6.init(40, Common::String("L'incantation ne peut se faire $qu'en pr\xE9sence de l'urne."), Common::String(" "));
+	_infoBBDC.init(40, Common::String("Votre esprit traverse les plans $et contacte celui de la malheureuse."), Common::String(" "));
+	_infoBC28.init(40, Common::String("Mais vous voyez l'expression horrifi\xE9""e de Ma\xEBva qui semble fixer un lieu derri\xE8re vous. Vous fa\xEEtes demi-tour et votre sang se glace: votre corps est en train de dispara\xEEtre. Dans votre pr\xE9""cipitation vous n'avez pas du respecter toutes les conditions de l'incantation. Il doit vous manquer un objet familier appartenant \xE0 Ma\xEBva. Il est trop tard, vous voici \xE0 votre tour banni dans les limbes pour l'\xE9ternit\xE9. Vous avez bien rejoint Ma\xEBva mais s\xFBrement pas de la fa\xE7on dont vous l'escomptiez. Castl'X vient de faire une deuxi\xE8me victime."), Common::String(" "));
+	_infoBE48.init(31, Common::String("Vous vous dissociez; vous voyez votre corps aller chercher l'urne et vous la rapporter! Est-ce bien-vous? Vous tenez en m\xEAme temps l'objet ayant appartenu \xE0 la d\xE9""funte. Vous \xEAtes \xE0 deux endroits simultan\xE9ment: $\xE0 Castl'X et dans l'Ether. L'effet de la potion se dissipe et bient\xF4t vous retrouverez votre \xE9tat normal. Vous criez pour enjoindre Ma\xEBva de vous accompagner.             Aucune r\xE9ponse. $  Des vertiges vous prennent. $           'MAEVA!'"), Common::String(" "));
+	_infoC010.init(40, Common::String("Vous \xE9mergez de l'inconscience.$ Un visage se penche sur vous."), Common::String(" "));
+	_infoC056.init(30, Common::String("Bravo, tu as r\xE9ussi \xE0 vaincre la mal\xE9""diction de Castl'X.        Nous voici r\xE9unis ..."), Common::String(" "));
+	_infoC0B2.init(30, Common::String("$      (c) MEDIAGOGO 1996      "), Common::String(" "));
 	_hotspot2DBA.init(30, Common::String("Les d\xE9pendances ne sont pas accessibles depuis ce c\xF4""t\xE9""-ci de la maison."), Common::String("BARAQUEMENT"));
 	
 	_infoC068.init(28, Common::String("$  Avant de commencer vous $devez nous pr\xE9""ciser si vous$   avez plus de 18 ans ?$$    (O) Oui     (N) Non$"), Common::String(" "));
@@ -744,17 +814,20 @@ void CastlxEngine::addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMe
 	}
 }
 
-void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp) {
-	debugC(9, kDebugScript, "addHotspotUseObjectOn");
-	// Only when an inventory object is selected
+/**
+ * @brief Hotspot for using the selected inventory object
+ * @param slot Inventory slot of the object to use, nullptr for any object (0FFFFh in the original)
+ */
+void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, byte *slot) {
 	if (!_flagEnableHotspots || !(_selectedObjectFlags & 0x80))
 		return;
 
-	if (bp != nullptr) {
-		if (bp->_field1 == 0)
+	if (slot) {
+		// The object must be carried, and be the selected one (_byte1F49D is not tied to an object)
+		if (!*slot)
 			return;
-
-		warning("TODO - addHotSpotUseObjectOn - check if inventory");
+		if (slot != &_byte1F49D && (slot - _inventory) != (_selectedObjectId & 0xFF))
+			return;
 	}
 
 	if (!checkHotspot(ax, bx, cx, dx))
@@ -769,7 +842,7 @@ void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx,
 	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
 		showMessage(message->_detail, msgX, msgY);
 		message->_field1 = _messageDuration + _int8Counter3;
-		_flagEnableHotspots = false;
+		_flagEnableHotspots = 0;
 		_selectedObjectFlags = 0;
 	}
 }
@@ -1087,8 +1160,11 @@ void CastlxEngine::updateTimers() {
 	_lastTimerMillis = now;
 
 	const uint64 tickUnit = 8192 * 1000;
-	_int8Counter3 += (int)(_timerAccum / tickUnit);
+	uint32 ticks = (uint32)(_timerAccum / tickUnit);
 	_timerAccum %= tickUnit;
+	_int8Counter3 += ticks;
+	_int8SlowCounter2 += (_tickCount + ticks) / 3 - _tickCount / 3;
+	_tickCount += ticks;
 }
 
 /**
@@ -1578,8 +1654,105 @@ void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) 
 		return;
 
 	++(info->_field2);
-	if (setDisplayStringQueue(info->_field2, cx, dx, info->_detail, info)) 
-		showMessage(info->_detail, cx, dx);	
+	if (setDisplayStringQueue(info->_field2, cx, dx, info->_detail, info)) {
+		showMessage(info->_detail, cx, dx);
+		info->_field1 = _messageDuration + _int8Counter3;
+	}
+}
+
+bool CastlxEngine::isMessageDisplayed() const {
+	for (int i = 0; i < 5; ++i) {
+		if (_displayStringList[i]._id)
+			return true;
+	}
+	return false;
+}
+
+/**
+ * @brief Wait for a number of slow timer ticks (48.5 Hz)
+ */
+void CastlxEngine::waitSlowTicks(int count) {
+	_int8SlowCounter2 = 0;
+	while (_int8SlowCounter2 < count && !shouldQuit())
+		waitRetrace();
+}
+
+/**
+ * @brief Wait for a mouse button or a key
+ */
+void CastlxEngine::waitForInput() {
+	while (!shouldQuit()) {
+		waitRetrace();
+		if (_mouseButtonStatus || isAnyKeyPressed())
+			return;
+	}
+}
+
+void CastlxEngine::waitForClick() {
+	cleanEvents();
+	waitForInput();
+}
+
+/**
+ * @brief Show _unkPalette2 scaled by level/256. At 0, _unkPalette2 is cleared too
+ */
+void CastlxEngine::fadePaletteStep(int level) {
+	int start = _paletteFctStart * 3;
+	int size = _paletteFctCounter * 3;
+	for (int i = start; i < start + size; ++i)
+		_unkPalette3[i] = (_unkPalette2[i] * level) >> 8;
+
+	setPartialPalette(_unkPalette3);
+	if (!level)
+		memset(_unkPalette2 + start, 0, size);
+}
+
+/**
+ * @brief _unkPalette2 = src scaled by level/256, then show it
+ */
+void CastlxEngine::setScaledPalette(const byte *src, int level) {
+	int start = _paletteFctStart * 3;
+	int size = _paletteFctCounter * 3;
+	for (int i = 0; i < size; ++i)
+		_unkPalette2[start + i] = (src[i] * level) >> 8;
+
+	setPartialPalette(_unkPalette2);
+}
+
+/**
+ * @brief Inverted grey palette for the first 219 colors, the others are kept
+ */
+void CastlxEngine::setNegativeGrayPalette() {
+	for (int i = 0; i < 219; ++i) {
+		byte value = MAX(MAX(_unkPalette2[i * 3], _unkPalette2[i * 3 + 1]), _unkPalette2[i * 3 + 2]);
+		_unkPalette3[i * 3] = _unkPalette3[i * 3 + 1] = _unkPalette3[i * 3 + 2] = 255 - value;
+	}
+	memcpy(_unkPalette3 + 219 * 3, _unkPalette2 + 219 * 3, (256 - 219) * 3);
+
+	waitRetrace();
+	memcpy(_unkPalette2, _unkPalette3, 768);
+	setPartialPalette(_unkPalette2);
+}
+
+/**
+ * @brief Progressive fade: red goes to the brightest component, green and blue to 0. Color 255 is kept
+ */
+void CastlxEngine::fadeToRedPalette() {
+	memcpy(_unkPalette, _unkPalette2, 768);
+	for (int level = 0; level <= 256 && !shouldQuit(); ++level) {
+		for (int i = 0; i < 255; ++i) {
+			const byte *src = _unkPalette + i * 3;
+			int maxValue = MAX(MAX(src[0], src[1]), src[2]);
+			_unkPalette3[i * 3] = src[0] - (((src[0] - maxValue) * level) >> 8);
+			_unkPalette3[i * 3 + 1] = src[1] - ((src[1] * level) >> 8);
+			_unkPalette3[i * 3 + 2] = src[2] - ((src[2] * level) >> 8);
+		}
+		memcpy(_unkPalette3 + 255 * 3, _unkPalette + 255 * 3, 3);
+
+		waitRetrace();
+		memcpy(_unkPalette2, _unkPalette3, 768);
+		setPartialPalette(_unkPalette2);
+	}
 }
 
 /**
@@ -2357,7 +2530,13 @@ void CastlxEngine::initRoom01() {
 		drawRoomSprite(2);
 
 	showFrame();
-	
+	initRoomCommon();
+}
+
+/**
+ * @brief Common end of the room initializations: fade in, transparency mapping, copy the screen to B and F
+ */
+void CastlxEngine::initRoomCommon() {
 	_paletteFctStart = 0;
 	_paletteFctCounter = 256;
 	fadeOutPalette2(_unkPalette);
@@ -2369,7 +2548,6 @@ void CastlxEngine::initRoom01() {
 	_int8Counter3 = 0;
 }
 
-void CastlxEngine::initRoom02() { warning("STUB initRoom02"); }
 void CastlxEngine::initRoom03() { warning("STUB initRoom03"); }
 void CastlxEngine::initRoom04() { warning("STUB initRoom04"); }
 void CastlxEngine::initRoom05() { warning("STUB initRoom05"); }
@@ -2698,7 +2876,540 @@ void CastlxEngine::hlGate() {
 	setBackgroundHotspot();
 }
 
-void CastlxEngine::hlHall() { warning("STUB hlHall"); }
+void CastlxEngine::initRoom02() {
+	if (_statusLightSwitch) {
+		drawRoomSprite(1);
+		drawRoomSprite(2);
+		drawRoomSprite(3);
+		if (_flagTakeMessage_2)
+			drawRoomSprite(12);
+	}
+
+	if (_flagTakeMessage)
+		drawRoomSprite(13);
+
+	if (!_flagTakeAmChair)
+		drawRoomSprite(4);
+
+	if (_flagUseRemovableWall)
+		drawRoomSprite(0);
+
+	showFrame();
+	initRoomCommon();
+}
+
+void CastlxEngine::hlHall() {
+	// Timed messages
+	if (!_flagUnkFlag_0 && _int8Counter3 > 1 && !_flagEnterHall && !isMessageDisplayed()) {
+		displayInfoMessage(&_info2EBA, 100, 25);
+		++_flagEnterHall;
+	}
+
+	if (!_flagUnkFlag_0 && _int8Counter3 > 150 && !_flagHearMoanings) {
+		displayInfoMessage(&_info2F12, 20, 320);
+		++_flagHearMoanings;
+	}
+
+	// Not on the first visit
+	if (!_flagUnkFlag_0 && _defineArray[2]._value != 1 && _int8Counter3 > 600 && !_flagHearGhost && !isMessageDisplayed()) {
+		displayInfoMessage(&_info2F56, 160, 350);
+		++_flagHearGhost;
+	}
+
+	// Armchair
+	if (!_flagTakeAmChair) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(73, 31, 150, 253, &_hotspot30F2);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotTake(73, 31, 150, 253, &_hotspot312C, &_inventory[1]);
+		_flagTakeAmChair |= _hotspot312C._field2;
+		if (_flagTakeAmChair)
+			drawRoomSpriteAndShow(10);
+	} else if (_flagTakeMessage) {
+		// The armchair is under the painting
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(73, 28, 78, 253, &_hotspot30F2);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotTake(73, 28, 78, 253, &_hotspot312C, &_inventory[1]);
+		if (_hotspot312C._field2) {
+			drawRoomSpriteAndShow(9);
+			_flagTakeMessage = 0;
+		}
+	}
+
+	// Exits
+	_msgPosY = _msgPosX = 0;
+	displayExit(4, 320, 0, 396, 0x50, &_hotspot331C); // Down arrow
+	if (_hotspot331C._field2) {
+		_hotspot331C._field2 = 0;
+		leaveHall(1);
+		return;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	displayExit(100, 32, 112, 200, 0x48, &_hotspot3328); // Up arrow
+	if (_hotspot3328._field2) {
+		_hotspot3328._field2 = 0;
+		leaveHall(5);
+		return;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(151, 17, 288, 172, &_hotspot32DC);
+	_msgPosY = _msgPosX = 0;
+	displayExit(151, 17, 288, 172, 0x4D, &_hotspot330E); // Right arrow
+	if (_hotspot330E._field2) {
+		_hotspot330E._field2 = 0;
+		leaveHall(3);
+		return;
+	}
+
+	// Light switch
+	if (!_statusLightSwitch) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(17, 6, 104, 256, &_hotspot30B6);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUse(17, 6, 104, 256, &_hotspot304E);
+		if (_hotspot304E._field2) {
+			if (!_statusLightSwitch) {
+				unkSoundFct(9);
+				_statusLightSwitch = 1;
+				drawRoomSprite(1);
+				drawRoomSprite(2);
+				drawRoomSprite(3);
+				if (_flagTakeMessage_2)
+					drawRoomSprite(12);
+				showFrame();
+			}
+		} else {
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(60, 26, 77, 189, &_hotspot33EE);
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(58, 23, 153, 192, &_hotspot33EE);
+		}
+	} else {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(17, 7, 104, 256, &_hotspot30B6);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUse(17, 7, 104, 256, &_hotspot3082);
+		if (_hotspot3082._field2 && _statusLightSwitch) {
+			unkSoundFct(9);
+			_statusLightSwitch = 0;
+			drawRoomSprite(6);
+			drawRoomSprite(7);
+			drawRoomSpriteAndShow(8);
+		}
+	}
+
+	// Paintings, and the message stuck behind one of them
+	if (_statusLightSwitch) {
+		bool lookPaintings = true;
+		if (!_flagTakeMessage_2) {
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(6, 6, 96, 192, &_hotspot3454);
+			if (!_flagTakeMessage) {
+				_msgPosY = _msgPosX = 0;
+				addHotSpotTake(6, 6, 96, 192, &_hotspot34AC, nullptr);
+				_msgPosY = _msgPosX = 0;
+				addHotSpotUseObjectOn(60, 26, 77, 189, &_hotspot31A0, &_inventory[1]);
+				_msgPosY = _msgPosX = 0;
+				addHotSpotUseObjectOn(73, 28, 78, 253, &_hotspot31A0, &_inventory[1]);
+				if (_hotspot31A0._field2) {
+					_flagTakeMessage = 1;
+					_inventory[1] = 0;
+					drawRoomSpriteAndShow(13);
+					lookPaintings = false;
+				}
+			} else {
+				_msgPosY = _msgPosX = 0;
+				addHotSpotTake(6, 6, 96, 192, &_hotspot34F0, &_inventory[0x30]);
+				_flagTakeMessage_2 |= _hotspot34F0._field2;
+				if (_flagTakeMessage_2)
+					drawRoomSpriteAndShow(12);
+			}
+		}
+
+		if (lookPaintings) {
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(60, 26, 77, 189, &_hotspot339E);
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(58, 23, 153, 192, &_hotspot333C);
+		}
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotTake(60, 26, 77, 189, &_hotspot368A, nullptr);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotTake(58, 23, 153, 192, &_hotspot368A, nullptr);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(95, 24, 273, 66, &_hotspot3552);
+
+	// Basin and its key
+	if (!_flagTakeKeyInBasin) {
+		if (!_flagSeeKeyInBasin) {
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(26, 10, 208, 205, &_hotspot35A8);
+			_flagSeeKeyInBasin |= _hotspot35A8._field2;
+		}
+
+		if (_flagSeeKeyInBasin) {
+			_msgPosY = _msgPosX = 0;
+			addHotSpotLook(26, 10, 208, 205, &_hotspot35A8);
+			_msgPosY = _msgPosX = 0;
+			addHotSpotTake(26, 10, 208, 205, &_hotspot35D0, &_inventory[0x28]);
+			_flagTakeKeyInBasin |= _hotspot35D0._field2;
+		}
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotTake(95, 24, 273, 66, &_hotspot361C, nullptr);
+
+	// Library door
+	if (!_flagOpenLibraryDoor) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(86, 25, 13, 75, &_hotspot36BE);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(86, 25, 13, 75, &_hotspot371E, &_inventory[0x28]);
+		if (_hotspot371E._field2) {
+			unkSoundFct(3);
+			++_flagOpenLibraryDoor;
+			_inventory[0x28] = 0;
+		}
+	} else {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(86, 25, 13, 75, &_hotspot371E);
+		_msgPosY = _msgPosX = 0;
+		displayExit(86, 25, 13, 75, 0x02, &_hotspot3706); // 1
+		if (_hotspot3706._field2) {
+			_hotspot3706._field2 = 0;
+			leaveHall(8);
+			return;
+		}
+	}
+
+	// Upstairs doors
+	_msgPosY = _msgPosX = 0;
+	addHotSpotUseObjectOn(81, 24, 66, 83, &_hotspot374E, &_inventory[0x28]);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotUseObjectOn(75, 22, 115, 92, &_hotspot374E, &_inventory[0x28]);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotUseObjectOn(73, 22, 156, 99, &_hotspot374E, &_inventory[0x28]);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotUseObjectOn(71, 20, 193, 101, &_hotspot374E, &_inventory[0x28]);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(81, 24, 66, 83, &_hotspot3780);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(73, 22, 156, 99, &_hotspot37E0);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(71, 20, 193, 101, &_hotspot37E0);
+
+	_msgPosY = _msgPosX = 0;
+	displayExit(81, 24, 66, 83, 0x03, &_hotspot37C4); // 2
+	if (_hotspot37C4._field2) {
+		_hotspot37C4._field2 = 0;
+		leaveHall(9);
+		return;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	displayExit(73, 22, 156, 99, 0x05, &_hotspot3816); // 4
+	if (_hotspot3816._field2) {
+		_hotspot3816._field2 = 0;
+		leaveHall(11);
+		return;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	displayExit(71, 20, 193, 101, 0x06, &_hotspot3828); // 5
+	if (_hotspot3828._field2) {
+		_hotspot3828._field2 = 0;
+		leaveHall(12);
+		return;
+	}
+
+	// Bathroom door
+	if (!_flagOpenBathRoom) {
+		_msgPosY = _msgPosX = 0;
+		displayExit(75, 22, 115, 92, 0x04, &_hotspot383A); // 3
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(75, 22, 115, 92, &_hotspot383A);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(75, 22, 115, 92, &_hotspot38D0, &_inventory[0x3B]);
+		if (_hotspot38D0._field2) {
+			unkSoundFct(12);
+			++_flagOpenBathRoom;
+		}
+	} else {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(75, 22, 115, 92, &_hotspot3886);
+		_msgPosY = _msgPosX = 0;
+		displayExit(75, 22, 115, 92, 0x04, &_hotspot38B6); // 3
+		if (_hotspot38B6._field2) {
+			_hotspot38B6._field2 = 0;
+			leaveHall(10);
+			return;
+		}
+	}
+
+	// Chandelier: the third look is fatal
+	if (!_flagLookChandelier) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(176, 78, 201, 0, &_hotspot3970);
+		_flagLookChandelier |= _hotspot3970._field2;
+	}
+
+	if (!_flagLookChandelier_2) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(176, 78, 201, 0, &_hotspot39BE);
+		_flagLookChandelier_2 |= _hotspot39BE._field2;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(176, 78, 201, 0, &_hotspot39F2);
+	if (_hotspot39F2._field2) {
+		gameOver();
+		return;
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotTake(176, 78, 201, 0, &_hotspot3AD0, nullptr);
+
+	// Stairs
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(86, 42, 0, 242, &_hotspot3242);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(73, 45, 219, 245, &_hotspot3242);
+	_msgPosY = _msgPosX = 0;
+	displayExit(86, 42, 0, 242, 0, &_hotspot329E);
+	_msgPosY = _msgPosX = 0;
+	displayExit(73, 45, 219, 245, 0, &_hotspot329E);
+
+	if (!_flagUnknownUseObject2)
+		return;
+
+	// Hidden wall and the urn
+	if (!_flagUseRemovableWall) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotLook(39, 32, 17, 174, &_hotspot3B00);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUse(39, 32, 17, 174, &_hotspot3B34);
+		_flagUseRemovableWall |= _hotspot3B34._field2;
+		if (!_flagUseRemovableWall)
+			return;
+
+		drawRoomSpriteAndShow(0);
+	}
+
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(14, 8, 27, 188, &_hotspot3BA0);
+	_msgPosY = _msgPosX = 0;
+	addHotSpotLook(22, 19, 22, 182, &_hotspot3C64);
+
+	// At least 2 of the 3 message parts
+	if (_flagTakeMessage_2 + _flagGetMessageFragment + _flagGetParchment < 2)
+		return;
+
+	// The potion ingredients
+	if (!_inventory[0x17] || !_flagGetMissingRecipePage || !_inventory[4] || !_inventory[0x21] || !_inventory[0] || !_inventory[2]) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3C90, &_inventory[0]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3C90, &_inventory[4]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3C90, &_inventory[0x17]);
+		// The original passes a wrong pointer instead of _inventory[2] here, so this hotspot never triggers
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3C90, &_inventory[0x21]);
+		return;
+	}
+
+	if (!_flagUseLiquorOnUrn) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3D10, &_inventory[0]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3D10, &_inventory[4]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3D10, &_inventory[0x17]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3D10, &_inventory[2]);
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3D10, &_inventory[0x21]);
+		_flagUseLiquorOnUrn |= _hotspot3D10._field2;
+		if (!_flagUseLiquorOnUrn)
+			return;
+
+		if (!drinkPotion())
+			return;
+	}
+
+	// The incantation, with an object that belonged to Maeva
+	static const int familiarObjects[] = { 0x0E, 0x12, 0x33, 0x3D, 0x29 };
+	for (int i = 0; i < ARRAYSIZE(familiarObjects); ++i) {
+		_msgPosY = _msgPosX = 0;
+		addHotSpotUseObjectOn(14, 8, 27, 188, &_hotspot3DCC, &_inventory[familiarObjects[i]]);
+	}
+
+	if (_hotspot3DCC._field2)
+		endGame();
+}
+
+/**
+ * @brief The potion is drunk at the urn: the spirit travels to Maeva
+ * @return false if no object of Maeva is carried: the game is over
+ */
+bool CastlxEngine::drinkPotion() {
+	eraseAllMessages();
+	displayInfoMessage(&_info3D1C, 60, 130);
+	waitSlowTicks(100);
+	waitRetrace();
+	eraseAllMessages();
+
+	memcpy(_savedPalette, _unkPalette2, 768);
+	setNegativeGrayPalette();
+	memcpy(_unkPalette, _unkPalette2, 768);
+	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 200;
+	createTransparencyMapping();
+	displayInfoMessage(&_info3D1C, 60, 130);
+	waitForClick();
+
+	displayInfoMessage(&_infoBBDC, 86, 200);
+	waitSlowTicks(30);
+	eraseAllMessages();
+	waitRetrace();
+	opAFFSPRITEF(11, 0, 0, 0);
+	waitRetrace();
+
+	// TODO: the original also switches to two other palettes here, not identified yet
+	switchSurfaceBuffers();
+	waitSlowTicks(8);
+	waitRetrace();
+	switchSurfaceBuffers();
+	waitRetrace();
+	opCOPYVF(0, 0, 400, 320);
+	displayInfoMessage(&_infoBBDC, 86, 200);
+
+	if (_inventory[0x0E] || _inventory[0x33] || _inventory[0x12] || _inventory[0x3D] || _inventory[0x29])
+		return true;
+
+	waitForClick();
+	memcpy(_unkPalette2, _savedPalette, 768);
+	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
+	createTransparencyMapping();
+	displayInfoMessage(&_infoBC28, 70, 70);
+	gameOver();
+	return false;
+}
+
+/**
+ * @brief The incantation succeeds: final messages, then back to the start
+ */
+void CastlxEngine::endGame() {
+	eraseAllMessages();
+	displayInfoMessage(&_infoBE48, 50, 70);
+	waitForClick();
+	displayInfoMessage(&_infoC010, 76, 240);
+	waitForClick();
+	// TODO: the original switches to another palette here, not identified yet
+	waitRetrace();
+	drawRoomSpriteAndShow(11);
+	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
+	createTransparencyMapping();
+	displayInfoMessage(&_infoC056, 86, 352);
+	handleExitRoom();
+	unkSoundFct(1);
+	waitForClick();
+	displayInfoMessage(&_infoC0B2, 86, 356);
+	waitForClick();
+	cleanEvents();
+	waitForInput();
+	handleExitRoom();
+
+	resetGameState();
+	goRoom(0);
+}
+
+/**
+ * @brief Leave the hall to another room. Out of the house and the kitchen, the ghost's lamentations make you faint first
+ */
+void CastlxEngine::leaveHall(int room) {
+	if (_flagUseLiquorOnUrn) {
+		eraseAllMessages();
+		displayInfoMessage(&_info3DD6, 90, 200);
+		return;
+	}
+
+	if (_flagUnkFlag) {
+		goRoom(room);
+		return;
+	}
+
+	eraseAllMessages();
+	if (room == 1 || room == 3 || _flagUnkFlag_0) {
+		goRoom(room);
+		return;
+	}
+
+	int16 msgY, msgX;
+	pickMessagePosition(_info2FAE._field3, msgY, msgX);
+	displayInfoMessage(&_info2FAE, msgX, msgY);
+	_info2FAE._field2 = 0;
+	cleanEvents();
+	waitForInput();
+	cleanEvents();
+
+	_paletteFctStart = 0;
+	_paletteFctCounter = 256;
+	for (int level = 256; level; level -= 4) {
+		fadePaletteStep(level);
+		waitSlowTicks(2);
+	}
+
+	eraseAllMessages();
+	displayInfoMessage(&_info2E84, 56, 180);
+	for (int level = 4; level != 260; level += 4) {
+		setScaledPalette(_unkPalette, level);
+		waitSlowTicks(2);
+	}
+
+	waitForClick();
+	cleanEvents();
+}
+
+/**
+ * @brief The palette fades to red and grey, then the game restarts
+ */
+void CastlxEngine::gameOver() {
+	unkSoundFct(15);
+	fadeToRedPalette();
+	waitForClick();
+	resetGameState();
+	// TODO: the original melts the screen here, with two alternating effects
+	fillRect(_surfaceF, 0, 0, 400, 320, 0);
+	opCOPYFV(0, 0, 400, 320);
+	waitSlowTicks(30);
+	goRoom(0);
+}
+
+/**
+ * @brief Clear the game flags, the inventory, the trash bin and the script variables
+ * @todo Add the flags of the other rooms when they are implemented
+ */
+void CastlxEngine::resetGameState() {
+	_flagLookTit = _flagUseTit = _flagLookAlley = _flagTakeSeed = 0;
+	_flagEnterHall = _flagHearMoanings = _flagHearGhost = _statusLightSwitch = 0;
+	_flagTakeAmChair = _flagTakeMessage = _flagTakeMessage_2 = 0;
+	_flagSeeKeyInBasin = _flagTakeKeyInBasin = _flagOpenLibraryDoor = _flagOpenBathRoom = 0;
+	_flagLookChandelier = _flagLookChandelier_2 = _flagUseRemovableWall = _flagUseLiquorOnUrn = 0;
+	_flagUnkFlag = _flagUnkFlag_0 = 0;
+	_flagGetMessageFragment = _flagGetParchment = _flagGetMissingRecipePage = _flagUnknownUseObject2 = 0;
+
+	memset(_inventory, 0, sizeof(_inventory));
+	memset(_trashbin, 0, sizeof(_trashbin));
+	++_inventory[0x26];
+	for (int i = 0; i < 16; ++i)
+		_defineArray[i]._value = 0;
+}
+
 void CastlxEngine::hlKitchen() { warning("STUB hlKitchen"); }
 void CastlxEngine::hlCellar() { warning("STUB hlCellar"); }
 void CastlxEngine::hlDiningRoom() { warning("STUB hlDiningRoom"); }
