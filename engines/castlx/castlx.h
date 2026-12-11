@@ -669,6 +669,28 @@ private:
 	DisplMessage _r08UseOnLamp_2;
 	DisplMessage _r08ExitHall;
 
+	// Room 09: Maeva's bedroom
+	DisplMessage _r09InfoRoom;
+	DisplMessage _r09InfoMaeva;
+	DisplMessage _r09LookBed;
+	DisplMessage _r09LookWall;
+	DisplMessage _r09LookUnderBed;
+	DisplMessage _r09UseOnWall;
+	DisplMessage _r09LookPainting;
+	DisplMessage _r09LookWardrobe;
+	DisplMessage _r09LookSofa;
+	DisplMessage _r09LookCushion;
+	DisplMessage _r09LookCushion_2;
+	DisplMessage _r09LookCushion_3;
+	DisplMessage _r09LookBedsideTable;
+	DisplMessage _r09LookBedsideTable_2;
+	DisplMessage _r09LookVase;
+	DisplMessage _r09LookVase_2;
+	DisplMessage _r09LookVase_3;
+	DisplMessage _r09LookEiderdown;
+	DisplMessage _r09LookWindow;
+	DisplMessage _r09ExitHall;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -738,6 +760,7 @@ private:
 	void initRoomCommon(bool fadeIn = true);
 	void leaveHall(int room);
 	void takeEroticObject();
+	void maevaPaintingAnimation();
 	void candelabraVision();
 	void mirrorVision();
 	void maevaVision();

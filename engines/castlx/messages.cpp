@@ -348,6 +348,28 @@ void CastlxEngine::initMessages() {
 	_r08LookLamp_2.init(30, Common::String("L'ampoule est grill\xE9""e. Il est d\xE9sormais impossible de remettre la lampe en \xE9tat $de marche."), Common::String("LAMPE"));
 	_r08UseOnLamp_2.init(30, Common::String("Je revis !$Quelle joie de me retrouver au milieu de mes lectures favorites. Je donnerais cher pour pouvoir encore feuilleter ces livres. Cela ne tient qu'\xE0 toi. Tu es sur la bonne voie."), Common::String("COLLIER"));
 	_r08ExitHall.init(0, Common::String(""), Common::String("HALL"));
+
+	// Room 09: Maeva's bedroom
+	_r09InfoRoom.init(40, Common::String("Il s'agit de la chambre de Ma\xEBva."), Common::String(" "));
+	_r09InfoMaeva.init(30, Common::String("J'adore ce tableau. Comme il me tarde de revenir en ces lieux et de go\xFBter \xE0 tous les plaisirs terrestres. Non seulement, tu m'aides mais en plus j'avoue que tu es tr\xE8s s\xE9""duisant."), Common::String(" "));
+	_r09LookBed.init(30, Common::String("Ce grand lit est recouvert d'un drap en velours. Il a l'air confortable ..."), Common::String("LIT"));
+	_r09LookWall.init(30, Common::String("De toute \xE9vidence, la diff\xE9rence de teintes vous indique qu'un tableau ou un miroir a longtemps d\xFB \xEAtre suspendu \xE0 cet endroit."), Common::String("MUR"));
+	_r09LookUnderBed.init(30, Common::String("Comme dans votre enfance, vous voulez vous assurer qu'aucun fant\xF4me ne se cache sous le lit. Avec un peu de chance, ce pourrait \xEAtre celui de Ma\xEBva. Malheureusement, il n'en est rien. Par contre, vous distinguez un tableau. Il s'agit d'une peinture repr\xE9sentant deux amoureux enlac\xE9s. Quelle id\xE9""e d'avoir cach\xE9 ceci sous le lit."), Common::String("SOUS LE LIT"));
+	_r09UseOnWall.init(30, Common::String("Voil\xE0 qui est mieux."), Common::String("MUR"));
+	_r09LookPainting.init(30, Common::String("Il s'agit d'une peinture repr\xE9sentant deux amoureux enlac\xE9s."), Common::String("TABLEAU"));
+	_r09LookWardrobe.init(30, Common::String("Elle contient des toilettes de soir\xE9""es de la plus stricte \xE0 la plus provocante."), Common::String("PENDERIE"));
+	_r09LookSofa.init(30, Common::String("Il est d'\xE9poque et recouvert tout comme le lit d'un sompteux velours."), Common::String("CANAPE"));
+	_r09LookCushion.init(30, Common::String("Il est en parfait \xE9tat; \xE0 tel point que vous vous demandez s'il s'agit de celui d'origine qui aurait travers\xE9 les si\xE8""cles avec bonheur."), Common::String("COUSSIN"));
+	_r09LookCushion_2.init(40, Common::String("Il est identique \xE0 son jumeau mais par contre une enveloppe \xE9tait dissimul\xE9""e dessous. Vous la r\xE9""cup\xE9rez."), Common::String("COUSSIN"));
+	_r09LookCushion_3.init(50, Common::String("Aucune diff\xE9rence avec le coussin de gauche."), Common::String("COUSSIN"));
+	_r09LookBedsideTable.init(30, Common::String("Le tiroir contient une parure de valeur que vous vous empressez de prendre."), Common::String("TABLE DE CHEVET"));
+	_r09LookBedsideTable_2.init(30, Common::String("C'est une tr\xE8s belle table de chevet d'\xE9poque."), Common::String("TABLE DE CHEVET"));
+	_r09LookVase.init(37, Common::String("C'est un vase de tr\xE8s grande valeur. En y regardant de plus pr\xE8s, $vous apercevez un chiffon $au fond du vase, vous le r\xE9""cup\xE9rez."), Common::String("VASE"));
+	_r09LookVase_2.init(30, Common::String("Ce vase est d\xE9sormais vide."), Common::String("VASE"));
+	_r09LookVase_3.init(40, Common::String("Contrairement \xE0 celui pos\xE9 sur la penderie, celui-ci n'est qu'une reproduction industrielle."), Common::String("VASE"));
+	_r09LookEiderdown.init(30, Common::String("L'edredon favori de Ma\xEBva."), Common::String("EDREDON"));
+	_r09LookWindow.init(30, Common::String("Vous n'y voyez gu\xE8re dehors car il fait trop noir."), Common::String("FENETRE"));
+	_r09ExitHall.init(0, Common::String(""), Common::String("HALL"));
 }
 
 } // End of namespace Castlx
