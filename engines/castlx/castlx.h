@@ -123,6 +123,7 @@ private:
 	byte *_song1;
 	int _lastFileSize;
 	DisplayStringQueue _displayStringList[5];
+	bool _roomChanged;         // Set by goRoom, stops the current room logic
 	int _lastQueueSlot;        // Slot filled by the last setDisplayStringQueue call, -1 if none
 	// Non-zero while an opcode is called from native code: parameters then come from the caller, not from the script
 	int _nativeCallDepth;
@@ -203,6 +204,7 @@ private:
 	DisplMessage _hotspot2C96;
 	DisplMessage _hotspot2CD4;
 	DisplMessage _hotspot2D32;
+	DisplMessage _txtTooManyObjects;
 	DisplMessage _hotspot2D70;
 	DisplMessage _hotspot2DBA;
 
@@ -256,6 +258,7 @@ private:
 	void addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp);
 	void displayExit(int ax, int bx, int cx, int dx, byte scancode, DisplMessage *message);
 	void addHotSpotTake(int ax, int bx, int cx, int dx, DisplMessage *message, byte *inventory);
+	int countInventoryObjects() const;
 	void setBackgroundHotspot();
 	void opCopySurface(Graphics::Surface *src, Graphics::Surface *dest);
 	void setCopyRect(int16 y, int16 x, int16 height, int16 width);

@@ -140,6 +140,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_byte1F49D = 0;
 	_messageDuration = 0;
 	_lastQueueSlot = -1;
+	_roomChanged = false;
 	_messageMaxLineLength = 0;
 	_blitBoundaryMinX = _blitBoundaryMinY = 0;
 	_blitBoundaryMaxX = 320;
@@ -181,6 +182,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_hotspot2C96.init(30, Common::String("Le gazon ne semble pas avoir \xE9""t\xE9"" tondu r\xE9""cemment."), Common::String("PELOUSE"));
 	_hotspot2CD4.init(30, Common::String("Cet arbuste porte des fruits ou des graines. Difficile de d\xE9""terminer son esp\xEA""ce."), Common::String("ARBUSTE"));
 	_hotspot2D32.init(35, Common::String("Ok, vous venez de ramasser... $quelques graines."), Common::String("GRAINE"));
+	_txtTooManyObjects.init(42, Common::String("Vous ne pouvez pas r\xE9""cup\xE9""rer cet objet, $vous en transportez trop. $D\xE9""posez les objets superflus dans la poubelle de la cuisine."), Common::String("RIEN"));
 	_hotspot2D70.init(35, Common::String("Ok, vous venez de ramasser... $une poign\xE9""e de gravillons."), Common::String("GRAVILLONS"));
 	_hotspot2DBA.init(30, Common::String("Les d\xE9pendances ne sont pas accessibles depuis ce c\xF4""t\xE9""-ci de la maison."), Common::String("BARAQUEMENT"));
 	
@@ -709,8 +711,37 @@ void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplM
 	}
 }
 
+/**
+ * @brief Hotspot for the "ACTIONNER" action: shows the message when it is chosen
+ */
 void CastlxEngine::addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message) {
-	debugC(9, kDebugScript, "STUB - addHotSpotUse");
+	if (!_flagEnableHotspots || (_selectedObjectFlags & 0x80))
+		return;
+
+	if (!checkHotspot(ax, bx, cx, dx))
+		return;
+
+	if (!(_flagEnableHotspots & 0x80)) {
+		displayMouseText(message);
+		_flagEnableHotspots = 0xFF;
+		if (_messageType == -1) {
+			_flagEnableHotspots = 0;
+			return;
+		}
+	}
+
+	if (_messageType != 1) // ACTIONNER
+		return;
+
+	++message->_field2;
+	int16 msgY, msgX;
+	getMessagePosition(message, msgY, msgX);
+
+	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_detail, msgX, msgY);
+		message->_field1 = _messageDuration + _int8Counter3;
+		_flagEnableHotspots = 0;
+	}
 }
 
 void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp) {
@@ -789,8 +820,61 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 	}
 }
 
+int CastlxEngine::countInventoryObjects() const {
+	int count = 0;
+	for (int i = 0; i < 62; ++i) {
+		if (_inventory[i])
+			++count;
+	}
+	return count;
+}
+
+/**
+ * @brief Hotspot for the "PRENDRE" action
+ * @param inventory Inventory slot of the object, or nullptr when nothing goes in the inventory
+ */
 void CastlxEngine::addHotSpotTake(int ax, int bx, int cx, int dx, DisplMessage *message, byte *inventory) {
-	debugC(9, kDebugScript, "STUB - addHotSpotTake");
+	if (!_flagEnableHotspots || (_selectedObjectFlags & 0x80))
+		return;
+
+	// Already taken, or thrown in the trash bin
+	if (inventory && (*inventory || _trashbin[inventory - _inventory]))
+		return;
+
+	if (!checkHotspot(ax, bx, cx, dx))
+		return;
+
+	if (!(_flagEnableHotspots & 0x80)) {
+		displayMouseText(message);
+		_flagEnableHotspots = 0xFF;
+		if (_messageType == -1) {
+			_flagEnableHotspots = 0;
+			return;
+		}
+	}
+
+	if (_messageType != 0) // PRENDRE
+		return;
+
+	if (inventory) {
+		if (countInventoryObjects() >= 15) {
+			eraseAllMessages();
+			displayInfoMessage(&_txtTooManyObjects, 60, 190);
+			_flagEnableHotspots = 0;
+			return;
+		}
+		*inventory = 1;
+	}
+
+	++message->_field2;
+	int16 msgY, msgX;
+	getMessagePosition(message, msgY, msgX);
+
+	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_detail, msgX, msgY);
+		message->_field1 = _messageDuration + _int8Counter3;
+		_flagEnableHotspots = 0;
+	}
 }
 
 void CastlxEngine::setBackgroundHotspot() {
@@ -1545,10 +1629,15 @@ void CastlxEngine::unkSoundFct(int idx) {
  * @brief Go to room number, after closing current room
  * @param id - Room number
 */
+/**
+ * @brief Load another room script. The original jumps back to the interpreter loop, dropping the native call stack
+ */
 void CastlxEngine::goRoom(int id) {
 	handleExitRoom();
 	loadGst(id);
 	cleanEvents();
+	_int8Counter3 = 0;
+	_roomChanged = true;
 }
 
 /**
@@ -2087,6 +2176,12 @@ void CastlxEngine::opGAME(byte **buffer) {
 
 	(this->*_hardcodedLogic[index])();
 
+	// goRoom: the new script starts from scratch, loadGst already reset _nativeCallDepth
+	if (_roomChanged) {
+		_roomChanged = false;
+		return;
+	}
+
 	if (index != 0) {
 		handleSoundOff();
 		setBackgroundHotspot();
@@ -2491,7 +2586,6 @@ void CastlxEngine::hlInit() {
 }
 
 void CastlxEngine::hlGate() {
-	debugC(9, kDebugScript, "STUB hlGate");
 	
 	if (!_flagLookTit) {
 		_msgPosY = _msgPosX = 0;
@@ -2527,7 +2621,7 @@ void CastlxEngine::hlGate() {
 		if (_hotspot2C1A._field2) {
 			_hotspot2C1A._field2 = 0;
 			goRoom(2);
-			return; //TODO Could require to be turned into a boolean in order to replace the assembly jump in the original 
+			return;
 		}
 	}
 
