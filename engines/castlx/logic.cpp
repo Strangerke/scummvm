@@ -893,6 +893,22 @@ void CastlxEngine::hideInfoMessage(DisplMessage *info) {
 	}
 }
 
+/**
+ * @brief Show a message near the last checked hotspot, unless it is already shown
+ */
+void CastlxEngine::showMessageNearHotspot(DisplMessage *message) {
+	if (message->_shownCount)
+		return;
+
+	++message->_shownCount;
+	int16 msgY, msgX;
+	pickMessagePosition(message->_width, msgY, msgX);
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _int8Counter3 + _messageDuration;
+	}
+}
+
 bool CastlxEngine::isMessageDisplayed() const {
 	for (int i = 0; i < 5; ++i) {
 		if (_displayStringList[i]._id)
@@ -996,9 +1012,7 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 
 
 
-void CastlxEngine::initRoom12() { warning("STUB initRoom12"); }
 
-void CastlxEngine::initRoom13() { warning("STUB initRoom13"); }
 
 /**
  * @brief The palette fades to red and grey, then the game restarts
@@ -1190,9 +1204,7 @@ int CastlxEngine::countTrashBinObjects() const {
 
 
 
-void CastlxEngine::hlBedroom2() { warning("STUB hlBedroom2"); }
 
-void CastlxEngine::hlAttic() { warning("STUB hlAttic"); }
 
 void CastlxEngine::initHardcodedLogic() {
 	_hardcodedLogic[0] = &CastlxEngine::hlInit;

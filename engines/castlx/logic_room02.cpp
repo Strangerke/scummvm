@@ -331,7 +331,7 @@ void CastlxEngine::hlHall() {
 	_msgPosY = _msgPosX = 0;
 	displayExit(73, 45, 219, 245, 0, &_r02ExitStairs);
 
-	if (!_flags[kFlagUnknownUseObject2])
+	if (!_flags[kFlagFindPhotoDetail])
 		return;
 
 	// Hidden wall and the urn

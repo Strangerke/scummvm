@@ -239,14 +239,14 @@ enum GameFlag {
 	kFlagCompletelyOpenDoor,
 	kFlagTakeMatchbox,
 	kFlagOpenWardrobe,
-	kFlagUnknownUseObject1,
+	kFlagGiveSilkOutfit,
 	kFlagLookDesk,
 	kFlagGetPaperclip,
 	kFlagOpenChest,
 	kFlagLookMaevaPictures,
-	kFlagUnknownUseObject2,
+	kFlagFindPhotoDetail,
 	kFlagMoveChest,
-	kFlagUnknownUseObject3,
+	kFlagUseOnArmours,
 	kFlagGetKeyInHelm,
 	kFlagGetPistols,
 	kFlagCount
@@ -741,6 +741,49 @@ private:
 	DisplMessage _r11LookCushions;
 	DisplMessage _r11LookMaeva;
 
+	// Room 12: second guest bedroom
+	DisplMessage _r12LookDoor;
+	DisplMessage _r12UseDoor;
+	DisplMessage _r12UseDoor_2;
+	DisplMessage _r12ExitDoor;
+	DisplMessage _r12ExitHall;
+	DisplMessage _r12LookMatchbox;
+	DisplMessage _r12TakeMatchbox;
+	DisplMessage _r12LookWardrobe;
+	DisplMessage _r12UseWardrobe;
+	DisplMessage _r12LookWardrobe_2;
+	DisplMessage _r12UseOnWardrobe;
+	DisplMessage _r12LookLamp;
+	DisplMessage _r12LookWindow;
+	DisplMessage _r12LookDesk;
+	DisplMessage _r12TakePaperclip;
+	DisplMessage _r12LookPaperclip;
+	DisplMessage _r12LookSeat;
+
+	// Room 13: attic
+	DisplMessage _r13LookPainting;
+	DisplMessage _r13LookChest;
+	DisplMessage _r13TakeChest;
+	DisplMessage _r13UseOnChest;
+	DisplMessage _r13LookAlbums;
+	DisplMessage _r13LookAlbums_2;
+	DisplMessage _r13LookAlbums_3;
+	DisplMessage _r13LookAlbums_4;
+	DisplMessage _r13UseOnAlbums;
+	DisplMessage _r13InfoPhotoDetail;
+	DisplMessage _r13UseChest;
+	DisplMessage _r13LookArmours;
+	DisplMessage _r13UseOnArmours;
+	DisplMessage _r13LookBeams;
+	DisplMessage _r13LookHelm;
+	DisplMessage _r13UseHelm;
+	DisplMessage _r13ExitHatch;
+	DisplMessage _r13LookWindow;
+	DisplMessage _r13LookCeilingLight;
+	DisplMessage _r13LookTrunk;
+	DisplMessage _r13LookCases;
+	DisplMessage _r13TakePistols;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -872,6 +915,7 @@ private:
 	void eraseMouseCursor();
 	void displayInfoMessage(DisplMessage *info_message, uint16 cx, uint16 dx);
 	void hideInfoMessage(DisplMessage *info_message);
+	void showMessageNearHotspot(DisplMessage *message);
 	void eraseAllMessages();
 	void showFrame();
 	void drawRoomSpriteAndShow(int idx);

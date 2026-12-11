@@ -420,6 +420,49 @@ void CastlxEngine::initMessages() {
 	_r11LookChestOfDrawers.init(30, Common::String("C'est une tr\xE8s jolie commode."), Common::String("COMMODE"));
 	_r11LookCushions.init(35, Common::String("Tr\xE8s doux au toucher."), Common::String("COUSSINS"));
 	_r11LookMaeva.init(35, Common::String("Il s'agit bien de Ma\xEBva."), Common::String("MAEVA"));
+
+	// Room 12: second guest bedroom
+	_r12LookDoor.init(40, Common::String("Cette porte donne acc\xE8s au hall."), Common::String("PORTE"));
+	_r12UseDoor.init(30, Common::String("Vous ouvrez l\xE9g\xE8rement la porte mais pas suffisamment $pour sortir de la chambre."), Common::String("PORTE"));
+	_r12UseDoor_2.init(30, Common::String("La porte est enfin ouverte; $vous pouvez ressortir de la chambre."), Common::String("PORTE"));
+	_r12ExitDoor.init(40, Common::String("La porte n'est pas suffisamment $ouverte pour sortir."), Common::String("PORTE"));
+	_r12ExitHall.init(0, Common::String(""), Common::String("PORTE"));
+	_r12LookMatchbox.init(30, Common::String("Le reflet du miroir laisse appara\xEEtre une bo\xEEte d'allumettes."), Common::String("BOITE"));
+	_r12TakeMatchbox.init(40, Common::String("Au fond de la pi\xE8""ce, $vous ramassez une bo\xEEte d'allumettes."), Common::String("BOITE"));
+	_r12LookWardrobe.init(30, Common::String("Un mod\xE8le d'\xE9poque et certainement de valeur."), Common::String("ARMOIRE"));
+	_r12UseWardrobe.init(40, Common::String("Vous r\xE9ussissez \xE0 ouvrir l'armoire."), Common::String("POIGNEE ARMOIRE"));
+	_r12LookWardrobe_2.init(30, Common::String("De nombreux v\xEAtements sont suspendus dans le c\xF4t\xE9 penderie ou pli\xE9s sur les \xE9tag\xE8res."), Common::String("ARMOIRE"));
+	_r12UseOnWardrobe.init(31, Common::String("F\xE9licitations, je l'avais \xE9gar\xE9 et ma gouvernante ne l'avait pas retrouv\xE9. $N'est-ce pas qu'il me va bien."), Common::String("ARMOIRE"));
+	_r12LookLamp.init(30, Common::String("Cette lampe est allum\xE9""e."), Common::String("LAMPE"));
+	_r12LookWindow.init(30, Common::String("Le bois a gonfl\xE9 et vous ne pourriez l'ouvrir qu'en for\xE7""ant. Autant \xE9viter le vandalisme!"), Common::String("FENETRE"));
+	_r12LookDesk.init(30, Common::String("Sur le bureau sont dispos\xE9s des articles de papeterie: carnet, crayons, agraphes, trombones."), Common::String("BUREAU"));
+	_r12TakePaperclip.init(30, Common::String("Vous r\xE9""cup\xE9rez un trombone."), Common::String("TROMBONE"));
+	_r12LookPaperclip.init(30, Common::String("De nombreux trombones sont dispos\xE9s sur le bureau. Il serait peut-\xEAtre utile d'en r\xE9""cup\xE9rer un!"), Common::String("TROMBONE"));
+	_r12LookSeat.init(30, Common::String("Comme le reste du mobilier de cette chambre, c'est un mod\xE8le d'\xE9poque."), Common::String("SIEGE"));
+
+	// Room 13: attic
+	_r13LookPainting.init(30, Common::String("Vu l'encombrement de la toile, elle n'a pas du trouver place sur les murs des autres pi\xE8""ces."), Common::String("PEINTURE"));
+	_r13LookChest.init(30, Common::String("Il est ferm\xE9 \xE0 cl\xE9."), Common::String("COFFRE"));
+	_r13TakeChest.init(30, Common::String("Il est beaucoup trop lourd. Pensez, du ch\xEAne massif. Vous essayez cependant vainement; vous l'avez \xE0 peine d\xE9plac\xE9."), Common::String("COFFRE"));
+	_r13UseOnChest.init(40, Common::String("La cl\xE9 convient et le coffre s'ouvre. $Il contient des tas d'album-photos."), Common::String("COFFRE"));
+	_r13LookAlbums.init(30, Common::String("La plupart des albums sont consacr\xE9s \xE0 Ma\xEBva et \xE0 la demeure. Les clich\xE9s vous confirment que malgr\xE9 son jeune \xE2ge, la ch\xE2telaine a eu une vie bien remplie et tr\xE8s tumultueuse."), Common::String("ALBUMS"));
+	_r13LookAlbums_2.init(30, Common::String("Ces lieux ont souvent \xE9t\xE9 le th\xE9""atre d'orgies propres \xE0 procurer jouissance \xE0 tous les sens des participants. Vous regrettez de n'avoir pu \xEAtre convi\xE9 \xE0 de telles soir\xE9""es. Mais si vous ramenez Ma\xEBva sur terre, qui sait?"), Common::String("ALBUMS"));
+	_r13LookAlbums_3.init(30, Common::String("D'ailleurs, cette pens\xE9""e vous tire de la contemplation des photographies. Cela ne vous avance gu\xE8re."), Common::String("ALBUMS"));
+	_r13LookAlbums_4.init(30, Common::String("Il y a tellement de documents et vous ne savez m\xEAme pas quoi chercher."), Common::String("ALBUMS"));
+	_r13UseOnAlbums.init(30, Common::String("Il existe des photos d'\xE0-peu-pr\xE8s toutes les pi\xE8""ces du ch\xE2teau. Vous essayez de retrouver celles les plus repr\xE9sentatives de chaque pi\xE8""ce."), Common::String("PHOTO"));
+	_r13InfoPhotoDetail.init(30, Common::String("Ca y est, un d\xE9tail sur cette photo vous saute aux yeux."), Common::String("PHOTO"));
+	_r13UseChest.init(33, Common::String("En bougeant le coffre, vous avez remarqu\xE9 qu'un bout de papier \xE9tait gliss\xE9 dessous. Heureusement le fond du coffre n'est pas plat et vous arrivez \xE0 extirper le document."), Common::String("COFFRE"));
+	_r13LookArmours.init(30, Common::String("Elles sont v\xE9ritables et en tr\xE8s bon \xE9tat. Elles sont parfaitement polies sauf celle de droite \xE0 l'emplacement de la jupe."), Common::String("ARMURES"));
+	_r13UseOnArmours.init(30, Common::String("D'une fa\xE7on ou une autre, Ma\xEBva ne peut r\xE9sister $\xE0 une telle vision."), Common::String("ARMURES"));
+	_r13LookBeams.init(30, Common::String("Les poutres traversi\xE8res font bien dans les 10m. Il vous parait impossible d'acc\xE9""der aux combles."), Common::String("POUTRES"));
+	_r13LookHelm.init(30, Common::String("La visi\xE8re est rabattable."), Common::String("HEAUME"));
+	_r13UseHelm.init(30, Common::String("Vous trouvez une cl\xE9 fix\xE9""e par un morceau de sparadrap sur l'int\xE9rieur du heaume."), Common::String("HEAUME"));
+	_r13ExitHatch.init(0, Common::String(""), Common::String("TRAPPE"));
+	_r13LookWindow.init(30, Common::String("Impossible de voir \xE0 travers les vitres, elles sont trop sales."), Common::String("FENETRE"));
+	_r13LookCeilingLight.init(30, Common::String("C'est un tr\xE8s vieux plafonnier."), Common::String("PLAFONNIER"));
+	_r13LookTrunk.init(30, Common::String("La malle est tout aussi vieille que le reste des objets de ce grenier."), Common::String("MALLE"));
+	_r13LookCases.init(40, Common::String("Ces 2 malettes ne semblent pas vides. En effet elles contiennent chacune deux pistolets. Si ceux de la premi\xE8re malette ne contiennent pas de poudre, les armes de la seconde sont charg\xE9""es."), Common::String("MALLETTE"));
+	_r13TakePistols.init(30, Common::String("Vous venez de r\xE9""cup\xE9rer de vieux pistolets de collection."), Common::String("MALLETTE"));
 }
 
 } // End of namespace Castlx
