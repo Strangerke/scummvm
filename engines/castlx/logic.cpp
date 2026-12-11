@@ -864,8 +864,6 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 }
 
 void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) {
-	warning("STUB displayInfoMessage %s", info->_detail.c_str());
-
 	if (info->_shownCount)
 		return;
 
@@ -974,7 +972,6 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 
 
 
-void CastlxEngine::initRoom07() { warning("STUB initRoom07"); }
 
 void CastlxEngine::initRoom08() { warning("STUB initRoom08"); }
 
@@ -1173,7 +1170,6 @@ int CastlxEngine::countTrashBinObjects() const {
 
 
 
-void CastlxEngine::hlDungeon() { warning("STUB hlDungeon"); }
 
 void CastlxEngine::hlLibrary() { warning("STUB hlLibrary"); }
 

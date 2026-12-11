@@ -279,6 +279,33 @@ void CastlxEngine::initMessages() {
 	_r06LookHalogenLamp.init(30, Common::String("Cet halog\xE8ne ne marche pas. L'ampoule doit \xEAtre grill\xE9""e."), Common::String("HALOGENE"));
 	_r06UseOnTv.init(30, Common::String("Le t\xE9l\xE9viseur est allum\xE9."), Common::String("TV"));
 	_r06UseOnVcr_4.init(30, Common::String("Le magn\xE9toscope est allum\xE9."), Common::String("MAGNETOSCOPE"));
+
+	// Room 07: dungeon
+	_r07InfoRoom.init(30, Common::String("Vous \xEAtes partag\xE9 entre le sentiment d'entrer dans une salle de tortures ou dans l'annexe d'un sex-shop."), Common::String("PIECE"));
+	_r07LookBrazier.init(30, Common::String("Des fers tr\xE8s rouill\xE9s sont encore pos\xE9s sur le brasero."), Common::String("BRASERO"));
+	_r07LookTortureBench.init(30, Common::String("Au vu du mobilier, la table a du \xEAtre t\xE9moin de bien des jeux sp\xE9""ciaux."), Common::String("BANC DE TORTURE"));
+	_r07LookChains.init(30, Common::String("La pi\xE8""ce doit \xEAtre un ancien cachot qui a \xE9t\xE9 reconvertie en salle de plaisirs."), Common::String("CHAINES"));
+	_r07LookHooks.init(30, Common::String("Ils ont l'air \xE9mouss\xE9s."), Common::String("CROCHET"));
+	_r07UseStrapOn.init(30, Common::String("Il fonctionne \xE0 piles. $Mais le logement pr\xE9vu \xE0 cet effet est vide."), Common::String("PROTHESE"));
+	_r07UseOnStrapOn.init(35, Common::String("Vous ins\xE9rez les piles mais rien ne se passe. Quelque chose doit cl\xF4""cher. Les piles sont sans doute d\xE9""charg\xE9""es pourtant elles avaient l'air r\xE9""centes."), Common::String("PROTHESE"));
+	_r07LookStrapOn.init(30, Common::String("Distrait que vous \xEAtes, vous aviez invers\xE9 le sens des piles. Le ronronnement indique que l'ustensile est en parfait \xE9tat de marche... Voil\xE0 qui aurait plu \xE0 la ch\xE2telaine..."), Common::String("PROTHESE"));
+	_r07UseStrapOn_2.init(30, Common::String("Bravo, comment as-tu devin\xE9 que c'\xE9tait mon compagnon m\xE9""canique favori. Contrairement aux hommes, il ne m'a jamais d\xE9\xE7ue. Mais je sais que si nous nous rencontrons, tu ne me decevras pas... $Pour cela, il te faut encore assembler les autres morceaux de l'\xE9nigme."), Common::String("PROTHESE"));
+	_r07TakeStrapOn.init(30, Common::String("Vous venez de prendre le compagnon m\xE9""canique favori $de la ch\xE2telaine."), Common::String("PROTHESE"));
+	_r07LookVibrator.init(40, Common::String("Il s'agit d'un tr\xE8s long mod\xE8le."), Common::String("VIBRO"));
+	_r07LookVibrator_2.init(40, Common::String("Il s'agit d'une proth\xE8se creuse."), Common::String("VIBRO"));
+	_r07LookVibrator_3.init(30, Common::String("Ce mod\xE8le comprend un dispositif de gonflage. Dernier cri!"), Common::String("VIBRO"));
+	_r07LookVibrator_4.init(30, Common::String("Il s'agit d'un mod\xE8le r\xE9""aliste \xE0 ventouse."), Common::String("VIBRO"));
+	_r07LookGadget.init(30, Common::String("Vous imaginez ais\xE9ment l'utilisation de cet objet."), Common::String("GADGET"));
+	_r07LookStrapOn_2.init(30, Common::String("Il s'agit d'une proth\xE8se avec harnais qui se fixe \xE0 la ceinture. Ma\xEBva et ses amies devaient parfois rester entre elles. Ce mod\xE8le dont elle raffolait dispose d'un compartiment \xE0 piles."), Common::String("PROTHESE"));
+	_r07TakeStrapOn_2.init(30, Common::String("Vous avez le sentiment que cet objet est vital pour la r\xE9ussite du but fix\xE9, le retour de Ma\xEBva."), Common::String("PROTHESE"));
+	_r07LookLingerie.init(30, Common::String("Un ensemble en dentelle. $En connaisseur, vous notez imm\xE9""diatement que le soutien-gorge est un 95 B."), Common::String("VETEMENT"));
+	_r07LookBottle.init(30, Common::String("Il s'agit d'un gel gras lubrifiant."), Common::String("BOUTEILLE"));
+	_r07TakeLubricant.init(30, Common::String("Vous venez de prendre un gel gras lubrifiant."), Common::String("GEL LUBRIFIANT"));
+	_r07TakeEroticObject.init(30, Common::String("Ces objets familiers peuvent avoir un int\xE9r\xEAt dans votre mission pour retrouver Ma\xEBva."), Common::String("OBJET EROTIQUE"));
+	_r07TakeEroticObject_2.init(30, Common::String("Vous imaginez un instant la t\xEAte des policiers qui fouilleraient votre sac en cas de contr\xF4le!"), Common::String("OBJET EROTIQUE"));
+	_r07TakeEroticObject_3.init(30, Common::String("Bient\xF4t vous serez \xE0-m\xEAme d'ouvrir une boutique."), Common::String("OBJET EROTIQUE"));
+	_r07ExitSecretPassage.init(0, Common::String(""), Common::String("PASSAGE SECRET"));
+	_r07LookDoor.init(30, Common::String("Cette porte est condamn\xE9""e."), Common::String("PORTE"));
 }
 
 } // End of namespace Castlx

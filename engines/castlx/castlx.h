@@ -600,6 +600,33 @@ private:
 	DisplMessage _r06UseOnTv;
 	DisplMessage _r06UseOnVcr_4;
 
+	// Room 07: dungeon
+	DisplMessage _r07InfoRoom;
+	DisplMessage _r07LookBrazier;
+	DisplMessage _r07LookTortureBench;
+	DisplMessage _r07LookChains;
+	DisplMessage _r07LookHooks;
+	DisplMessage _r07UseStrapOn;
+	DisplMessage _r07UseOnStrapOn;
+	DisplMessage _r07LookStrapOn;
+	DisplMessage _r07UseStrapOn_2;
+	DisplMessage _r07TakeStrapOn;
+	DisplMessage _r07LookVibrator;
+	DisplMessage _r07LookVibrator_2;
+	DisplMessage _r07LookVibrator_3;
+	DisplMessage _r07LookVibrator_4;
+	DisplMessage _r07LookGadget;
+	DisplMessage _r07LookStrapOn_2;
+	DisplMessage _r07TakeStrapOn_2;
+	DisplMessage _r07LookLingerie;
+	DisplMessage _r07LookBottle;
+	DisplMessage _r07TakeLubricant;
+	DisplMessage _r07TakeEroticObject;
+	DisplMessage _r07TakeEroticObject_2;
+	DisplMessage _r07TakeEroticObject_3;
+	DisplMessage _r07ExitSecretPassage;
+	DisplMessage _r07LookDoor;
+
 	bool _ageChecked;
 	int8 _flags[kFlagCount];
 	int _pendingRoom;              // Room of a loaded game, entered at the next GAME opcode
@@ -668,6 +695,7 @@ private:
 	void fadeToRedPalette();
 	void initRoomCommon(bool fadeIn = true);
 	void leaveHall(int room);
+	void takeEroticObject();
 	void candelabraVision();
 	void mirrorVision();
 	void maevaVision();
