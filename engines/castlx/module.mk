@@ -3,6 +3,7 @@ MODULE := engines/castlx
 MODULE_OBJS = \
 	castlx.o \
 	console.o \
+	fonts.o \
 	messages.o \
 	metaengine.o
 

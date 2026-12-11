@@ -22,6 +22,7 @@
 #include "castlx/castlx.h"
 #include "castlx/detection.h"
 #include "castlx/console.h"
+#include "castlx/fonts.h"
 #include "common/scummsys.h"
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
@@ -31,7 +32,6 @@
 #include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
-#include "graphics/fonts/ttf.h"
 #include "graphics/palette.h"
 #include "graphics/paletteman.h"
 #include "graphics/wincursor.h"
@@ -155,8 +155,6 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_lastActionShown = -1;
 	_hoveredActionBox = 0;
 	_hotspotName = "";
-	_font = nullptr;
-	_ownFont = false;
 
 	_word14502 = 0;
 
@@ -196,8 +194,6 @@ CastlxEngine::~CastlxEngine() {
 	delete _surfaceF;
 	delete _surfaceV;
 	delete _surfaceB;
-	if (_ownFont)
-		delete _font;
 }
 
 uint32 CastlxEngine::getFeatures() const {
@@ -455,11 +451,11 @@ void CastlxEngine::resetDisplayStringList() {
 			continue;
 
 		DisplMessage *header = (DisplMessage *)entry._headerPtr;
-		if (header && (uint16)_int8Counter3 <= header->_field1)
+		if (header && (uint16)_int8Counter3 <= header->_expiry)
 			continue;
 
 		if (header)
-			header->_field2 = 0;
+			header->_shownCount = 0;
 		entry._id = 0;
 		eraseMessage(entry);
 	}
@@ -786,8 +782,7 @@ void CastlxEngine::examineInventoryObject(int objectId) {
 		if (i == kLadderDescription)
 			_flags[kFlagLookLadder] = 1;
 
-		_messageMaxLineLength = desc.width;
-		showCenteredMessage(desc.text, 0, 200);
+		showCenteredMessage(desc.width, desc.text, 0, 200);
 		_int8Counter3 = 0;
 		_keycode = 0;
 		while (!_keycode && !_mouseButtonStatus && _int8Counter3 <= 3000 && !shouldQuit())
@@ -898,134 +893,144 @@ void CastlxEngine::getMessagePosition(DisplMessage *message, int16 &y, int16 &x)
 	y = _msgPosY;
 	x = _msgPosX;
 	if (!y && !x)
-		pickMessagePosition(message->_field3, y, x);
-}
-
-void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
-	warning("STUB - drawMessage %s %d %d", detail.c_str(), cx, dx);
-
-	const Graphics::Font *font = getFont();
-	
-	const char *head = detail.c_str();
-	const char *ptr = head;
-	int lineCtr = 0;
-	int maxLength = 0;
-	int maxLineSize = 640 - cx * 2;
-	if (_centerMessage && _messageMaxLineLength)
-		maxLineSize = _messageMaxLineLength * 10;
-	Common::String curLine[10] = {"","","","","","","","","",""};
-	Common::String curWord = "";
-	while (*ptr) {
-		if (*ptr == '$' || !*(ptr + 1)) {
-			int lenLine = font->getStringWidth(curLine[lineCtr]);
-			int lenWord = font->getStringWidth(curWord);
-			if (*ptr == '$')
-				++lineCtr;
-			if (lenLine + lenWord > maxLineSize)
-				++lineCtr;
-			else {
-				lenLine += lenWord;
-				
-			}
-
-			if (lenLine > maxLength)
-				maxLength = lenLine;
-		} else if (*ptr == -1) {
-			warning("split found (header?) -1/0xFF");
-			break;
-		} else if (*ptr == 0x20) {
-			curLine[lineCtr] += curWord;
-			curWord = *ptr;
-			int lenLine = font->getStringWidth(curLine[lineCtr]);
-			int lenWord = font->getStringWidth(curWord);
-			if (lenLine + lenWord > maxLineSize) {
-				if (lenLine > maxLength)
-					maxLength = lenLine;
-
-				++lineCtr;
-			} else {
-				curLine[lineCtr] += curWord;
-			}
-			curWord = "";
-		} else {			
-			curWord += *ptr;
-			int lenLine = font->getStringWidth(curLine[lineCtr]);
-			int lenWord = font->getStringWidth(curWord);
-			if (lenLine + lenWord > maxLineSize) {
-				if (lenLine > maxLength)
-					maxLength = lenLine;
-
-				++lineCtr;
-			}
-		}
-		++ptr;
-	}
-
-	int delta = _displayMessageRect ? 10 : 0;
-	int posX = cx * 2;
-	int posY = dx;
-	if (_centerMessage) {
-		posX = 320 - (maxLength + delta) / 2;
-		posY = dx - lineCtr * font->getFontHeight() / 2;
-	}
-
-	int color = 0xFF;
-	if (_displayMessageRect) {
-		// +2 and -2 are used to cut corner
-		_surfaceF->drawLine(posX + 2, posY, posX + maxLength + delta - 1, posY, color);
-		_surfaceF->drawLine(posX + 2, posY + lineCtr * font->getFontHeight(), posX + maxLength + delta - 1, posY + lineCtr * font->getFontHeight(), color);
-		// vertical line are doubled
-		_surfaceF->drawLine(posX, posY + 1, posX, posY + -1 + lineCtr * font->getFontHeight(), color);
-		_surfaceF->drawLine(posX + 1, posY + 1, posX + 1, posY - 1 + lineCtr * font->getFontHeight(), color);
-		_surfaceF->drawLine(posX + delta + maxLength, posY + 1, posX + delta + maxLength, posY + -1 + lineCtr * font->getFontHeight(), color);
-		_surfaceF->drawLine(posX + delta + maxLength + 1, posY + 1, posX + delta + maxLength + 1, posY - 1 + lineCtr * font->getFontHeight(), color);
-	}
-
-	// Add Blending effect
-	for (int y = posY + 1; y < posY + lineCtr * font->getFontHeight(); ++y) {
-		uint8 *destLine = (uint8 *)_surfaceF->getBasePtr(0, y);
-		for (int x = posX + 2; x < posX + delta + maxLength; ++x) {
-			destLine[x] = _blending1Map[destLine[x]];
-		}
-	}
-
-	ptr = head;
-	int boxX = posX;
-	posX += delta / 2;
-	for (int i = 0; i < lineCtr; ++i) {
-		font->drawString(_surfaceF, curLine[i], posX, posY + i * font->getFontHeight(), font->getStringWidth(curLine[i]), color);
-	}
-
-	_messageDuration = detail.size() * 16; // Delay added in order to read message
-
-	// Remember the message area (in 320 coordinates) and save it in B, like the original
-	_dirtyY = posY;
-	_dirtyX = boxX / 2;
-	_dirtyHeight = lineCtr * font->getFontHeight() + 1;
-	_dirtyWidth = (delta + maxLength + 2 + 1) / 2 + 1;
-	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
+		pickMessagePosition(message->_width, y, x);
 }
 
 /**
- * @brief Show a message centered on (160, dx), with lines of at most _messageMaxLineLength characters
+ * @brief Draw a string with the message font (5 pixels per character)
  */
-void CastlxEngine::showCenteredMessage(Common::String si, int16 cx, int16 dx) {
-	_centerMessage = true;
-	showMessage(si, cx, dx);
+void CastlxEngine::drawMessageText(Graphics::Surface *surface, const Common::String &text, int16 x, int16 y, byte color) {
+	for (uint i = 0; i < text.size(); ++i, x += 5) {
+		byte chr = (byte)text[i];
+		chr = (chr & 0x80) ? kLatin1ToFont[chr & 0x7F] : chr;
+		for (int row = 0; row < 9; ++row) {
+			byte bits = kMessageFont[chr][row];
+			int curY = y + row;
+			if (curY < 0 || curY >= 400)
+				continue;
+			for (int col = 0; col < 4; ++col) {
+				int curX = x + col;
+				if ((bits & (0x80 >> col)) && curX >= 0 && curX < 320) {
+					byte *ptr = (byte *)surface->getBasePtr(curX * 2, curY);
+					ptr[0] = ptr[1] = color;
+				}
+			}
+		}
+	}
 }
 
-void CastlxEngine::showMessage(Common::String si, int16 cx, int16 dx) {
-	debugC(5, kDebugScript, "showMessage");
-	if (si.empty()) {
-		_centerMessage = false;
+/**
+ * @brief Draw a message on F in its box, then save its area in B
+ * @param width Line length in characters (first byte of the message). 0: nothing is drawn
+ * @note Lines are split at spaces, '$' forces a new line. A word longer than a line cancels the message
+ */
+void CastlxEngine::drawMessage(byte width, const Common::String &text, int16 cx, int16 dx) {
+	_messageDuration = 0;
+	_messageMaxLineLength = 0;
+	if (!width)
 		return;
+
+	_messageDuration = (text.size() + 1) * 16;
+
+	Common::Array<Common::String> lines;
+	uint lineStart = 0;
+	int breakPos = -1;     // After the last space
+	int count = 0;         // Characters in the current line
+	int maxLength = 0;
+	uint pos = 0;
+	while (pos < text.size()) {
+		char c = text[pos++];
+		bool newLine = false;
+		if (c == '$') {
+			breakPos = pos;
+			newLine = true;
+		} else {
+			if (c == ' ')
+				breakPos = pos;
+			if (++count == width) {
+				if (breakPos < 0)
+					return;
+				newLine = true;
+			}
+		}
+
+		if (newLine) {
+			// The length includes the space or the '$'
+			maxLength = MAX<int>(maxLength, breakPos - lineStart);
+			lines.push_back(text.substr(lineStart, breakPos - 1 - lineStart));
+			pos = lineStart = breakPos;
+			breakPos = -1;
+			count = 0;
+		}
 	}
+
+	++count;
+	maxLength = MAX<int>(maxLength, pos - lineStart);
+	lines.push_back(text.substr(lineStart));
+	if (!maxLength || maxLength < count)
+		maxLength = count;
+	_messageMaxLineLength = maxLength;
+
+	int16 height = lines.size() * 10 + 5;
+	int16 boxWidth = 5 * maxLength;
+	if (_centerMessage) {
+		dx -= height / 2;
+		cx = 160 - boxWidth / 2;
+	}
+
+	drawMessageBox(dx, cx, height, boxWidth);
+	for (uint i = 0; i < lines.size(); ++i) {
+		int16 y = dx + 3 + 10 * i;
+		drawMessageText(_surfaceF, lines[i], cx + 4, y + 1, 0);
+		drawMessageText(_surfaceF, lines[i], cx + 3, y, 0xFF);
+	}
+
+	_dirtyY = dx;
+	_dirtyX = cx;
+	_dirtyHeight = height;
+	_dirtyWidth = boxWidth;
+	opCOPYFB(dx, cx, height, boxWidth);
+}
+
+/**
+ * @brief Message background on F: black once if _blitOpaqueOnce, else the transparency. Framed if _displayMessageRect
+ */
+void CastlxEngine::drawMessageBox(int16 y, int16 x, int16 height, int16 width) {
+	if (_blitOpaqueOnce) {
+		fillRect(_surfaceF, y, x, height, width, 0);
+		_blitOpaqueOnce = 0;
+	} else {
+		blendRect(_surfaceF, y, x, height, width);
+	}
+
+	if (!_displayMessageRect)
+		return;
+
+	fillRect(_surfaceF, y, x + 1, 1, width - 2, 0xFF);
+	fillRect(_surfaceF, y + height - 1, x + 1, 1, width - 2, 0xFF);
+	fillRect(_surfaceF, y + 1, x, height - 2, 1, 0xFF);
+	fillRect(_surfaceF, y + 1, x + width - 1, height - 2, 1, 0xFF);
+}
+
+/**
+ * @brief Show a message centered on (160, dx)
+ */
+void CastlxEngine::showCenteredMessage(byte width, const Common::String &text, int16 cx, int16 dx) {
+	_centerMessage = true;
+	showMessage(width, text, cx, dx);
+}
+
+/**
+ * @brief Draw a message on the visible page, without flickering: it is drawn on the hidden one, which is shown meanwhile
+ */
+void CastlxEngine::showMessage(byte width, const Common::String &text, int16 cx, int16 dx) {
+	debugC(5, kDebugScript, "showMessage");
 
 	Graphics::Surface *back = _surfaceF;
 
 	switchSurfaceBuffers();
 	waitRetrace();
-	drawMessage(si, cx, dx);
+	drawMessage(width, text, cx, dx);
 	_centerMessage = false;
 	switchSurfaceBuffers();
 	waitRetrace();
@@ -1063,13 +1068,13 @@ void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplM
 	if (_messageType != 3) // EXAMINER
 		return;
 
-	++message->_field2;
+	++message->_shownCount;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
-	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		showMessage(message->_detail, msgX, msgY);
-		message->_field1 = _messageDuration + _int8Counter3;
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -1096,13 +1101,13 @@ void CastlxEngine::addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMe
 	if (_messageType != 1) // ACTIONNER
 		return;
 
-	++message->_field2;
+	++message->_shownCount;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
-	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		showMessage(message->_detail, msgX, msgY);
-		message->_field1 = _messageDuration + _int8Counter3;
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -1128,13 +1133,13 @@ void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx,
 
 	cleanEvents();
 	eraseMouseCursor();
-	++message->_field2;
+	++message->_shownCount;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
-	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		showMessage(message->_detail, msgX, msgY);
-		message->_field1 = _messageDuration + _int8Counter3;
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 		_selectedObjectFlags = 0;
 	}
@@ -1146,13 +1151,13 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 	if (scancode && _keyPressed[scancode]) {
 		eraseAllMessages();
 		cleanEvents();
-		++message->_field2;
+		++message->_shownCount;
 		int16 msgY, msgX;
 		getMessagePosition(message, msgY, msgX);
 
-		if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-			showMessage(message->_detail, msgX, msgY);
-			message->_field1 = _messageDuration + _int8Counter3;
+		if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+			showMessage(message->_width, message->_detail, msgX, msgY);
+			message->_expiry = _messageDuration + _int8Counter3;
 		}
 		return;
 	}
@@ -1175,13 +1180,13 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 	if (_messageType != 2) // ALLER VERS
 		return;
 
-	++message->_field2;
+	++message->_shownCount;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
-	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		showMessage(message->_detail, msgX, msgY);
-		message->_field1 = _messageDuration + _int8Counter3;
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -1232,13 +1237,13 @@ void CastlxEngine::addHotSpotTake(int ax, int bx, int cx, int dx, DisplMessage *
 		*inventory = 1;
 	}
 
-	++message->_field2;
+	++message->_shownCount;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
-	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		showMessage(message->_detail, msgX, msgY);
-		message->_field1 = _messageDuration + _int8Counter3;
+	if (setDisplayStringQueue(message->_shownCount, msgX, msgY, message->_detail, message)) {
+		showMessage(message->_width, message->_detail, msgX, msgY);
+		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -1659,16 +1664,6 @@ void CastlxEngine::getMouseStateClipped() {
 	pollInput();
 }
 
-const Graphics::Font *CastlxEngine::getFont() {
-	if (!_font) {
-		_font = Graphics::loadTTFFontFromArchive("LiberationMono-Regular.ttf", 10, Graphics::kTTFSizeModeCharacter, 96, Graphics::kTTFRenderModeMonochrome);
-		_ownFont = (_font != nullptr);
-		if (!_font)
-			_font = const_cast<Graphics::Font *>(FontMan.getFontByUsage(Graphics::FontManager::kBigGUIFont));
-	}
-	return _font;
-}
-
 /**
  * @brief Fill a rectangle (320x400 coordinates). Used by CLEARV/CLEARF with color 0
  */
@@ -1730,12 +1725,24 @@ void CastlxEngine::drawFrameV(int16 y, int16 x, int16 height, int16 width) {
 }
 
 /**
- * @brief Text centered on V. The original uses an 8 pixel wide bitmap font, centered by the caller
+ * @brief Text centered on V, with the 8x8 label font
  */
 void CastlxEngine::drawCenteredTextV(const Common::String &text, int16 y) {
-	const Graphics::Font *font = getFont();
-	int width = font->getStringWidth(text);
-	font->drawString(_surfaceV, text, 320 - width / 2, y, width, 0xFF);
+	int16 x = 160 - 4 * text.size();
+	for (uint i = 0; i < text.size(); ++i, x += 8) {
+		byte chr = (byte)text[i] & 0x7F;
+		for (int row = 0; row < 8; ++row) {
+			if (y + row < 0 || y + row >= 400)
+				continue;
+			for (int col = 0; col < 8; ++col) {
+				int curX = x + col;
+				if ((kLabelFont[chr][row] & (0x80 >> col)) && curX >= 0 && curX < 320) {
+					byte *ptr = (byte *)_surfaceV->getBasePtr(curX * 2, y + row);
+					ptr[0] = ptr[1] = 0xFF;
+				}
+			}
+		}
+	}
 }
 
 static const char *const kActionNotAvailable = "Action non disponible";
@@ -1943,13 +1950,13 @@ void CastlxEngine::eraseMouseCursor() {
 void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) {
 	warning("STUB displayInfoMessage %s", info->_detail.c_str());
 
-	if (info->_field2)
+	if (info->_shownCount)
 		return;
 
-	++(info->_field2);
-	if (setDisplayStringQueue(info->_field2, cx, dx, info->_detail, info)) {
-		showMessage(info->_detail, cx, dx);
-		info->_field1 = _messageDuration + _int8Counter3;
+	++(info->_shownCount);
+	if (setDisplayStringQueue(info->_shownCount, cx, dx, info->_detail, info)) {
+		showMessage(info->_width, info->_detail, cx, dx);
+		info->_expiry = _messageDuration + _int8Counter3;
 	}
 }
 
@@ -2060,7 +2067,7 @@ void CastlxEngine::eraseAllMessages() {
 
 		DisplMessage *header = (DisplMessage *)entry._headerPtr;
 		if (header)
-			header->_field2 = 0;
+			header->_shownCount = 0;
 		entry._id = 0;
 		eraseMessage(entry);
 	}
@@ -3069,13 +3076,13 @@ void CastlxEngine::hlGate() {
 	if (!_flags[kFlagLookTit]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(34, 45, 46, 167, &_r01LookBust);
-		_flags[kFlagLookTit] |= _r01LookBust._field2;
+		_flags[kFlagLookTit] |= _r01LookBust._shownCount;
 	}
 
 	if (_flags[kFlagLookTit] && !_flags[kFlagUseTit]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(10, 9, 48, 174, &_r01UseNipple);
-		_flags[kFlagUseTit] |= _r01UseNipple._field2;
+		_flags[kFlagUseTit] |= _r01UseNipple._shownCount;
 
 		if (_flags[kFlagUseTit]) {
 			drawRoomSpriteAndShow(1);
@@ -3097,8 +3104,8 @@ void CastlxEngine::hlGate() {
 		_msgPosY = 98;
 		_msgPosX = 87;
 		displayExit(36, 13, 176, 242, 0x48, &_r01ExitGate); // Up arrow
-		if (_r01ExitGate._field2) {
-			_r01ExitGate._field2 = 0;
+		if (_r01ExitGate._shownCount) {
+			_r01ExitGate._shownCount = 0;
 			goRoom(2);
 			return;
 		}
@@ -3144,7 +3151,7 @@ void CastlxEngine::hlGate() {
 	_msgPosY = 120;
 	_msgPosX = 10;
 	addHotSpotLook(17, 24, 172, 279, &_r01LookAlley);
-	_flags[kFlagLookAlley] |= _r01LookAlley._field2;
+	_flags[kFlagLookAlley] |= _r01LookAlley._shownCount;
 
 	_msgPosY = 0;
 	_msgPosX = 0;
@@ -3154,7 +3161,7 @@ void CastlxEngine::hlGate() {
 		_msgPosY = 120;
 		_msgPosX = 0;
 		addHotSpotTake(34, 18, 240, 322, &_r01TakeSeeds, &_inventory[0]);
-		_flags[kFlagTakeSeed] |= _r01TakeSeeds._field2;
+		_flags[kFlagTakeSeed] |= _r01TakeSeeds._shownCount;
 		if (_flags[kFlagTakeSeed])
 			drawRoomSpriteAndShow(2);
 	}
@@ -3223,7 +3230,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(73, 31, 150, 253, &_r02LookArmchair);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotTake(73, 31, 150, 253, &_r02TakeArmchair, &_inventory[1]);
-		_flags[kFlagTakeAmChair] |= _r02TakeArmchair._field2;
+		_flags[kFlagTakeAmChair] |= _r02TakeArmchair._shownCount;
 		if (_flags[kFlagTakeAmChair])
 			drawRoomSpriteAndShow(10);
 	} else if (_flags[kFlagTakeMessage]) {
@@ -3232,7 +3239,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(73, 28, 78, 253, &_r02LookArmchair);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotTake(73, 28, 78, 253, &_r02TakeArmchair, &_inventory[1]);
-		if (_r02TakeArmchair._field2) {
+		if (_r02TakeArmchair._shownCount) {
 			drawRoomSpriteAndShow(9);
 			_flags[kFlagTakeMessage] = 0;
 		}
@@ -3241,16 +3248,16 @@ void CastlxEngine::hlHall() {
 	// Exits
 	_msgPosY = _msgPosX = 0;
 	displayExit(4, 320, 0, 396, 0x50, &_r02ExitOutside); // Down arrow
-	if (_r02ExitOutside._field2) {
-		_r02ExitOutside._field2 = 0;
+	if (_r02ExitOutside._shownCount) {
+		_r02ExitOutside._shownCount = 0;
 		leaveHall(1);
 		return;
 	}
 
 	_msgPosY = _msgPosX = 0;
 	displayExit(100, 32, 112, 200, 0x48, &_r02ExitDiningRoom); // Up arrow
-	if (_r02ExitDiningRoom._field2) {
-		_r02ExitDiningRoom._field2 = 0;
+	if (_r02ExitDiningRoom._shownCount) {
+		_r02ExitDiningRoom._shownCount = 0;
 		leaveHall(5);
 		return;
 	}
@@ -3259,8 +3266,8 @@ void CastlxEngine::hlHall() {
 	addHotSpotLook(151, 17, 288, 172, &_r02LookKitchen);
 	_msgPosY = _msgPosX = 0;
 	displayExit(151, 17, 288, 172, 0x4D, &_r02ExitKitchen); // Right arrow
-	if (_r02ExitKitchen._field2) {
-		_r02ExitKitchen._field2 = 0;
+	if (_r02ExitKitchen._shownCount) {
+		_r02ExitKitchen._shownCount = 0;
 		leaveHall(3);
 		return;
 	}
@@ -3271,7 +3278,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(17, 6, 104, 256, &_r02LookSwitch);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(17, 6, 104, 256, &_r02UseSwitch);
-		if (_r02UseSwitch._field2) {
+		if (_r02UseSwitch._shownCount) {
 			if (!_flags[kStatusLightSwitch]) {
 				unkSoundFct(9);
 				_flags[kStatusLightSwitch] = 1;
@@ -3293,7 +3300,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(17, 7, 104, 256, &_r02LookSwitch);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(17, 7, 104, 256, &_r02UseSwitch_2);
-		if (_r02UseSwitch_2._field2 && _flags[kStatusLightSwitch]) {
+		if (_r02UseSwitch_2._shownCount && _flags[kStatusLightSwitch]) {
 			unkSoundFct(9);
 			_flags[kStatusLightSwitch] = 0;
 			drawRoomSprite(6);
@@ -3315,7 +3322,7 @@ void CastlxEngine::hlHall() {
 				addHotSpotUseObjectOn(60, 26, 77, 189, &_r02UseOnScaffold, &_inventory[1]);
 				_msgPosY = _msgPosX = 0;
 				addHotSpotUseObjectOn(73, 28, 78, 253, &_r02UseOnScaffold, &_inventory[1]);
-				if (_r02UseOnScaffold._field2) {
+				if (_r02UseOnScaffold._shownCount) {
 					_flags[kFlagTakeMessage] = 1;
 					_inventory[1] = 0;
 					drawRoomSpriteAndShow(13);
@@ -3324,7 +3331,7 @@ void CastlxEngine::hlHall() {
 			} else {
 				_msgPosY = _msgPosX = 0;
 				addHotSpotTake(6, 6, 96, 192, &_r02TakeMessage_2, &_inventory[0x30]);
-				_flags[kFlagTakeMessage_2] |= _r02TakeMessage_2._field2;
+				_flags[kFlagTakeMessage_2] |= _r02TakeMessage_2._shownCount;
 				if (_flags[kFlagTakeMessage_2])
 					drawRoomSpriteAndShow(12);
 			}
@@ -3350,7 +3357,7 @@ void CastlxEngine::hlHall() {
 		if (!_flags[kFlagSeeKeyInBasin]) {
 			_msgPosY = _msgPosX = 0;
 			addHotSpotLook(26, 10, 208, 205, &_r02LookBasin);
-			_flags[kFlagSeeKeyInBasin] |= _r02LookBasin._field2;
+			_flags[kFlagSeeKeyInBasin] |= _r02LookBasin._shownCount;
 		}
 
 		if (_flags[kFlagSeeKeyInBasin]) {
@@ -3358,7 +3365,7 @@ void CastlxEngine::hlHall() {
 			addHotSpotLook(26, 10, 208, 205, &_r02LookBasin);
 			_msgPosY = _msgPosX = 0;
 			addHotSpotTake(26, 10, 208, 205, &_r02TakeBasin, &_inventory[0x28]);
-			_flags[kFlagTakeKeyInBasin] |= _r02TakeBasin._field2;
+			_flags[kFlagTakeKeyInBasin] |= _r02TakeBasin._shownCount;
 		}
 	}
 
@@ -3371,7 +3378,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(86, 25, 13, 75, &_r02LookLibraryDoor);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(86, 25, 13, 75, &_r02UseOnLibraryDoor, &_inventory[0x28]);
-		if (_r02UseOnLibraryDoor._field2) {
+		if (_r02UseOnLibraryDoor._shownCount) {
 			unkSoundFct(3);
 			++_flags[kFlagOpenLibraryDoor];
 			_inventory[0x28] = 0;
@@ -3381,8 +3388,8 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(86, 25, 13, 75, &_r02UseOnLibraryDoor);
 		_msgPosY = _msgPosX = 0;
 		displayExit(86, 25, 13, 75, 0x02, &_r02ExitLibraryDoor); // 1
-		if (_r02ExitLibraryDoor._field2) {
-			_r02ExitLibraryDoor._field2 = 0;
+		if (_r02ExitLibraryDoor._shownCount) {
+			_r02ExitLibraryDoor._shownCount = 0;
 			leaveHall(8);
 			return;
 		}
@@ -3406,24 +3413,24 @@ void CastlxEngine::hlHall() {
 
 	_msgPosY = _msgPosX = 0;
 	displayExit(81, 24, 66, 83, 0x03, &_r02ExitMaevaRoomDoor); // 2
-	if (_r02ExitMaevaRoomDoor._field2) {
-		_r02ExitMaevaRoomDoor._field2 = 0;
+	if (_r02ExitMaevaRoomDoor._shownCount) {
+		_r02ExitMaevaRoomDoor._shownCount = 0;
 		leaveHall(9);
 		return;
 	}
 
 	_msgPosY = _msgPosX = 0;
 	displayExit(73, 22, 156, 99, 0x05, &_r02ExitBedroomDoor); // 4
-	if (_r02ExitBedroomDoor._field2) {
-		_r02ExitBedroomDoor._field2 = 0;
+	if (_r02ExitBedroomDoor._shownCount) {
+		_r02ExitBedroomDoor._shownCount = 0;
 		leaveHall(11);
 		return;
 	}
 
 	_msgPosY = _msgPosX = 0;
 	displayExit(71, 20, 193, 101, 0x06, &_r02ExitBedroomDoor_2); // 5
-	if (_r02ExitBedroomDoor_2._field2) {
-		_r02ExitBedroomDoor_2._field2 = 0;
+	if (_r02ExitBedroomDoor_2._shownCount) {
+		_r02ExitBedroomDoor_2._shownCount = 0;
 		leaveHall(12);
 		return;
 	}
@@ -3436,7 +3443,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(75, 22, 115, 92, &_r02LookBathroomDoor);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(75, 22, 115, 92, &_r02UseOnBathroomDoor, &_inventory[0x3B]);
-		if (_r02UseOnBathroomDoor._field2) {
+		if (_r02UseOnBathroomDoor._shownCount) {
 			unkSoundFct(12);
 			++_flags[kFlagOpenBathRoom];
 		}
@@ -3445,8 +3452,8 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(75, 22, 115, 92, &_r02LookBathroomDoor_2);
 		_msgPosY = _msgPosX = 0;
 		displayExit(75, 22, 115, 92, 0x04, &_r02ExitBathroomDoor); // 3
-		if (_r02ExitBathroomDoor._field2) {
-			_r02ExitBathroomDoor._field2 = 0;
+		if (_r02ExitBathroomDoor._shownCount) {
+			_r02ExitBathroomDoor._shownCount = 0;
 			leaveHall(10);
 			return;
 		}
@@ -3456,18 +3463,18 @@ void CastlxEngine::hlHall() {
 	if (!_flags[kFlagLookChandelier]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(176, 78, 201, 0, &_r02LookChandelier);
-		_flags[kFlagLookChandelier] |= _r02LookChandelier._field2;
+		_flags[kFlagLookChandelier] |= _r02LookChandelier._shownCount;
 	}
 
 	if (!_flags[kFlagLookChandelier_2]) {
 		_msgPosY = _msgPosX = 0;
 		addHotSpotLook(176, 78, 201, 0, &_r02LookChandelier_2);
-		_flags[kFlagLookChandelier_2] |= _r02LookChandelier_2._field2;
+		_flags[kFlagLookChandelier_2] |= _r02LookChandelier_2._shownCount;
 	}
 
 	_msgPosY = _msgPosX = 0;
 	addHotSpotLook(176, 78, 201, 0, &_r02LookChandelier_3);
-	if (_r02LookChandelier_3._field2) {
+	if (_r02LookChandelier_3._shownCount) {
 		gameOver();
 		return;
 	}
@@ -3494,7 +3501,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotLook(39, 32, 17, 174, &_r02LookWall);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUse(39, 32, 17, 174, &_r02UseWall);
-		_flags[kFlagUseRemovableWall] |= _r02UseWall._field2;
+		_flags[kFlagUseRemovableWall] |= _r02UseWall._shownCount;
 		if (!_flags[kFlagUseRemovableWall])
 			return;
 
@@ -3535,7 +3542,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_2, &_inventory[2]);
 		_msgPosY = _msgPosX = 0;
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_2, &_inventory[0x21]);
-		_flags[kFlagUseLiquorOnUrn] |= _r02UseOnUrn_2._field2;
+		_flags[kFlagUseLiquorOnUrn] |= _r02UseOnUrn_2._shownCount;
 		if (!_flags[kFlagUseLiquorOnUrn])
 			return;
 
@@ -3550,7 +3557,7 @@ void CastlxEngine::hlHall() {
 		addHotSpotUseObjectOn(14, 8, 27, 188, &_r02UseOnUrn_3, &_inventory[familiarObjects[i]]);
 	}
 
-	if (_r02UseOnUrn_3._field2)
+	if (_r02UseOnUrn_3._shownCount)
 		endGame();
 }
 
@@ -3651,9 +3658,9 @@ void CastlxEngine::leaveHall(int room) {
 	}
 
 	int16 msgY, msgX;
-	pickMessagePosition(_r02InfoLamentations._field3, msgY, msgX);
+	pickMessagePosition(_r02InfoLamentations._width, msgY, msgX);
 	displayInfoMessage(&_r02InfoLamentations, msgX, msgY);
-	_r02InfoLamentations._field2 = 0;
+	_r02InfoLamentations._shownCount = 0;
 	cleanEvents();
 	waitForInput();
 	cleanEvents();

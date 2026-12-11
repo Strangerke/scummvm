@@ -41,11 +41,11 @@ struct CastlxGameDescription;
 
 // struc_displayStringList: messages currently displayed
 struct DisplayStringQueue {
-	int16 _id;                 // In the original, a pointer to _field2 of the header. 0 = free slot
+	int16 _id;                 // In the original, a pointer to _shownCount of the header. 0 = free slot
 	int16 _posX;               // Holds Y (dx), same as the original
 	int16 _posY;               // Holds X (cx), same as the original
 	Common::String _message;
-	void *_headerPtr;          // DisplMessage *, its _field1 is the expiry time
+	void *_headerPtr;          // DisplMessage *, its _expiry is the expiry time
 	// Area drawn by drawMessage, in 320x400. The original recomputes it from its fixed width font
 	int16 _rectY, _rectX, _rectHeight, _rectWidth;
 
@@ -58,21 +58,21 @@ struct DisplayStringQueue {
 };
 
 struct DisplMessage {
-	uint16 _field1;
-	uint8 _field2;
+	uint16 _expiry;                 // _int8Counter3 value when the message is erased
+	uint8 _shownCount;              // Times shown, cleared when the message expires
 
-	uint8 _field3;
+	uint8 _width;                   // Line length in characters, 0 for a message without text
 	Common::String _detail;
 	Common::String _menuName;
 
 	DisplMessage() {
-		_field1 = 0;
-		_field2 = _field3 = 0;
+		_expiry = 0;
+		_shownCount = _width = 0;
 		_detail = "";
 		_menuName = "";
 	}
-	void setParam(uint16 param1, uint8 param2) { _field1 = param1; _field2 = param2; };
-	void init(uint8 param3, Common::String msg, Common::String name) { _field3 = param3;  _detail = msg; _menuName = name; };
+	void setParam(uint16 expiry, uint8 shownCount) { _expiry = expiry; _shownCount = shownCount; };
+	void init(uint8 width, Common::String msg, Common::String name) { _width = width; _detail = msg; _menuName = name; };
 };
 
 struct SpriteCtrl {
@@ -447,8 +447,6 @@ private:
 	int16 _hoveredActionBox;
 	Common::String _hotspotName;
 
-	Graphics::Font *_font;
-	bool _ownFont;
 	
 	int skipNoiseInString(byte **bufferPtr);
 	void skipEndOfLine(byte **buffer);
@@ -480,9 +478,11 @@ private:
 	bool setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::String message, DisplMessage *bp);
 	void pickMessagePosition(int16 width, int16 &y, int16 &x);
 	void getMessagePosition(DisplMessage *message, int16 &y, int16 &x);
-	void drawMessage(Common::String si, int16 cx, int16 dx);
-	void showMessage(Common::String si, int16 cx, int16 dx);
-	void showCenteredMessage(Common::String si, int16 cx, int16 dx);
+	void drawMessageText(Graphics::Surface *surface, const Common::String &text, int16 x, int16 y, byte color);
+	void drawMessage(byte width, const Common::String &text, int16 cx, int16 dx);
+	void drawMessageBox(int16 y, int16 x, int16 height, int16 width);
+	void showMessage(byte width, const Common::String &text, int16 cx, int16 dx);
+	void showCenteredMessage(byte width, const Common::String &text, int16 cx, int16 dx);
 	void addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, byte *slot);
@@ -530,7 +530,6 @@ private:
 	void displayActionString();
 	void closeActionMenu();
 	void setMouseMinMax(int16 minX, int16 minY, int16 width, int16 height);
-	const Graphics::Font *getFont();
 	void fillRect(Graphics::Surface *surface, int16 y, int16 x, int16 height, int16 width, byte color);
 	void blendRect(Graphics::Surface *surface, int16 y, int16 x, int16 height, int16 width);
 	void drawHorLine(Graphics::Surface *surface, int16 y, int16 x, int16 length, byte color);
