@@ -173,7 +173,7 @@ private:
 
 	int16 _hotspotX, _hotspotY;
 	int16 _hotspotWidth, _hotspotHeight;
-	int16 _unkHotspotVal1, _unkHotspotVal2;
+	int16 _msgPosY, _msgPosX;   // Message position, 0/0 = near the hotspot
 	int8 _hotspotHit;
 	
 	byte _byte1EFF0;
@@ -242,7 +242,8 @@ private:
 	void handleSoundOff();
 	bool checkHotspot(int ax, int bx, int cx, int dx);
 	bool setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::String message, DisplMessage *bp);
-	int16 sub12D4C(int16 si);
+	void sub12D4C(int16 width, int16 &y, int16 &x);
+	void getMessagePosition(DisplMessage *message, int16 &y, int16 &x);
 	void sub1918D(Common::String si, int16 cx, int16 dx);
 	void sub1915D(Common::String si, int16 cx, int16 dx);
 	void addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
