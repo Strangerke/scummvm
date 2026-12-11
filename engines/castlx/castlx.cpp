@@ -115,7 +115,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_opCopyY = _opCopyX = 0;
 	_opCopyHeight = _opCopyWidth = 0;
 	_dirtyY = _dirtyX = _dirtyHeight = _dirtyWidth = 0;
-	_byte1E7EA = 0;
+	_blitOpaqueOnce = 0;
 	_int8Counter3 = 0;
 	_byte2C0BC = 0;
 	_activeSoundFl = 0;
@@ -124,7 +124,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 		_word2C0AA[i] = 0;
 	_byte2C0BE = 0;
 	_byte2C0F3 = 0;
-	_unkSpriteNumber = 0;
+	_roomFileNumber = 0;
 	_displayMessageRect = 0;
 	
 	for (int i = 0; i < 256; ++i)
@@ -136,16 +136,16 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_msgPosY = _msgPosX = 0;
 	_hotspotHit = 0;
 	
-	_byte1EFF0 = 0;
+	_selectedObjectFlags = 0;
 	_byte1F49D = 0;
-	_word19144 = 0;
+	_messageDuration = 0;
 	_lastQueueSlot = -1;
-	_word19140 = 0;
+	_messageMaxLineLength = 0;
 	_blitBoundaryMinX = _blitBoundaryMinY = 0;
 	_blitBoundaryMaxX = 320;
 	_blitBoundaryMaxY = 400;
 
-	_word1913C = false;
+	_centerMessage = false;
 	_boundaryType = 0;
 	_messageType = -1;
 	_actionMenuY = 130;
@@ -473,8 +473,8 @@ void CastlxEngine::resetDisplayStringList() {
 	}
 }
 
-void CastlxEngine::sub1228A() {
-	warning("STUB - sub1228A");
+void CastlxEngine::handleInventory() {
+	warning("STUB - handleInventory");
 	if (_word14502) {
 		eraseAllMessages();
 	} else {
@@ -485,7 +485,7 @@ void CastlxEngine::sub1228A() {
 void CastlxEngine::checkOpenInventory() {
 	// Right button or space
 	if ((_mouseButtonStatus & 2) || _keyPressed[0x39])
-		sub1228A();
+		handleInventory();
 }
 
 void CastlxEngine::handleSoundOff() {
@@ -529,7 +529,7 @@ bool CastlxEngine::setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::S
  * @brief Pick a message position near the last checked hotspot, above or below it
  * @param width First byte of the message (its width), si in the original
  */
-void CastlxEngine::sub12D4C(int16 width, int16 &y, int16 &x) {
+void CastlxEngine::pickMessagePosition(int16 width, int16 &y, int16 &x) {
 	int16 top = _hotspotY;
 	int16 bottom = top + _hotspotWidth; // _hotspotWidth holds the Y extent
 	if (400 - bottom > top)
@@ -550,11 +550,11 @@ void CastlxEngine::getMessagePosition(DisplMessage *message, int16 &y, int16 &x)
 	y = _msgPosY;
 	x = _msgPosX;
 	if (!y && !x)
-		sub12D4C(message->_field3, y, x);
+		pickMessagePosition(message->_field3, y, x);
 }
 
-void CastlxEngine::sub1918D(Common::String detail, int16 cx, int16 dx) {
-	warning("STUB - sub1918D %s %d %d", detail.c_str(), cx, dx);
+void CastlxEngine::drawMessage(Common::String detail, int16 cx, int16 dx) {
+	warning("STUB - drawMessage %s %d %d", detail.c_str(), cx, dx);
 
 	const Graphics::Font *font = getFont();
 	
@@ -641,7 +641,7 @@ void CastlxEngine::sub1918D(Common::String detail, int16 cx, int16 dx) {
 		font->drawString(_surfaceF, curLine[i], posX, posY + i * font->getFontHeight(), font->getStringWidth(curLine[i]), color);
 	}
 
-	_word19144 = detail.size() * 16; // Delay added in order to read message
+	_messageDuration = detail.size() * 16; // Delay added in order to read message
 
 	// Remember the message area (in 320 coordinates) and save it in B, like the original
 	_dirtyY = dx;
@@ -651,9 +651,9 @@ void CastlxEngine::sub1918D(Common::String detail, int16 cx, int16 dx) {
 	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 }
 
-void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
-	debugC(5, kDebugScript, "sub1915D");
-	_word1913C = false;
+void CastlxEngine::showMessage(Common::String si, int16 cx, int16 dx) {
+	debugC(5, kDebugScript, "showMessage");
+	_centerMessage = false;
 	if (si.empty())
 		return;
 
@@ -661,7 +661,7 @@ void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
 
 	switchSurfaceBuffers();
 	waitRetrace();
-	sub1918D(si, cx, dx);
+	drawMessage(si, cx, dx);
 	switchSurfaceBuffers();
 	waitRetrace();
 
@@ -680,7 +680,7 @@ void CastlxEngine::sub1915D(Common::String si, int16 cx, int16 dx) {
 
 void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message) {
 	debugC(9, kDebugScript, "STUB - addHotSpotLook");
-	if (!_flagEnableHotspots || (_byte1EFF0 & 0x80))
+	if (!_flagEnableHotspots || (_selectedObjectFlags & 0x80))
 		return;
 
 	if (!checkHotspot(ax, bx, cx, dx))
@@ -703,8 +703,8 @@ void CastlxEngine::addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplM
 	getMessagePosition(message, msgY, msgX);
 
 	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		sub1915D(message->_detail, msgX, msgY);
-		message->_field1 = _word19144 + _int8Counter3;
+		showMessage(message->_detail, msgX, msgY);
+		message->_field1 = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -716,7 +716,7 @@ void CastlxEngine::addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMe
 void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp) {
 	debugC(9, kDebugScript, "addHotspotUseObjectOn");
 	// Only when an inventory object is selected
-	if (!_flagEnableHotspots || !(_byte1EFF0 & 0x80))
+	if (!_flagEnableHotspots || !(_selectedObjectFlags & 0x80))
 		return;
 
 	if (bp != nullptr) {
@@ -730,16 +730,16 @@ void CastlxEngine::addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx,
 		return;
 
 	cleanEvents();
-	sub10902();
+	eraseMouseCursor();
 	++message->_field2;
 	int16 msgY, msgX;
 	getMessagePosition(message, msgY, msgX);
 
 	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		sub1915D(message->_detail, msgX, msgY);
-		message->_field1 = _word19144 + _int8Counter3;
+		showMessage(message->_detail, msgX, msgY);
+		message->_field1 = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = false;
-		_byte1EFF0 = 0;
+		_selectedObjectFlags = 0;
 	}
 }
 
@@ -754,13 +754,13 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 		getMessagePosition(message, msgY, msgX);
 
 		if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-			sub1915D(message->_detail, msgX, msgY);
-			message->_field1 = _word19144 + _int8Counter3;
+			showMessage(message->_detail, msgX, msgY);
+			message->_field1 = _messageDuration + _int8Counter3;
 		}
 		return;
 	}
 
-	if (!_flagEnableHotspots || (_byte1EFF0 & 0x80))
+	if (!_flagEnableHotspots || (_selectedObjectFlags & 0x80))
 		return;
 
 	if (!checkHotspot(ax, bx, cx, dx))
@@ -783,8 +783,8 @@ void CastlxEngine::displayExit(int ax, int bx, int cx, int dx, byte scancode, Di
 	getMessagePosition(message, msgY, msgX);
 
 	if (setDisplayStringQueue(message->_field2, msgX, msgY, message->_detail, message)) {
-		sub1915D(message->_detail, msgX, msgY);
-		message->_field1 = _word19144 + _int8Counter3;
+		showMessage(message->_detail, msgX, msgY);
+		message->_field1 = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
 }
@@ -931,9 +931,9 @@ void CastlxEngine::blitSpriteCtrlOnSurfaceF(SpriteCtrl *spriteCtrl) {
 		spriteCtrl->_param2 += offX;
 	}
 
-	// _byte1E7EA: opaque blit, color 0 included. Reset after use, like the original
-	bool opaque = _byte1E7EA != 0;
-	_byte1E7EA = 0;
+	// _blitOpaqueOnce: opaque blit, color 0 included. Reset after use, like the original
+	bool opaque = _blitOpaqueOnce != 0;
+	_blitOpaqueOnce = 0;
 
 	int16 posY = spriteCtrl->_param1;
 	int16 posX = spriteCtrl->_param2;
@@ -1250,12 +1250,12 @@ void CastlxEngine::drawVertLine(Graphics::Surface *surface, int16 y, int16 x, in
 }
 
 /**
- * @brief Cleared (if _byte1E7EA) or darkened panel on V, with a white frame
+ * @brief Cleared (if _blitOpaqueOnce) or darkened panel on V, with a white frame
  */
 void CastlxEngine::drawPanelV(int16 y, int16 x, int16 height, int16 width) {
-	if (_byte1E7EA) {
+	if (_blitOpaqueOnce) {
 		fillRect(_surfaceV, y, x, height, width, 0);
-		_byte1E7EA = 0;
+		_blitOpaqueOnce = 0;
 	} else {
 		blendRect(_surfaceV, y, x, height, width);
 	}
@@ -1311,7 +1311,7 @@ int CastlxEngine::getNewMessageType(int &hovered) {
 			break;
 	}
 
-	_byte1EFF0 = 0;
+	_selectedObjectFlags = 0;
 	if (_hoveredActionBox == 7) {
 		hovered = 6;
 		return 0;
@@ -1326,7 +1326,7 @@ int CastlxEngine::getNewMessageType(int &hovered) {
 		clicked = 0;
 
 	if (_actionMenuMode && clicked == 3)
-		_byte1EFF0 = 0x82;
+		_selectedObjectFlags = 0x82;
 
 	return clicked;
 }
@@ -1336,7 +1336,7 @@ int CastlxEngine::getNewMessageType(int &hovered) {
  */
 void CastlxEngine::displayActionString() {
 	if (_messageType >= 0 && _messageType != _lastActionShown) {
-		_byte1E7EA = 1;
+		_blitOpaqueOnce = 1;
 		drawPanelV(_actionMenuY + 10, 4, 16, 312);
 
 		Common::String action = kActionNames[_actionMenuMode][_messageType];
@@ -1382,13 +1382,13 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	int16 savedY = _mousePosY;
 
 	waitRetrace();
-	_byte1E7EA = 1;
+	_blitOpaqueOnce = 1;
 	drawPanelV(_actionMenuY + 34, _actionMenuX, 86, 260);
 	waitRetrace();
 	displayActionString();
 
 	for (int i = 0; i < 6; ++i) {
-		_byte1E7EA = 1;
+		_blitOpaqueOnce = 1;
 		setSpriteCtrlAndBlitOnSurfaceV(kActionIconIds[_actionMenuMode][i], 2, _actionMenuX + 14 + 40 * i, _actionMenuY + 45);
 	}
 
@@ -1460,7 +1460,7 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 			waitRetrace();
 			opCOPYFB(_actionMenuY + 34, _actionMenuX, 86, 260);
 			opCOPYFV(_actionMenuY + 34, _actionMenuX, 86, 260);
-			sub1228A();
+			handleInventory();
 			_messageType = -1;
 		}
 	}
@@ -1473,19 +1473,18 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	}
 }
 
-void CastlxEngine::sub11104(Graphics::Surface *src, Graphics::Surface *dest) {
-	// Restore the area under the software cursor. ScummVM uses a hardware cursor, so this is only kept for fidelity
-	opCopySurface(src, dest);
-}
-
-void CastlxEngine::sub10902() {
-	if (!_byte1EFF0) {
+/**
+ * @brief Restore the area under the software cursor, bigger when an object is selected
+ */
+void CastlxEngine::eraseMouseCursor() {
+	if (!_selectedObjectFlags) {
 		setCopyRect(_oldMousePosY, _oldMousePosX, 11, 6);
 	} else {
 		// Bigger cursor when an inventory object is selected
 		setCopyRect(_oldMousePosY - 1, _oldMousePosX - 1, 17, 10);
 	}
-	sub11104(_surfaceB, _surfaceV);
+	// ScummVM uses a system cursor, this is only kept for fidelity
+	opCopySurface(_surfaceB, _surfaceV);
 }
 
 void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) {
@@ -1496,7 +1495,7 @@ void CastlxEngine::displayInfoMessage(DisplMessage *info, uint16 cx, uint16 dx) 
 
 	++(info->_field2);
 	if (setDisplayStringQueue(info->_field2, cx, dx, info->_detail, info)) 
-		sub1915D(info->_detail, cx, dx);	
+		showMessage(info->_detail, cx, dx);	
 }
 
 /**
@@ -1522,7 +1521,7 @@ void CastlxEngine::eraseAllMessages() {
 /**
  * @brief Show the sprites drawn on F, keeping the last message (dirty rectangle) visible
  */
-void CastlxEngine::loc12BFA() {
+void CastlxEngine::showFrame() {
 	opCOPYFB(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 	opCOPYVF(_dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth);
 
@@ -1533,9 +1532,9 @@ void CastlxEngine::loc12BFA() {
 	clearDirtyRect();
 }
 
-void CastlxEngine::sub12BF7(int idx) {
-	sub12BD6(idx);
-	loc12BFA();
+void CastlxEngine::drawRoomSpriteAndShow(int idx) {
+	drawRoomSprite(idx);
+	showFrame();
 }
 
 void CastlxEngine::unkSoundFct(int idx) {
@@ -2008,11 +2007,11 @@ void CastlxEngine::opAFFSPRITEV(byte **buffer) {
 	skipNoiseInString(buffer);
 	int spriteBank = parseString(buffer);
 	if (skipNoiseInString(buffer))
-		_byte1E7EA = parseString(buffer);
+		_blitOpaqueOnce = parseString(buffer);
 	else
-		_byte1E7EA = 0;
+		_blitOpaqueOnce = 0;
 
-	debugC(5, kDebugScript,"opAFFSPRITEV %d %d %d index: %d [%d]", param1, param2, spriteId, spriteBank, _byte1E7EA);
+	debugC(5, kDebugScript,"opAFFSPRITEV %d %d %d index: %d [%d]", param1, param2, spriteId, spriteBank, _blitOpaqueOnce);
 	
 	setSpriteCtrlAndBlitOnSurfaceV(spriteId, spriteBank, param2, param1);
 }
@@ -2031,11 +2030,11 @@ void CastlxEngine::opAFFSPRITEF(byte **buffer) {
 	skipNoiseInString(buffer);
 	int spriteBank = parseString(buffer);
 	if (skipNoiseInString(buffer))
-		_byte1E7EA = parseString(buffer);
+		_blitOpaqueOnce = parseString(buffer);
 	else
-		_byte1E7EA = 0;
+		_blitOpaqueOnce = 0;
 
-	debug("opAFFSPRITEF %d %d %d index: %d [%d]", param1, param2, spriteId, spriteBank, _byte1E7EA);
+	debug("opAFFSPRITEF %d %d %d index: %d [%d]", param1, param2, spriteId, spriteBank, _blitOpaqueOnce);
 
 	setSpriteCtrlAndBlitOnSurfaceF(spriteId, spriteBank, param2, param1);
 }
@@ -2180,11 +2179,11 @@ byte CastlxEngine::sub1E033(int type, int param1, int param2, int param3) {
 void CastlxEngine::loadBackgroundAndSprites() {
 	warning("STUB loadBackgroundAndSprites");
 	opOTEPALETTE(0, 256);
-	_filename = Common::String::format("I%02d.IMG", _unkSpriteNumber);
+	_filename = Common::String::format("I%02d.IMG", _roomFileNumber);
 	opLOADIMG();
 	opCOPYFV(0, 0, 400, 320);
 	opRAZSPR(1);
-	_filename = Common::String::format("S%02d.SPR", _unkSpriteNumber);
+	_filename = Common::String::format("S%02d.SPR", _roomFileNumber);
 	opLOADSPR(1);
 	opRAZSPR(2);
 	_filename = "S91.SPR"; // inventory sprites?
@@ -2200,7 +2199,7 @@ void CastlxEngine::loadBackgroundAndSprites() {
 /**
  * @brief Draw sprite 'param' of bank 1 at its own position on F, then save its area in B
  */
-void CastlxEngine::sub12BD6(int param) {
+void CastlxEngine::drawRoomSprite(int param) {
 	opAFFSPRITEF(param, 1, 0, 0);
 
 	byte *data;
@@ -2257,12 +2256,12 @@ void CastlxEngine::initRoom01() {
 	debugC(5, kDebugScript, "STUB initRoom01");
 	// The sprites show the state after the action (tit pressed, seeds taken)
 	if (_flagUseTit)
-		sub12BD6(1);
+		drawRoomSprite(1);
 
 	if (_flagTakeSeed)
-		sub12BD6(2);
+		drawRoomSprite(2);
 
-	loc12BFA();
+	showFrame();
 	
 	_paletteFctStart = 0;
 	_paletteFctCounter = 256;
@@ -2443,7 +2442,7 @@ void CastlxEngine::hlInit() {
 		break;
 	}
 
-	_unkSpriteNumber = room;
+	_roomFileNumber = room;
 	loadBackgroundAndSprites();
 	
 	switch (room) {
@@ -2506,7 +2505,7 @@ void CastlxEngine::hlGate() {
 		_flagUseTit |= _hotspot2B7E._field2;
 
 		if (_flagUseTit) {
-			sub12BF7(1);
+			drawRoomSpriteAndShow(1);
 			unkSoundFct(7);
 		}
 	}
@@ -2584,7 +2583,7 @@ void CastlxEngine::hlGate() {
 		addHotSpotTake(34, 18, 240, 322, &_hotspot2D32, &_inventory[0]);
 		_flagTakeSeed |= _hotspot2D32._field2;
 		if (_flagTakeSeed)
-			sub12BF7(2);
+			drawRoomSpriteAndShow(2);
 	}
 
 	_msgPosY = 0;
@@ -2667,11 +2666,21 @@ void CastlxEngine::checkExit() {
 		quitGame();
 }
 
-void CastlxEngine::sub1024E() {
-	if (!_keyPressed[25])
+/**
+ * @brief P pauses the game until another key is pressed. The timer is restored afterwards
+ */
+void CastlxEngine::handlePauseKey() {
+	if (!_keyPressed[0x19])
 		return;
 
-	warning("STUB: sub1024E");
+	int savedCounter = _int8Counter3;
+	cleanEvents();
+	while (!shouldQuit()) {
+		waitRetrace();
+		if (isAnyKeyPressed() && !_keyPressed[0x19])
+			break;
+	}
+	_int8Counter3 = savedCounter;
 }
 
 void CastlxEngine::handleGst(byte **buffer) {
@@ -2695,7 +2704,7 @@ void CastlxEngine::handleGst(byte **buffer) {
 		}
 
 		checkExit();
-		sub1024E();
+		handlePauseKey();
 
 		Common::String nextWord;
 		while (curByte > ' ') {

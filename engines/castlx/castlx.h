@@ -46,7 +46,7 @@ struct DisplayStringQueue {
 	int16 _posY;               // Holds X (cx), same as the original
 	Common::String _message;
 	void *_headerPtr;          // DisplMessage *, its _field1 is the expiry time
-	// Area drawn by sub1918D, in 320x400. The original recomputes it from its fixed width font
+	// Area drawn by drawMessage, in 320x400. The original recomputes it from its fixed width font
 	int16 _rectY, _rectX, _rectHeight, _rectWidth;
 
 	DisplayStringQueue() {
@@ -164,7 +164,7 @@ private:
 	int16 _opCopyHeight, _opCopyWidth;
 	// Rectangle of the last displayed message
 	int16 _dirtyY, _dirtyX, _dirtyHeight, _dirtyWidth;
-	byte _byte1E7EA;
+	byte _blitOpaqueOnce;           // Next sprite blit is opaque, next panel is cleared. Reset after use
 	int _int8Counter3;
 	byte _byte2C0BC;
 	byte _activeSoundFl;
@@ -172,7 +172,7 @@ private:
 	int16 _word2C0AA[8];
 	byte _byte2C0BE;
 	byte _byte2C0F3;
-	int16 _unkSpriteNumber;
+	int16 _roomFileNumber;          // Number used in Ixx.IMG and Sxx.SPR
 	byte _byte2C0BF;
 	byte _displayMessageRect;
 
@@ -181,12 +181,12 @@ private:
 	int16 _msgPosY, _msgPosX;   // Message position, 0/0 = near the hotspot
 	int8 _hotspotHit;
 	
-	byte _byte1EFF0;
+	byte _selectedObjectFlags;      // Bit 7: an inventory object is selected
 	byte _byte1F49D;
-	uint16 _word19144;
-	uint16 _word19140;
+	uint16 _messageDuration;
+	uint16 _messageMaxLineLength;   // In characters
 
-	bool _word1913C;
+	bool _centerMessage;            // Center the message box on the given position
 	SpriteCtrl _spriteCtrl;
 	int16 _boundaryType;
 	int16 _word14502;
@@ -242,15 +242,15 @@ private:
 	void createTransparencyMapping();
 	void eraseMessage(DisplayStringQueue &entry);
 	void resetDisplayStringList();
-	void sub1228A();
+	void handleInventory();
 	void checkOpenInventory();
 	void handleSoundOff();
 	bool checkHotspot(int ax, int bx, int cx, int dx);
 	bool setDisplayStringQueue(int16 di, int16 cx, int16 dx, Common::String message, DisplMessage *bp);
-	void sub12D4C(int16 width, int16 &y, int16 &x);
+	void pickMessagePosition(int16 width, int16 &y, int16 &x);
 	void getMessagePosition(DisplMessage *message, int16 &y, int16 &x);
-	void sub1918D(Common::String si, int16 cx, int16 dx);
-	void sub1915D(Common::String si, int16 cx, int16 dx);
+	void drawMessage(Common::String si, int16 cx, int16 dx);
+	void showMessage(Common::String si, int16 cx, int16 dx);
 	void addHotSpotLook(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUse(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message);
 	void addHotSpotUseObjectOn(int16 ax, int16 bx, int16 cx, int16 dx, DisplMessage *message, DisplMessage *bp);
@@ -292,12 +292,11 @@ private:
 	void drawFrameV(int16 y, int16 x, int16 height, int16 width);
 	void drawCenteredTextV(const Common::String &text, int16 y);
 
-	void sub11104(Graphics::Surface *byteArr, Graphics::Surface *surface);
-	void sub10902();
+	void eraseMouseCursor();
 	void displayInfoMessage(DisplMessage *info_message, uint16 cx, uint16 dx);
 	void eraseAllMessages();
-	void loc12BFA();
-	void sub12BF7(int idx);
+	void showFrame();
+	void drawRoomSpriteAndShow(int idx);
 	void unkSoundFct(int idx);
 	void goRoom(int id);
 
@@ -385,7 +384,7 @@ private:
 	byte sub1E01E();
 	byte sub1E033(int type, int param1, int param2, int param3);
 	void loadBackgroundAndSprites();
-	void sub12BD6(int param);
+	void drawRoomSprite(int param);
 
 	void initRoom00();
 	void initRoom01();
@@ -423,7 +422,7 @@ private:
 	void initHardcodedLogic();
 	void loadGst(int fileNumber);
 	void checkExit();
-	void sub1024E();
+	void handlePauseKey();
 	void handleGst(byte **buffer);
 
 protected:
