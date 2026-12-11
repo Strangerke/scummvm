@@ -4,6 +4,13 @@ MODULE_OBJS = \
 	castlx.o \
 	console.o \
 	fonts.o \
+	graphics.o \
+	logic.o \
+	logic_room00.o \
+	logic_room01.o \
+	logic_room02.o \
+	logic_room03.o \
+	logic_room04.o \
 	messages.o \
 	metaengine.o
 
