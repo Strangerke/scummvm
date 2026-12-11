@@ -3,6 +3,7 @@ MODULE := engines/castlx
 MODULE_OBJS = \
 	castlx.o \
 	console.o \
+	messages.o \
 	metaengine.o
 
 # This module can be built as a plugin
