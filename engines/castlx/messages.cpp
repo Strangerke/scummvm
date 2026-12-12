@@ -30,7 +30,10 @@ void CastlxEngine::initMessages() {
 	// Messages used in all rooms
 	_txtNothingHappens.init(35, Common::String("L'utilisation de cet objet ne d\xE9""clenche rien de sp\xE9""cial."), Common::String("RIEN"));
 	_txtTooManyObjects.init(42, Common::String("Vous ne pouvez pas r\xE9""cup\xE9""rer cet objet, $vous en transportez trop. $D\xE9""posez les objets superflus dans la poubelle de la cuisine."), Common::String("RIEN"));
+	_txtCannotTake.init(50, Common::String("Impossible ou inutile de prendre cela."), Common::String(""));
+	_txtNoEffect.init(35, Common::String("Votre action ne d\xE9""clenche rien."), Common::String(""));
 	_txtCannotGo.init(30, Common::String("Impossible d'y aller."), Common::String(""));
+	_txtNothingToSee.init(30, Common::String("Rien \xE0 voir de sp\xE9""cial."), Common::String(""));
 	_txtSoundOff.init(60, Common::String("$ Musique et Sons DESACTIVES.$"), Common::String(" "));
 	_txtSoundOn.init(60, Common::String("$  Musique et Sons  ACTIVES. $"), Common::String(" "));
 	_txtOptions.init(60, Common::String("$ OPTIONS : Taper le num\xE9""ro correspondant $"), Common::String(" "));

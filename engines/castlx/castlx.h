@@ -306,9 +306,9 @@ private:
 	Common::String _filename;
 	byte *_spritePtr[5];
 	byte *_postGstSegment;
-	byte _unkPalette[768];
-	byte _unkPalette2[768];
-	byte _unkPalette3[768];
+	byte _loadedPalette[768];
+	byte _currentPalette[768];
+	byte _fadePalette[768];
 	byte _blendingCol1[3];
 	byte _unkCol2[3];
 	byte _blending1Map[256];
@@ -356,7 +356,10 @@ private:
 	// Messages used in all rooms
 	DisplMessage _txtNothingHappens;
 	DisplMessage _txtTooManyObjects;
+	DisplMessage _txtCannotTake;
+	DisplMessage _txtNoEffect;
 	DisplMessage _txtCannotGo;
+	DisplMessage _txtNothingToSee;
 	DisplMessage _txtSoundOff;
 	DisplMessage _txtSoundOn;
 	DisplMessage _txtOptions;
@@ -821,8 +824,8 @@ private:
 	Common::String copyBuffer(byte **srcBuffer);
 	void waitRetrace();
 	void setPartialPalette(byte *palette);
-	void fadeInPalette2();
-	void fadeOutPalette2(byte *palPtr);
+	void fadeToBlack();
+	void fadeFromBlack(byte *palPtr);
 	void loadImgFile(Common::String &filename);
 	void loadImgToSurface(byte *imgBuffer, Graphics::Surface *surface);
 	void createTransparencyMapping();
@@ -931,6 +934,7 @@ private:
 	void showFrame();
 	void drawRoomSpriteAndShow(int idx);
 	void playSoundEffect(int id);
+	void showDefaultActionMessage();
 	void handleOptionsMenu();
 	void restartGame();
 	void screenMelt();

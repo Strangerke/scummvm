@@ -32,41 +32,39 @@ void CastlxEngine::setPartialPalette(byte *palette) {
 }
 
 /**
- * @brief Fade the current palette (_unkPalette2) to black, using _unkPalette3 (OTEPALETTE)
- * @note Despite its name, this is a fade out
+ * @brief Fade the current palette (_currentPalette) to black, using _fadePalette (OTEPALETTE)
 */
-void CastlxEngine::fadeInPalette2() {
-	debugC(5, kDebugGraphics, "fadeInPalette2");
+void CastlxEngine::fadeToBlack() {
+	debugC(5, kDebugGraphics, "fadeToBlack");
 
 	int start = _paletteFctStart * 3;
 	int counter = _paletteFctCounter * 3;
 	for (int16 factor = 256; factor >= 0; factor -= 16) {
 		for (int i = 0; i < counter; ++i) {
-			_unkPalette3[start + i] = (_unkPalette2[start + i] * factor) >> 8;
+			_fadePalette[start + i] = (_currentPalette[start + i] * factor) >> 8;
 		}
 		waitRetrace();
-		setPartialPalette(_unkPalette3);
+		setPartialPalette(_fadePalette);
 	}
 
 	for (int i = 0; i < counter; ++i)
-		_unkPalette2[start + i] = 0;
+		_currentPalette[start + i] = 0;
 }
 
 /**
- * @brief Fade from black to palPtr, using _unkPalette2 (METPALETTE)
- * @note Despite its name, this is a fade in
+ * @brief Fade from black to palPtr, using _currentPalette (METPALETTE)
  * @param palPtr Base of the target palette (the range start is added here)
 */
-void CastlxEngine::fadeOutPalette2(byte *palPtr) {
-	debugC(5, kDebugGraphics, "fadeOutPalette2");
+void CastlxEngine::fadeFromBlack(byte *palPtr) {
+	debugC(5, kDebugGraphics, "fadeFromBlack");
 	int start = _paletteFctStart * 3;
 	int counter = _paletteFctCounter * 3;
 	for (int16 factor = 0; factor <= 256; factor += 8) {
 		for (int i = 0; i < counter; ++i) {
-			_unkPalette2[start + i] = (palPtr[start + i] * factor) >> 8;
+			_currentPalette[start + i] = (palPtr[start + i] * factor) >> 8;
 		}
 		waitRetrace();
-		setPartialPalette(_unkPalette2);
+		setPartialPalette(_currentPalette);
 	}
 }
 
@@ -75,10 +73,10 @@ void CastlxEngine::loadImgToSurface(byte *imgBuffer, Graphics::Surface *surface)
 	curPtr += 32;
 
 	for (int i = 0; i < 768; ++i)
-		_unkPalette[i] = *curPtr++;
+		_loadedPalette[i] = *curPtr++;
 
 	for (int i = 0; i < 3; ++i)
-		_unkPalette[i] = 0;
+		_loadedPalette[i] = 0;
 	
 	byte *dest = (byte *)surface->getBasePtr(0,0);
 	for (int y = 0; y < 400; ++y) {
@@ -96,17 +94,17 @@ void CastlxEngine::createTransparencyMapping() {
 		_unkCol2[i] = _blendingCol1[i];
 
 	for (int i = 0; i < 256; ++i) {
-		int _newCol1 = (_unkPalette2[3 * i] * _blendingCol1[0]) >> 8;
-		int _newCol2 = (_unkPalette2[3 * i+ 1] * _blendingCol1[1]) >> 8;
-		int _newCol3 = (_unkPalette2[3 * i + 2] * _blendingCol1[2]) >> 8;
+		int _newCol1 = (_currentPalette[3 * i] * _blendingCol1[0]) >> 8;
+		int _newCol2 = (_currentPalette[3 * i+ 1] * _blendingCol1[1]) >> 8;
+		int _newCol3 = (_currentPalette[3 * i + 2] * _blendingCol1[2]) >> 8;
 		int bl = i;
 		int dl = 255;
 		int dh = 0;
 		
 		for (int j = 0; j < 256; ++j) {
-			int ah = abs(_unkPalette2[3 * j] - _newCol1);
-			int bh = abs(_unkPalette2[3 * j + 1] - _newCol2);
-			int ch = abs(_unkPalette2[3 * j + 2] - _newCol3);
+			int ah = abs(_currentPalette[3 * j] - _newCol1);
+			int bh = abs(_currentPalette[3 * j + 1] - _newCol2);
+			int ch = abs(_currentPalette[3 * j + 2] - _newCol3);
 
 			int al = ah;
 			if (al < bh)
@@ -136,7 +134,7 @@ void CastlxEngine::blackOutPalette() {
 }
 
 /**
- * @brief Copy src to _unkPalette2 and show it
+ * @brief Copy src to _currentPalette and show it
  */
 void CastlxEngine::setPaletteFrom(const byte *src) {
 	setScaledPalette(src + _paletteFctStart * 3, 256);
@@ -610,29 +608,29 @@ void CastlxEngine::eraseMouseCursor() {
 }
 
 /**
- * @brief Show _unkPalette2 scaled by level/256. At 0, _unkPalette2 is cleared too
+ * @brief Show _currentPalette scaled by level/256. At 0, _currentPalette is cleared too
  */
 void CastlxEngine::fadePaletteStep(int level) {
 	int start = _paletteFctStart * 3;
 	int size = _paletteFctCounter * 3;
 	for (int i = start; i < start + size; ++i)
-		_unkPalette3[i] = (_unkPalette2[i] * level) >> 8;
+		_fadePalette[i] = (_currentPalette[i] * level) >> 8;
 
-	setPartialPalette(_unkPalette3);
+	setPartialPalette(_fadePalette);
 	if (!level)
-		memset(_unkPalette2 + start, 0, size);
+		memset(_currentPalette + start, 0, size);
 }
 
 /**
- * @brief _unkPalette2 = src scaled by level/256, then show it
+ * @brief _currentPalette = src scaled by level/256, then show it
  */
 void CastlxEngine::setScaledPalette(const byte *src, int level) {
 	int start = _paletteFctStart * 3;
 	int size = _paletteFctCounter * 3;
 	for (int i = 0; i < size; ++i)
-		_unkPalette2[start + i] = (src[i] * level) >> 8;
+		_currentPalette[start + i] = (src[i] * level) >> 8;
 
-	setPartialPalette(_unkPalette2);
+	setPartialPalette(_currentPalette);
 }
 
 /**
@@ -640,34 +638,34 @@ void CastlxEngine::setScaledPalette(const byte *src, int level) {
  */
 void CastlxEngine::setNegativeGrayPalette() {
 	for (int i = 0; i < 219; ++i) {
-		byte value = MAX(MAX(_unkPalette2[i * 3], _unkPalette2[i * 3 + 1]), _unkPalette2[i * 3 + 2]);
-		_unkPalette3[i * 3] = _unkPalette3[i * 3 + 1] = _unkPalette3[i * 3 + 2] = 255 - value;
+		byte value = MAX(MAX(_currentPalette[i * 3], _currentPalette[i * 3 + 1]), _currentPalette[i * 3 + 2]);
+		_fadePalette[i * 3] = _fadePalette[i * 3 + 1] = _fadePalette[i * 3 + 2] = 255 - value;
 	}
-	memcpy(_unkPalette3 + 219 * 3, _unkPalette2 + 219 * 3, (256 - 219) * 3);
+	memcpy(_fadePalette + 219 * 3, _currentPalette + 219 * 3, (256 - 219) * 3);
 
 	waitRetrace();
-	memcpy(_unkPalette2, _unkPalette3, 768);
-	setPartialPalette(_unkPalette2);
+	memcpy(_currentPalette, _fadePalette, 768);
+	setPartialPalette(_currentPalette);
 }
 
 /**
  * @brief Progressive fade: red goes to the brightest component, green and blue to 0. Color 255 is kept
  */
 void CastlxEngine::fadeToRedPalette() {
-	memcpy(_unkPalette, _unkPalette2, 768);
+	memcpy(_loadedPalette, _currentPalette, 768);
 	for (int level = 0; level <= 256 && !shouldQuit(); ++level) {
 		for (int i = 0; i < 255; ++i) {
-			const byte *src = _unkPalette + i * 3;
+			const byte *src = _loadedPalette + i * 3;
 			int maxValue = MAX(MAX(src[0], src[1]), src[2]);
-			_unkPalette3[i * 3] = src[0] - (((src[0] - maxValue) * level) >> 8);
-			_unkPalette3[i * 3 + 1] = src[1] - ((src[1] * level) >> 8);
-			_unkPalette3[i * 3 + 2] = src[2] - ((src[2] * level) >> 8);
+			_fadePalette[i * 3] = src[0] - (((src[0] - maxValue) * level) >> 8);
+			_fadePalette[i * 3 + 1] = src[1] - ((src[1] * level) >> 8);
+			_fadePalette[i * 3 + 2] = src[2] - ((src[2] * level) >> 8);
 		}
-		memcpy(_unkPalette3 + 255 * 3, _unkPalette + 255 * 3, 3);
+		memcpy(_fadePalette + 255 * 3, _loadedPalette + 255 * 3, 3);
 
 		waitRetrace();
-		memcpy(_unkPalette2, _unkPalette3, 768);
-		setPartialPalette(_unkPalette2);
+		memcpy(_currentPalette, _fadePalette, 768);
+		setPartialPalette(_currentPalette);
 	}
 }
 

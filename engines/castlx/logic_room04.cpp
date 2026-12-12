@@ -367,7 +367,7 @@ void CastlxEngine::cellarLightStep() {
 	_cellarLightLevel += _flags[kStatusElectricLever] ? 32 : 16;
 	int level = _cellarLightLevel;
 	if (level <= maxLevel) {
-		setScaledPalette(_unkPalette, level);
+		setScaledPalette(_loadedPalette, level);
 		return;
 	}
 
@@ -379,10 +379,10 @@ void CastlxEngine::cellarLightStep() {
 		_cellarLightLevel |= 0x8000;
 	}
 
-	setScaledPalette(_unkPalette, level);
+	setScaledPalette(_loadedPalette, level);
 	_paletteFctStart = 219;
 	_paletteFctCounter = 37;
-	setPaletteFrom(_unkPalette);
+	setPaletteFrom(_loadedPalette);
 	createTransparencyMapping();
 }
 
@@ -396,19 +396,19 @@ void CastlxEngine::fadeCellarLight(int target) {
 	if (target < level) {
 		while (level > target && !shouldQuit()) {
 			waitRetrace();
-			setScaledPalette(_unkPalette, level);
+			setScaledPalette(_loadedPalette, level);
 			level -= 5;
 		}
 	} else {
 		// The original goes up to 263: clamped, as 8-bit colors would overflow
 		while (level < target + 8 && !shouldQuit()) {
 			waitRetrace();
-			setScaledPalette(_unkPalette, MIN(level, 256));
+			setScaledPalette(_loadedPalette, MIN(level, 256));
 			level += 5;
 		}
 	}
 
-	setScaledPalette(_unkPalette, target);
+	setScaledPalette(_loadedPalette, target);
 	_cellarLightLevel = 0x8000 | target;
 	createTransparencyMapping();
 	eraseAllMessages();

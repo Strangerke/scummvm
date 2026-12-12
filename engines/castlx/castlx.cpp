@@ -99,9 +99,9 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 		_spritePtr[i] = _postGstSegment;
 
 	for (int i = 0; i < 768; ++i) {
-		_unkPalette[i] = 0;
-		_unkPalette2[i] = 0;
-		_unkPalette3[i] = 0;
+		_loadedPalette[i] = 0;
+		_currentPalette[i] = 0;
+		_fadePalette[i] = 0;
 	}
 
 	for (int i = 0; i < 3; ++i) {
@@ -635,14 +635,14 @@ void CastlxEngine::opOTEPALETTE(byte **buffer) {
 	_paletteFctStart = parseString(buffer);
 	skipNoiseInString(buffer);
 	_paletteFctCounter = parseString(buffer);
-	fadeInPalette2();
+	fadeToBlack();
 	debugC(5, kDebugScript, "opOTEPALETTE %d %d", _paletteFctStart, _paletteFctCounter);
 }
 
 void CastlxEngine::opOTEPALETTE(int start, int end) {
 	_paletteFctStart = start;
 	_paletteFctCounter = end;
-	fadeInPalette2();
+	fadeToBlack();
 }
 
 /**
@@ -657,7 +657,7 @@ void CastlxEngine::opMETPALETTE(byte **buffer) {
 		_paletteFctCounter = parseString(buffer);
 	}
 	debugC(5, kDebugScript, "opMETPALETTE %d %d", _paletteFctStart, _paletteFctCounter);
-	fadeOutPalette2(_unkPalette);
+	fadeFromBlack(_loadedPalette);
 }
 
 /**
@@ -688,7 +688,55 @@ void CastlxEngine::opNAME(byte **buffer) {
 	debugC(5, kDebugScript, "opNAME - index %d set to %d", index, value);
 }
 
-void CastlxEngine::opIF(byte **buffer) { warning("opIF"); }
+/**
+ * @brief Opcode: IF _variable=value command...
+ * When the test holds, the rest of the line runs as a new command, else it's skipped like a comment.
+ * @note As in the original, the variable name only ends on a space or '=', so in practice only '=' works:
+ *       with '>' or '<' the operator becomes part of the name, which then matches no variable.
+ *       The original also skips the line when the variable is the first one (_Salle).
+ */
+void CastlxEngine::opIF(byte **buffer) {
+	skipNoiseInString(buffer);
+	byte *curPtr = *buffer;
+
+	int index = -1;
+	if (*curPtr == '_') {
+		Common::String name;
+		for (++curPtr; *curPtr > ' ' && *curPtr != '='; ++curPtr)
+			name += *curPtr;
+		for (int i = 0; i < 16; ++i) {
+			if (!_defineArray[i]._name.empty() && _defineArray[i]._name.equalsIgnoreCase(name)) {
+				index = i;
+				break;
+			}
+		}
+	}
+
+	bool result = false;
+	if (index > 0) {
+		byte op = *curPtr;
+		if (op == '=' || op == '>' || op == '<') {
+			// The original tests '<' then '>' on the same character, so "<>" behaves like '<'
+			*buffer = curPtr + 1;
+			uint16 value = (uint16)parseString(buffer);
+			uint16 current = (uint16)_defineArray[index]._value;
+			if (op == '=')
+				result = (current == value);
+			else if (op == '>')
+				result = (current > value);
+			else
+				result = (current < value);
+			curPtr = *buffer;
+		}
+	}
+
+	debugC(5, kDebugScript, "opIF - variable %d: %s", index, result ? "true" : "false");
+	if (!result) {
+		while (curPtr < _gstEndPtr && *curPtr != 0x0A && *curPtr != 0x0D && *curPtr)
+			++curPtr;
+	}
+	*buffer = curPtr;
+}
 
 void CastlxEngine::opLabel(byte **buffer) { warning("opLabel"); }
 
@@ -805,8 +853,6 @@ void CastlxEngine::opLOADSPR(byte **buffer) {
 
 	--index;
 	_spritePtr[index] = loadFile(_filename);
-
-	warning("opLOADSPR - Weird set of _backGroundImgPtr");
 }
 
 void CastlxEngine::opLOADSPR(int index) {
@@ -814,8 +860,6 @@ void CastlxEngine::opLOADSPR(int index) {
 
 	--index;
 	_spritePtr[index] = loadFile(_filename);
-
-	warning("opLOADSPR - Weird set of _backGroundImgPtr");
 }
 
 /**
@@ -897,7 +941,7 @@ void CastlxEngine::opLOADPALETTE(byte **buffer) {
 		if (col > 255)
 			col = 255;
 
-		_unkPalette[i++] = col;
+		_loadedPalette[i++] = col;
 	}
 	_paletteFctStart = 0;
 	debugC(5,kDebugScript, "opLOADPALETTE %d %s", param, _filename.c_str());
@@ -919,7 +963,7 @@ void CastlxEngine::opLOADPALETTE(int index) {
 		if (col > 255)
 			col = 255;
 
-		_unkPalette[i++] = col;
+		_loadedPalette[i++] = col;
 	}
 	_paletteFctStart = 0;
 	debugC(5, kDebugScript, "opLOADPALETTE %d %s", index, _filename.c_str());
@@ -1182,7 +1226,7 @@ void CastlxEngine::opGAME(byte **buffer) {
 
 	if (index != 0) {
 		handleSoundOnOff();
-		setBackgroundHotspot();
+		showDefaultActionMessage();
 	}
 	--_nativeCallDepth;
 }

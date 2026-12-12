@@ -207,7 +207,7 @@ void CastlxEngine::handleInventory() {
 	_selectedObjectId = -1;
 	_paletteFctStart = 0;
 	_paletteFctCounter = 256;
-	memcpy(_inventorySavedPalette, _unkPalette, 768);
+	memcpy(_inventorySavedPalette, _loadedPalette, 768);
 	blackOutPalette();
 	waitRetrace();
 	eraseAllMessages();
@@ -221,7 +221,7 @@ void CastlxEngine::handleInventory() {
 	drawInventoryObjects();
 	switchSurfaceBuffers();
 	opCOPYVB(0, 0, 400, 320);
-	setPaletteFrom(_unkPalette);
+	setPaletteFrom(_loadedPalette);
 
 	while (!shouldQuit()) {
 		waitRetrace();
@@ -245,17 +245,17 @@ void CastlxEngine::handleInventory() {
 	blackOutPalette();
 	opCOPYFB(0, 0, 400, 320);
 	opCOPYFV(0, 0, 400, 320);
-	memcpy(_unkPalette, _inventorySavedPalette, 768);
+	memcpy(_loadedPalette, _inventorySavedPalette, 768);
 	if (_roomFileNumber == 4) {
 		// Cellar: colors 0-218 at the current light level
 		_paletteFctStart = 0;
 		_paletteFctCounter = 219;
-		setScaledPalette(_unkPalette, _cellarLightLevel & 0x7FFF);
+		setScaledPalette(_loadedPalette, _cellarLightLevel & 0x7FFF);
 		_paletteFctStart = 219;
 		_paletteFctCounter = 37;
-		setScaledPalette(_unkPalette + 219 * 3, 256);
+		setScaledPalette(_loadedPalette + 219 * 3, 256);
 	} else {
-		setPaletteFrom(_unkPalette);
+		setPaletteFrom(_loadedPalette);
 	}
 
 	if (_selectedObjectId != -1)
@@ -378,13 +378,13 @@ void CastlxEngine::examineInventoryObject(int objectId) {
 void CastlxEngine::showObjectImage(int image) {
 	waitSlowTicks(40);
 	eraseAllMessages();
-	memcpy(_inventorySavedPalette, _unkPalette, 768);
-	fadeInPalette2();
+	memcpy(_inventorySavedPalette, _loadedPalette, 768);
+	fadeToBlack();
 	switchSurfaceBuffers();
 	fillRect(_surfaceF, 0, 0, 400, 320, 0);
 	loadFullScreenImage(Common::String::format("I8%d.IMG", image));
 	switchSurfaceBuffers();
-	fadeOutPalette2(_unkPalette);
+	fadeFromBlack(_loadedPalette);
 	cleanEvents();
 
 	int end = _int8Counter3 + 0x69E8;
@@ -392,12 +392,12 @@ void CastlxEngine::showObjectImage(int image) {
 	while (!_keycode && !_mouseButtonStatus && _int8Counter3 <= end && !shouldQuit())
 		waitRetrace();
 
-	fadeInPalette2();
+	fadeToBlack();
 	waitRetrace();
 	opCOPYFB(0, 0, 400, 320);
 	opCOPYFV(0, 0, 400, 320);
-	memcpy(_unkPalette, _inventorySavedPalette, 768);
-	fadeOutPalette2(_unkPalette);
+	memcpy(_loadedPalette, _inventorySavedPalette, 768);
+	fadeFromBlack(_loadedPalette);
 }
 
 void CastlxEngine::checkOpenInventory() {
@@ -665,6 +665,31 @@ void CastlxEngine::addHotSpotTake(int ax, int bx, int cx, int dx, DisplMessage *
 		message->_expiry = _messageDuration + _int8Counter3;
 		_flagEnableHotspots = 0;
 	}
+}
+
+/**
+ * @brief An action chosen in the menu that no hotspot handled shows a default message
+ */
+void CastlxEngine::showDefaultActionMessage() {
+	if (_flagEnableHotspots & 0x80) {
+		switch (_messageType) {
+		case 0:
+			showMessageNearHotspot(&_txtCannotTake);
+			break;
+		case 1:
+			showMessageNearHotspot(&_txtNoEffect);
+			break;
+		case 2:
+			showMessageNearHotspot(&_txtCannotGo);
+			break;
+		case 3:
+			showMessageNearHotspot(&_txtNothingToSee);
+			break;
+		default:
+			break;
+		}
+	}
+	_mouseButtonStatus = 0;
 }
 
 void CastlxEngine::setBackgroundHotspot() {
@@ -1059,7 +1084,6 @@ void CastlxEngine::goRoom(int id) {
 }
 
 void CastlxEngine::loadBackgroundAndSprites() {
-	warning("STUB loadBackgroundAndSprites");
 	opOTEPALETTE(0, 256);
 	_filename = Common::String::format("I%02d.IMG", _roomFileNumber);
 	opLOADIMG();
@@ -1073,7 +1097,7 @@ void CastlxEngine::loadBackgroundAndSprites() {
 	_filename = "P90.PAL";
 	opLOADPALETTE(219);
 	for (int i = 0; i < 3; ++i)
-		_unkPalette[i] = 0;
+		_loadedPalette[i] = 0;
 
 	opCOPYFV(0, 0, 400, 320);
 }
@@ -1086,7 +1110,7 @@ void CastlxEngine::initRoomCommon(bool fadeIn) {
 	_paletteFctStart = 0;
 	_paletteFctCounter = 256;
 	if (fadeIn)
-		fadeOutPalette2(_unkPalette);
+		fadeFromBlack(_loadedPalette);
 
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
 	opTRANSPARENCE(nullptr);
@@ -1225,7 +1249,7 @@ void CastlxEngine::handleTrashBin() {
 
 	_paletteFctStart = 0;
 	_paletteFctCounter = 219;
-	setScaledPalette(_unkPalette, 0x80);
+	setScaledPalette(_loadedPalette, 0x80);
 	waitRetrace();
 	eraseAllMessages();
 	_selectedObjectFlags = 0;
@@ -1265,7 +1289,7 @@ void CastlxEngine::handleTrashBin() {
 	unloadInventorySprites();
 	_paletteFctStart = 0;
 	_paletteFctCounter = 256;
-	setPaletteFrom(_unkPalette);
+	setPaletteFrom(_loadedPalette);
 
 	if (!(buttons & 2) && object != -1) {
 		if (_messageType == 0) { // PRENDRE

@@ -38,7 +38,7 @@ void CastlxEngine::initRoom00() {
 	displayInfoMessage(&_r00InfoAgeQuestion, 92, 250);
 	_displayMessageRect = 0;
 
-	// 0x18 = O, 0x15 = Y (addition), 0x31 = N
+	// Keycodes: 0x18 = O, 0x15 = Y (addition), 0x31 = N
 	for (;;) {
 		waitRetrace();
 		if (shouldQuit())
@@ -62,7 +62,7 @@ void CastlxEngine::initRoom00() {
 
 	eraseAllMessages();
 	stopMusic();
-	fadeInPalette2();
+	fadeToBlack();
 
 	quitGame();
 }

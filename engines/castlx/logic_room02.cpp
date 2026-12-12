@@ -411,9 +411,9 @@ bool CastlxEngine::drinkPotion() {
 	waitRetrace();
 	eraseAllMessages();
 
-	memcpy(_savedPalette, _unkPalette2, 768);
+	memcpy(_savedPalette, _currentPalette, 768);
 	setNegativeGrayPalette();
-	memcpy(_unkPalette, _unkPalette2, 768);
+	memcpy(_loadedPalette, _currentPalette, 768);
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 200;
 	createTransparencyMapping();
 	displayInfoMessage(&_r02InfoPotion, 60, 130);
@@ -439,7 +439,7 @@ bool CastlxEngine::drinkPotion() {
 		return true;
 
 	waitForClick();
-	memcpy(_unkPalette2, _savedPalette, 768);
+	memcpy(_currentPalette, _savedPalette, 768);
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
 	createTransparencyMapping();
 	displayInfoMessage(&_r02InfoMaevaHorrified, 70, 70);
@@ -513,7 +513,7 @@ void CastlxEngine::leaveHall(int room) {
 	eraseAllMessages();
 	displayInfoMessage(&_r02InfoWakeUp, 56, 180);
 	for (int level = 4; level != 260; level += 4) {
-		setScaledPalette(_unkPalette, level);
+		setScaledPalette(_loadedPalette, level);
 		waitSlowTicks(2);
 	}
 
