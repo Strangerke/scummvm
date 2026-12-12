@@ -1383,16 +1383,11 @@ void CastlxEngine::loadGst(int fileNumber) {
 	Common::String filename = Common::String::format("%02d.GST", fileNumber);
 	delete[] _gstPtr;
 	_gstPtr = loadFile(filename);
-/*
-	_guess_postGstSegment = _gstPtr + _decompFileSize;
-*/
 	_gstEndPtr = _gstPtr + _lastFileSize;
 
 	for (int i = 0; i < 5; ++i)
 		_spritePtr[i] = _postGstSegment;
-/*
-	word1E7D9 = _guess_postGstSegment;
-*/
+	
 	setDisplayStringQueueIdTo0();
 	_nativeCallDepth = 0;
 
