@@ -426,10 +426,13 @@ bool CastlxEngine::drinkPotion() {
 	opAFFSPRITEF(11, 0, 0, 0);
 	waitRetrace();
 
-	// TODO: the original also switches to two other palettes here, not identified yet
+	// Short flash of the room in its normal colours, then back to the negative grey
+	memcpy(_inventorySavedPalette, _currentPalette, 768);
+	setPaletteFrom(_savedPalette);
 	switchSurfaceBuffers();
 	waitSlowTicks(8);
 	waitRetrace();
+	setPaletteFrom(_inventorySavedPalette);
 	switchSurfaceBuffers();
 	waitRetrace();
 	opCOPYVF(0, 0, 400, 320);
@@ -456,7 +459,8 @@ void CastlxEngine::endGame() {
 	waitForClick();
 	displayInfoMessage(&_r02InfoAwakening, 76, 240);
 	waitForClick();
-	// TODO: the original switches to another palette here, not identified yet
+	waitRetrace();
+	setPaletteFrom(_savedPalette); // Back to the normal colours
 	waitRetrace();
 	drawRoomSpriteAndShow(11);
 	_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
