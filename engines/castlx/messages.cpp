@@ -33,6 +33,12 @@ void CastlxEngine::initMessages() {
 	_txtCannotGo.init(30, Common::String("Impossible d'y aller."), Common::String(""));
 	_txtSoundOff.init(60, Common::String("$ Musique et Sons DESACTIVES.$"), Common::String(" "));
 	_txtSoundOn.init(60, Common::String("$  Musique et Sons  ACTIVES. $"), Common::String(" "));
+	_txtOptions.init(60, Common::String("$ OPTIONS : Taper le num\xE9""ro correspondant $"), Common::String(" "));
+	_txtOptionLoad.init(60, Common::String("$ Taper 1- CHARGEMENT DE LA DERNIERE PARTIE $"), Common::String(" "));
+	_txtOptionSave.init(60, Common::String("$ Taper 2- SAUVEGARDE DE LA DERNIERE PARTIE $"), Common::String(" "));
+	_txtOptionNewGame.init(60, Common::String("$ Taper 3- NOUVELLE PARTIE $"), Common::String(" "));
+	_txtGameLoaded.init(60, Common::String("$ Derni\xE8""re partie lue, taper une touche.$"), Common::String(" "));
+	_txtGameSaved.init(60, Common::String("$ Partie sauvegard\xE9""e, taper une touche.$"), Common::String(" "));
 
 	// Room 00: age check
 	_r00InfoAgeQuestion.init(28, Common::String("$  Avant de commencer vous $devez nous pr\xE9""ciser si vous$   avez plus de 18 ans ?$$    (O) Oui     (N) Non$"), Common::String(" "));

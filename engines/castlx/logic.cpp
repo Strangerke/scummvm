@@ -858,8 +858,98 @@ void CastlxEngine::displayMouseText(DisplMessage *message) {
 	_flagEnableHotspots = savedFlag;
 
 	if (_messageType == 5) {
-		warning("STUB - Options menu");
+		int counter = _int8Counter3;
+		handleOptionsMenu();
+		if (_roomChanged)
+			return; // A game was loaded or restarted
+		_int8Counter3 = counter;
 		_messageType = -1;
+	}
+}
+
+/**
+ * @brief Options menu: 1 loads a game, 2 saves the game, 3 starts a new game.
+ * The original uses a single save file, CASTLX.BKP: the ScummVM save and load dialogs replace it
+ */
+void CastlxEngine::handleOptionsMenu() {
+	for (;;) {
+		stopMusic();
+		_blendingCol1[0] = 200;
+		_blendingCol1[1] = 0;
+		_blendingCol1[2] = 0;
+		createTransparencyMapping();
+
+		// The title is drawn with its frame, straight on the visible page
+		Graphics::Surface *savedF = _surfaceF;
+		_surfaceF = _surfaceV;
+		++_displayMessageRect;
+		displayInfoMessage(&_txtOptions, 54, 110);
+		_displayMessageRect = 0;
+		_blendingCol1[0] = 0;
+		_blendingCol1[1] = 0;
+		_blendingCol1[2] = 200;
+		createTransparencyMapping();
+		displayInfoMessage(&_txtOptionLoad, 50, 150);
+		displayInfoMessage(&_txtOptionSave, 50, 188);
+		displayInfoMessage(&_txtOptionNewGame, 96, 226);
+		_surfaceF = savedF;
+
+		cleanEvents();
+		int endTime = _int8Counter3 + 1500;
+		_keycode = 0;
+		int choice = 0;
+		while (!shouldQuit()) {
+			waitRetrace();
+			if (_keyPressed[0x02] || _keyPressed[0x4F])
+				choice = 1;
+			else if (_keyPressed[0x03] || _keyPressed[0x50])
+				choice = 2;
+			else if (_keyPressed[0x04] || _keyPressed[0x51])
+				choice = 3;
+			if (choice || _keycode || _mouseButtonStatus || _int8Counter3 > endTime)
+				break;
+		}
+
+		eraseAllMessages();
+
+		if (choice == 1) {
+			// The original resets the game state before reading CASTLX.BKP and shows the menu again when the
+			// file is missing, keeping the reset state. Here a cancelled dialog changes nothing
+			if (!loadGameDialog() || _pendingRoom == -1)
+				continue;
+
+			++_displayMessageRect;
+			displayInfoMessage(&_txtGameLoaded, 64, 180);
+			_displayMessageRect = 0;
+			_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
+			createTransparencyMapping();
+			waitForClick();
+			cleanEvents();
+			int room = _pendingRoom;
+			_pendingRoom = -1;
+			goRoom(room);
+			return;
+		}
+
+		if (choice == 2 && saveGameDialog()) {
+			++_displayMessageRect;
+			displayInfoMessage(&_txtGameSaved, 64, 180);
+			_displayMessageRect = 0;
+			cleanEvents();
+			waitForInput();
+			eraseAllMessages();
+		}
+
+		if (choice == 3) {
+			cleanEvents();
+			restartGame();
+			return;
+		}
+
+		_blendingCol1[0] = _blendingCol1[1] = _blendingCol1[2] = 110;
+		createTransparencyMapping();
+		cleanEvents();
+		return;
 	}
 }
 
@@ -1021,12 +1111,61 @@ void CastlxEngine::gameOver() {
 	playSoundEffect(15);
 	fadeToRedPalette();
 	waitForClick();
+	restartGame();
+}
+
+/**
+ * @brief Clear the game state, melt the screen and go back to the first room
+ */
+void CastlxEngine::restartGame() {
 	resetGameState();
-	// TODO: the original melts the screen here, with two alternating effects
-	fillRect(_surfaceF, 0, 0, 400, 320, 0);
-	opCOPYFV(0, 0, 400, 320);
-	waitSlowTicks(30);
+	screenMelt();
+	if (!_meltDrip)
+		waitSlowTicks(30);
 	goRoom(0);
+}
+
+/**
+ * @brief The picture slides away column by column, each one at a random speed, until the screen is black.
+ * Two effects alternate: a plain wipe, and a dripping one that leaves pixels behind
+ */
+void CastlxEngine::screenMelt() {
+	int16 heights[320];
+	for (int i = 0; i < 320; ++i)
+		heights[i] = 400;
+	opCOPYVF(0, 0, 400, 320);
+
+	int finished;
+	do {
+		_int8Counter3 = 0;
+		finished = 0;
+		// Same order as the original: plane by plane, then byte by byte in each plane
+		for (int i = 0; i < 320; ++i) {
+			int x = (i % 80) * 4 + i / 80;
+			int speed = getRandom(1) + 1;
+			int row = 400 - heights[i];
+			heights[i] -= speed;
+			if (heights[i] < 0) {
+				heights[i] = 0;
+				++finished;
+				continue;
+			}
+
+			int count = speed + 1;
+			if (_meltDrip) {
+				memset(_surfaceV->getBasePtr(x * 2, 0), 0, 2);
+				row = 400 - heights[i];
+				count -= (getRandom(15) & 1) + 1;
+			}
+			for (; count > 0 && row < 400; --count, ++row)
+				memset(_surfaceV->getBasePtr(x * 2, row), 0, 2);
+		}
+
+		while (_int8Counter3 <= 1 && !shouldQuit())
+			waitRetrace();
+	} while (finished != 320 && !shouldQuit());
+
+	_meltDrip = (_meltDrip + 1) & 1;
 }
 
 /**

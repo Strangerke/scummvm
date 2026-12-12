@@ -331,6 +331,7 @@ private:
 	int16 _roomFileNumber;          // Number used in Ixx.IMG and Sxx.SPR
 	byte _soundDevice;             // Returned by the driver init: 0 = PC speaker, 1 = AdLib, 2 = MPU-401
 	byte _displayMessageRect;
+	byte _meltDrip;                 // The screen melt alternates between two effects
 
 	int16 _hotspotX, _hotspotY;
 	int16 _hotspotWidth, _hotspotHeight;
@@ -358,6 +359,12 @@ private:
 	DisplMessage _txtCannotGo;
 	DisplMessage _txtSoundOff;
 	DisplMessage _txtSoundOn;
+	DisplMessage _txtOptions;
+	DisplMessage _txtOptionLoad;
+	DisplMessage _txtOptionSave;
+	DisplMessage _txtOptionNewGame;
+	DisplMessage _txtGameLoaded;
+	DisplMessage _txtGameSaved;
 	// Room 00: age check
 	DisplMessage _r00InfoAgeQuestion;
 	DisplMessage _r00InfoTooYoung;
@@ -924,6 +931,9 @@ private:
 	void showFrame();
 	void drawRoomSpriteAndShow(int idx);
 	void playSoundEffect(int id);
+	void handleOptionsMenu();
+	void restartGame();
+	void screenMelt();
 	void goRoom(int id);
 
 	
