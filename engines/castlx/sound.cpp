@@ -85,7 +85,7 @@ static const int kTimerFrequency = 146;
 Sound::Sound() : _opl(nullptr), _active(false), _song(nullptr), _songSize(0), _songBase(0),
 		_outVolume(0x3F), _outFreq(0), _envelopeTable(0), _patternTable(0), _enabled(0),
 		_speedCounter(0), _speed(0), _masterVolume(0x3F), _fadeSpeed(8), _instrumentTable(0),
-		_effectTable(0), _effectSpeedCounter(0), _effectSpeed(0), _channelCount(kMusicChannels), _muted(false) {
+		_effectTable(0), _effectSpeedCounter(0), _effectSpeed(0), _channelCount(kMusicChannels), _muted(false), _retrigger(false) {
 	memset(_shadow, 0, sizeof(_shadow));
 	memset(_written, 0xFF, sizeof(_written));
 
@@ -195,6 +195,19 @@ void Sound::silenceChannel(int hwChannel) {
 	_shadow[0x40 + kOperatorOffsets[ops[2 * hwChannel]]] |= 0x3F;
 	_shadow[0x40 + kOperatorOffsets[ops[2 * hwChannel + 1]]] |= 0x3F;
 	flushRegisters();
+}
+
+/**
+ * @brief Key a channel off on the chip right away, so the next flush keys it on again and restarts the note
+ */
+void Sound::keyOff(int hwChannel) {
+	if (_channelCount != 9 && hwChannel > 5) {
+		_written[0xBD] &= ~(1 << (10 - hwChannel));
+		writeRegister(0xBD, _written[0xBD]);
+	} else {
+		_written[0xB0 + hwChannel] &= ~0x20;
+		writeRegister(0xB0 + hwChannel, _written[0xB0 + hwChannel]);
+	}
 }
 
 void Sound::loadSong(const byte *data, uint32 size, int index) {
@@ -384,6 +397,9 @@ void Sound::tick() {
 			tickChannel(played, cl, true);
 		}
 
+		if (_retrigger)
+			keyOff(cl);
+
 		uint16 freq = _outFreq;
 		if (_channelCount == 9 || cl <= 5) {
 			if (freq)
@@ -423,6 +439,7 @@ void Sound::tick() {
  * @brief Advance a channel by one tick: volume fade, pattern reading and output
  */
 void Sound::tickChannel(Channel *ch, int hwChannel, bool effect) {
+	_retrigger = false;
 	if (ch->flags & kStopped)
 		return;
 
@@ -481,6 +498,8 @@ void Sound::tickChannel(Channel *ch, int hwChannel, bool effect) {
 						owner->instrument = instrument;
 						loadInstrument(ch, hwChannel, instrument);
 					}
+					if (!effect)
+						_retrigger = true;
 					continue;
 				}
 

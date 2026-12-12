@@ -116,6 +116,7 @@ private:
 	void loadInstrument(Channel *ch, int hwChannel, byte instrument);
 	uint16 envelopeStep(Envelope *env, uint16 freq);
 	void silenceChannel(int hwChannel);
+	void keyOff(int hwChannel);
 	void resetRegisters();
 	void flushRegisters();
 	void writeRegister(int reg, byte value);
@@ -151,6 +152,7 @@ private:
 	byte _effectSpeed;      // +1C
 	byte _channelCount;
 	bool _muted;
+	bool _retrigger;                // An instrument byte was read this tick: the note is keyed off on the chip, then on again by the flush
 
 	Channel _channels[kMusicChannels + kEffectChannels];
 };
