@@ -127,7 +127,7 @@ CastlxEngine::CastlxEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_musicStopped = 0xFF;
 	_roomFileNumber = 0;
 	_displayMessageRect = 0;
-	_meltDrip = 1;
+	_meltDrip = true;
 	
 	for (int i = 0; i < 256; ++i)
 		_blending1Map[i] = 0;

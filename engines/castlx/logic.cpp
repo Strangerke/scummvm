@@ -1165,7 +1165,7 @@ void CastlxEngine::screenMelt() {
 			waitRetrace();
 	} while (finished != 320 && !shouldQuit());
 
-	_meltDrip = (_meltDrip + 1) & 1;
+	_meltDrip = !_meltDrip;
 }
 
 /**

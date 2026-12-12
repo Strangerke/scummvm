@@ -331,7 +331,7 @@ private:
 	int16 _roomFileNumber;          // Number used in Ixx.IMG and Sxx.SPR
 	byte _soundDevice;             // Returned by the driver init: 0 = PC speaker, 1 = AdLib, 2 = MPU-401
 	byte _displayMessageRect;
-	byte _meltDrip;                 // The screen melt alternates between two effects
+	bool _meltDrip;                 // The screen melt alternates between two effects
 
 	int16 _hotspotX, _hotspotY;
 	int16 _hotspotWidth, _hotspotHeight;
