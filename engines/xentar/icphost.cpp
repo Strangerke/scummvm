@@ -21,6 +21,7 @@
 
 #include "common/array.h"
 #include "common/file.h"
+#include "common/ptr.h"
 #include "common/textconsole.h"
 
 #include "xentar/format.h"
@@ -34,15 +35,52 @@ static const byte kInitialPalette[] = {
 	0x00, 0x00, 0x75, 0x06, 0xB7, 0x09, 0xBB, 0x09, 0x37, 0x07, 0x6A, 0x0A, 0x56, 0x05, 0x79, 0x07
 };
 
-/** Look for a file from its DOS name. The drive is ignored, as all the files are in the game directory. */
-static bool fileExists(const Common::String &name) {
+/** Path of a DOS file name. The drive is ignored, as all the files are in the game directory. */
+static Common::Path getPath(const Common::String &name) {
 	Common::String path(name);
 	if (path.size() >= 2 && path[1] == ':')
 		path.erase(0, 2);
 	if (path.hasPrefix("\\"))
 		path.deleteChar(0);
 
-	return !path.empty() && Common::File::exists(Common::Path(path, '\\'));
+	return Common::Path(path, '\\');
+}
+
+static bool fileExists(const Common::String &name) {
+	const Common::Path path = getPath(name);
+	return !path.empty() && Common::File::exists(path);
+}
+
+/**
+ * Load a part of a file into the memory of the scripts.
+ *
+ * @return the number of bytes read, 0 when the file is missing
+ */
+uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size) {
+	Common::File file;
+	if (!file.open(getPath(name)) || !file.seek(position))
+		return 0;
+
+	return _icpScript.loadData(file, segment, offset, size);
+}
+
+/**
+ * Open an entry of a volume.
+ *
+ * The scripts only do it to know if the uncensored volume is there, then close it,
+ * so the volume isn't kept open.
+ *
+ * @return a DOS file handle, or 0
+ */
+uint16 XentarEngine::volOpenEntry(uint volume, uint entry) {
+	const uint16 kHandle = 5;	// the first one that DOS gives
+
+	uint32 size;
+	const bool useRatedArt = _icpScript.getCommonByte(kCommonUseRatedArt) != 0;
+	const bool quiet = _icpScript.getCommonByte(kCommonVolQuiet) != 0;
+	Common::ScopedPtr<Common::SeekableReadStream> stream(_volumes.openEntry(volume, entry, useRatedArt, size, quiet));
+
+	return stream ? kHandle : 0;
 }
 
 /**
@@ -63,6 +101,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x61:
 		result = fileExists(_icpScript.getString(args[0]));
 		break;
+	case 0x63:
+		result = loadFile(_icpScript.getString(args[0]), args[1], args[2], args[3], (args[4] << 16) | args[5]);
+		break;
 	case 0x70:
 		setPalette16(kInitialPalette);
 		break;
@@ -73,6 +114,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xF3:
 		// The scripts check that they run with the right engine
 		result = 0x1234;
+		break;
+	case 0x106:
+		result = volOpenEntry(args[0], args[1]);
+		break;
+	case 0x107:
+		// Close a file. Nothing to do, see volOpenEntry()
 		break;
 	case 0x1007:
 		// sprintf(destination, format, ...)

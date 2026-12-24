@@ -65,6 +65,8 @@ private:
 	 */
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
+	uint16 volOpenEntry(uint volume, uint entry);
+	uint32 loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size);
 	bool textLoadForScript(uint script);
 	void icpRunScript(uint script, uint16 arg);
 };

@@ -113,6 +113,14 @@ IcpScript::IcpScript(XentarEngine *engine, VolumeManager &volumes) : _engine(eng
 	initCommonVariables();
 }
 
+uint32 IcpScript::loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size) {
+	// TODO: Handle the other segments
+	if (segment != kDataSegment || size > sizeof(_data) - offset)
+		error("IcpScript::loadData: Can't load %u bytes at %04X:%04X", size, segment, offset);
+
+	return stream.read(_data + offset, size);
+}
+
 Common::String IcpScript::getString(uint16 offset) const {
 	const byte *start = _data + offset;
 	const byte *end = (const byte *)memchr(start, 0, sizeof(_data) - offset);

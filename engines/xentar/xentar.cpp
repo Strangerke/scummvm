@@ -62,7 +62,7 @@ void XentarEngine::setPalette16(const byte *palette) {
 
 // ICP host function 0x53
 bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode) {
-	Common::ScopedPtr<Common::SeekableReadStream> gph(_volumes.load(volume, entry));
+	Common::ScopedPtr<Common::SeekableReadStream> gph(_volumes.load(volume, entry, _icpScript.getCommonByte(kCommonUseRatedArt) != 0));
 	if (!gph)
 		return false;
 
@@ -102,7 +102,7 @@ Common::Error XentarEngine::run() {
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 	if (!(_gameDescription->desc.flags & ADGF_DEMO)) {
 		// The CD version checks that a file of the CD is there
-		_icpScript.setCommonVariable(0x1A, (_gameDescription->features & GF_CD) ? 1 : 0);
+		_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);
 
 		_systemTexts.open(_volumes, 0x88);
 		icpRunScript(0x8A, 0);

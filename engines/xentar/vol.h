@@ -82,8 +82,17 @@ public:
 	 */
 	Common::SeekableReadStream *load(uint volume, uint entry, bool useRatedArt = false) const;
 
+	/**
+	 * Open a volume at the start of an entry.
+	 *
+	 * @param size	size of the entry
+	 * @param quiet	only look for the uncensored volume, and return nullptr when it is missing
+	 * @return the volume, or nullptr when the entry is empty. To be deleted by the caller.
+	 */
+	Common::SeekableReadStream *openEntry(uint volume, uint entry, bool useRatedArt, uint32 &size, bool quiet = false) const;
+
 private:
-	Common::SeekableReadStream *open(uint volume, bool useRatedArt) const;
+	Common::SeekableReadStream *open(uint volume, bool useRatedArt, bool quiet) const;
 
 	bool _isDemo;
 };

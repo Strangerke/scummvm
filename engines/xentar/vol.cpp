@@ -35,13 +35,13 @@ static const char *const volumeNames[kVolCount] = {
 	"DEMOF", "PIC", "PICA", "ASQ", "KEY"
 };
 
-Common::SeekableReadStream *VolumeManager::open(uint volume, bool useRatedArt) const {
+Common::SeekableReadStream *VolumeManager::open(uint volume, bool useRatedArt, bool quiet) const {
 	Common::ScopedPtr<Common::File> file(new Common::File());
 
 	// Same order as the original: the game directory (hard disk), then the KR and KX
 	// directories of the CD. The path matters, as KXV1 has another KXEND.VOL (speech)
 	for (int subDirectory = 0; subDirectory < 2; ++subDirectory) {
-		for (int rated = useRatedArt ? 1 : 0; rated >= 0; --rated) {
+		for (int rated = useRatedArt ? 1 : 0; rated >= (quiet ? 1 : 0); --rated) {
 			const char letter = rated ? 'R' : (_isDemo ? 'D' : 'X');
 			Common::Path path(Common::String::format("K%c%s.VOL", letter, volumeNames[volume]));
 			if (subDirectory)
@@ -55,33 +55,45 @@ Common::SeekableReadStream *VolumeManager::open(uint volume, bool useRatedArt) c
 	return nullptr;
 }
 
-Common::SeekableReadStream *VolumeManager::load(uint volume, uint entry, bool useRatedArt) const {
+Common::SeekableReadStream *VolumeManager::openEntry(uint volume, uint entry, bool useRatedArt, uint32 &size, bool quiet) const {
 	if (volume >= kVolCount)
-		error("VolumeManager::load: Invalid volume %u", volume);
+		error("VolumeManager::openEntry: Invalid volume %u", volume);
 
-	Common::ScopedPtr<Common::SeekableReadStream> stream(open(volume, useRatedArt));
+	Common::ScopedPtr<Common::SeekableReadStream> stream(open(volume, useRatedArt, quiet));
+	if (!stream && quiet)
+		return nullptr;
 	if (!stream)
-		error("VolumeManager::load: Volume %s not found", volumeNames[volume]);
+		error("VolumeManager::openEntry: Volume %s not found", volumeNames[volume]);
 
 	// The end of an entry is the start of the next one, so the last slot only holds an end
 	const uint32 slotCount = stream->readUint32LE() / 4;
 	if (entry >= slotCount || entry + 1 >= slotCount)
-		error("VolumeManager::load: No entry %u in volume %s", entry, volumeNames[volume]);
+		error("VolumeManager::openEntry: No entry %u in volume %s", entry, volumeNames[volume]);
 
 	stream->seek(entry * 4);
 	const uint32 start = stream->readUint32LE();
 	const uint32 end = stream->readUint32LE();
 
 	if (start == 0 || end < start || end > (uint32)stream->size())
-		error("VolumeManager::load: Invalid entry %u in volume %s", entry, volumeNames[volume]);
+		error("VolumeManager::openEntry: Invalid entry %u in volume %s", entry, volumeNames[volume]);
 
-	if (start == end)
+	size = end - start;
+	if (size == 0)
 		return nullptr;
 
-	debug(2, "Loading entry %u of volume %s, %u bytes", entry, volumeNames[volume], end - start);
-
 	stream->seek(start);
-	return stream->readStream(end - start);
+	return stream.release();
+}
+
+Common::SeekableReadStream *VolumeManager::load(uint volume, uint entry, bool useRatedArt) const {
+	uint32 size;
+	Common::ScopedPtr<Common::SeekableReadStream> stream(openEntry(volume, entry, useRatedArt, size));
+	if (!stream)
+		return nullptr;
+
+	debug(2, "Loading entry %u of volume %s, %u bytes", entry, volumeNames[volume], size);
+
+	return stream->readStream(size);
 }
 
 } // End of namespace Xentar

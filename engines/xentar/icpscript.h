@@ -28,12 +28,20 @@
 
 namespace Common {
 class MemoryReadStream;
+class SeekableReadStream;
 }
 
 namespace Xentar {
 
 class VolumeManager;
 class XentarEngine;
+
+/** Variables that the scripts share with the engine */
+enum CommonOffset {
+	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
+	kCommonCdVersion = 0x001A,
+	kCommonVolQuiet = 0x14AC		///< byte, see VolumeManager::openEntry()
+};
 
 /** Errors of the script interpreter, with the values of the original */
 enum IcpError {
@@ -79,6 +87,14 @@ public:
 
 	/** Set a variable that the scripts share with the engine. */
 	void setCommonVariable(uint16 offset, uint16 value);
+	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
+
+	/**
+	 * Read data into the memory of the scripts.
+	 *
+	 * @return the number of bytes read
+	 */
+	uint32 loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size);
 
 	/** String from a near pointer of a script. */
 	Common::String getString(uint16 offset) const;
