@@ -20,6 +20,8 @@
  */
 
 #include "common/events.h"
+#include "common/ptr.h"
+#include "common/stream.h"
 #include "common/system.h"
 #include "engines/util.h"
 
@@ -29,23 +31,63 @@
 namespace Xentar {
 
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
-	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0) {
+	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0), _screen(nullptr) {
+}
+
+XentarEngine::~XentarEngine() {
+	delete _screen;
 }
 
 bool XentarEngine::hasFeature(EngineFeature f) const {
 	return f == kSupportsReturnToLauncher;
 }
 
+void XentarEngine::setPalette16(const byte *palette) {
+	byte rgb[kPaletteColors * 3];
+
+	for (int i = 0; i < kPaletteColors; ++i) {
+		// The original shifts the 4-bit components by 2 to get the 6 bits of the VGA
+		const byte r = (palette[i * 2] >> 4) << 2;
+		const byte g = (palette[i * 2 + 1] & 15) << 2;
+		const byte b = (palette[i * 2] & 15) << 2;
+
+		rgb[i * 3] = (r << 2) | (r >> 4);
+		rgb[i * 3 + 1] = (g << 2) | (g >> 4);
+		rgb[i * 3 + 2] = (b << 2) | (b >> 4);
+	}
+
+	_screen->setPalette(rgb, 0, kPaletteColors);
+}
+
+// ICP host function 0x53
+bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode) {
+	Common::ScopedPtr<Common::SeekableReadStream> gph(_volumes.load(volume, entry));
+	if (!gph)
+		return false;
+
+	// TODO: Hide the mouse cursor, and select the page to draw on
+	if (_gph.getImage(1, *gph, paletteMode))
+		setPalette16(_gph.getShownPalette());
+
+	_gph.decode(*gph, *_screen->surfacePtr());
+	_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+
+	return true;
+}
+
 Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
+	_screen = new Graphics::Screen();
 
-	// TODO: Run the scripts. For now, this only shows an empty screen
+	// TODO: Run the scripts. For now, this only shows the company logo (picture 0x185)
+	gphLoadDraw(kVolEtc, 18);
+
 	while (!shouldQuit()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
 		}
 
-		_system->updateScreen();
+		_screen->update();
 		_system->delayMillis(10);
 	}
 

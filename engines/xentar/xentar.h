@@ -23,7 +23,9 @@
 #define XENTAR_XENTAR_H
 
 #include "engines/engine.h"
+#include "graphics/screen.h"
 
+#include "xentar/gph.h"
 #include "xentar/vol.h"
 
 namespace Xentar {
@@ -33,6 +35,7 @@ struct XentarGameDescription;
 class XentarEngine : public Engine {
 public:
 	XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc);
+	~XentarEngine() override;
 
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
@@ -40,6 +43,18 @@ public:
 private:
 	const XentarGameDescription *_gameDescription;
 	VolumeManager _volumes;
+	GphDecoder _gph;
+	Graphics::Screen *_screen;
+
+	/** Upload 16 packed colors. */
+	void setPalette16(const byte *palette);
+
+	/**
+	 * Draw the first picture of a GPH file.
+	 *
+	 * @return false when the entry is empty
+	 */
+	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 };
 
 } // End of namespace Xentar
