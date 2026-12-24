@@ -2,6 +2,7 @@ MODULE := engines/xentar
 
 MODULE_OBJS = \
 	gph.o \
+	icpscript.o \
 	metaengine.o \
 	vol.o \
 	xentar.o

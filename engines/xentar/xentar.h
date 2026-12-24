@@ -26,6 +26,7 @@
 #include "graphics/screen.h"
 
 #include "xentar/gph.h"
+#include "xentar/icpscript.h"
 #include "xentar/vol.h"
 
 namespace Xentar {
@@ -44,6 +45,7 @@ private:
 	const XentarGameDescription *_gameDescription;
 	VolumeManager _volumes;
 	GphDecoder _gph;
+	IcpScript _icpScript;
 	Graphics::Screen *_screen;
 
 	/** Upload 16 packed colors. */
@@ -55,6 +57,8 @@ private:
 	 * @return false when the entry is empty
 	 */
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
+
+	void icpRunScript(uint script, uint16 arg);
 };
 
 } // End of namespace Xentar

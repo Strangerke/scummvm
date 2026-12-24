@@ -31,7 +31,8 @@
 namespace Xentar {
 
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
-	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0), _screen(nullptr) {
+	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
+	_icpScript(_volumes), _screen(nullptr) {
 }
 
 XentarEngine::~XentarEngine() {
@@ -75,12 +76,25 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 	return true;
 }
 
+void XentarEngine::icpRunScript(uint script, uint16 arg) {
+	// TODO: Load the texts of the script
+	const IcpError result = _icpScript.run(script, arg);
+
+	// TODO: Run script 0x9A before stopping, and show the position of the error
+	if (result != kIcpErrorNone)
+		error("ICP Execution Error %XH in script %02X", result, script);
+}
+
 Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
 
-	// TODO: Run the scripts. For now, this only shows the company logo (picture 0x185)
+	// TODO: Remove this when the scripts are executed. It shows the company logo (picture 0x185)
 	gphLoadDraw(kVolEtc, 18);
+
+	// The demo has no script
+	if (!(_gameDescription->desc.flags & ADGF_DEMO))
+		icpRunScript(0x8A, 0);
 
 	while (!shouldQuit()) {
 		Common::Event event;
