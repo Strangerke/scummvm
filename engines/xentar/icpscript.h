@@ -53,8 +53,7 @@ enum IcpError {
  * The control flow is made of simple statements. The expressions keep the order
  * of the source code, and give the value that the statements use.
  *
- * For now the expressions only have constants, variables and binary operators.
- * It stops at the first unary operator, array or call.
+ * For now it stops at the first function call.
  */
 class IcpScript {
 public:
@@ -94,7 +93,9 @@ private:
 		kValueLoaded = 0x02,	///< comes from a variable
 		kValueNear = 0x04,		///< alone, this is a near pointer
 		kValueFar = 0x08,		///< set with kValueNear for a far pointer
-		kValueConstant = 0x30,	///< not in a variable
+		kValueImmediate = 0x10,
+		kValueTemporary = 0x20,	///< result of an operator
+		kValueConstant = kValueImmediate | kValueTemporary,	///< not in a variable
 		kValuePointerArray = 0x40,
 		kValueArray = 0x80
 	};
@@ -187,6 +188,17 @@ private:
 	void opRol(const Value &left);
 	void opRor(const Value &left);
 	void storeValue(Value &left);
+
+	// Unary operators, on the current value
+	void applyUnary();
+	void applyPrefix(byte token);
+	void opDereference();
+	void opAddressOf();
+	void opUnaryPlus();
+	void opCast();
+	void increment(Value &value, int16 delta);
+	void applyIndex();
+
 	/** Shift that multiplies an index by the size of what a pointer points to. */
 	static uint getPointerShift(byte flags, byte elementSize);
 	uint getShiftCount() const;
@@ -195,16 +207,20 @@ private:
 
 	// Values
 	void pushOperand(byte token);
+	static byte getTypeFlags(byte token);
 	void typeFromToken(byte token);
-	void loadValue();
-	void normalizeValue();
+	void loadValue(Value &value) const;
+	void normalizeValue(Value &value) const;
 	bool testValue(const Value &value) const;
 	void pushByte(byte value);
 	void pushUint16(uint16 value);
 	void pushValue();
 	Value popValue();
+	Value readStackValue() const;
+	void writeStackValue(const Value &value);
 	uint16 readData16(uint16 segment, uint16 offset) const;
 	void writeData8(uint16 segment, uint16 offset, byte value);
+	void writeData16(uint16 segment, uint16 offset, uint16 value);
 
 	byte peekByte() const;
 	byte fetchByte();

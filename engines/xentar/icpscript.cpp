@@ -41,6 +41,10 @@ enum {
 	kTokenLogicalAnd = 0xA6,
 	kTokenLogicalOr = 0xA7,
 	kTokenDereference = 0xB0,	///< first of the prefix operators
+	kTokenAddressOf = 0xB1,
+	kTokenNegate = 0xB2,
+	kTokenNot = 0xB3,
+	kTokenLogicalNot = 0xB4,
 	kTokenIncrement = 0xB5,
 	kTokenDecrement = 0xB6,
 	kTokenCast = 0xB7,			///< last of the prefix operators, but for the unary plus
@@ -535,13 +539,7 @@ bool IcpScript::parseOperator(bool &operandNext) {
 		return true;
 	}
 
-	// TODO: Apply the prefix and postfix operators
-	const byte pending = _data[_sp - 1];
-	if ((pending >= kTokenDereference && pending <= kTokenUnaryPlus) ||
-			peekByte() == kTokenIncrement || peekByte() == kTokenDecrement) {
-		stopTodo("unary operator");
-		return false;
-	}
+	applyUnary();
 
 	const byte token = fetchByte();
 	switch (token) {
@@ -549,17 +547,38 @@ bool IcpScript::parseOperator(bool &operandNext) {
 		reduceUntil(kTokenOpen);
 		return true;
 	case kTokenCloseIndex:
-		stopTodo("array");
-		return false;
+		reduceUntil(kTokenIndex);
+		if (!_running)
+			return false;
+
+		applyIndex();
+		return true;
 	case kTokenNextArg:
 	case kTokenEndCall:
 	case kTokenEndCallBuiltin:
 		stopTodo("function call");
 		return false;
-	case kTokenCondition:
+	case kTokenCondition: {
+		reduceByPrecedence(token);
+		if (!_running)
+			return false;
+
+		// Go on with one of the two operands
+		const uint16 target = fetchUint16();
+		if (!testValue(_value))
+			_pc = _context.codeStart + target;
+
+		operandNext = true;
+		return true;
+	}
 	case kTokenElse:
-		stopTodo("conditional expression");
-		return false;
+		// End of the first operand: jump over the second one
+		reduceByPrecedence(token);
+		if (!_running)
+			return false;
+
+		_pc = _context.codeStart + readCode16(_pc);
+		return true;
 	case kTokenEnd:
 		reduceUntil(kTokenStart);
 		return false;
@@ -678,6 +697,8 @@ void IcpScript::applyBinary(uint index, Value &left) {
 		_value.setLong(left.getLong() | _value.getLong());
 		break;
 	}
+
+	writeStackValue(left);
 }
 
 void IcpScript::applyCompare(uint index, const Value &left) {
@@ -734,7 +755,7 @@ void IcpScript::applyLogical(byte token, const Value &left) {
 
 uint IcpScript::getPointerShift(byte flags, byte elementSize) {
 	// The elements of the arrays are near pointers here
-	return (flags & (kValuePointerArray | kValueArray)) ? 1 : elementSize >> 1;
+	return (flags & (kValuePointerArray | kValueArray)) ? 1 : (elementSize >> 1) & 0x1F;
 }
 
 void IcpScript::opAdd(Value &left) {
@@ -742,14 +763,14 @@ void IcpScript::opAdd(Value &left) {
 	const bool rightPointer = _value.flags & kValueNear;
 
 	if (rightPointer && !leftPointer) {
-		_value.low += left.low << getPointerShift(_value.flags, _value.elementSize);
+		_value.low += (uint32)left.low << getPointerShift(_value.flags, _value.elementSize);
 		return;
 	}
 
 	if (!leftPointer)
 		left.setLong(left.getLong() + _value.getLong());
 	else if (!rightPointer)
-		left.low += _value.low << getPointerShift(left.flags, left.elementSize);
+		left.low += (uint32)_value.low << getPointerShift(left.flags, left.elementSize);
 	else
 		left.low += _value.low;
 
@@ -770,7 +791,7 @@ void IcpScript::opSub(Value &left) {
 	}
 
 	if (leftPointer)
-		left.low -= _value.low << getPointerShift(left.flags, left.elementSize);
+		left.low -= (uint32)_value.low << getPointerShift(left.flags, left.elementSize);
 	else if (rightPointer)
 		left.setLong(left.getLong() - _value.low);
 	else
@@ -870,19 +891,168 @@ void IcpScript::storeValue(Value &left) {
 	if (left.flags & kValueConstant)
 		return;
 
-	left.low = _value.low;
-	left.high = _value.high;
+	const uint32 result = _value.getLong();
+	left.setLong(result);
 
-	uint size = left.size;
+	uint size = MIN<uint>(left.size, 4);
 	if ((left.flags & kValueNear) && !(left.flags & kValueFar)) {
 		left.high = kDataSegment;
 		size = 2;
 	}
 
-	for (uint i = 0; i < size; ++i)
-		writeData8(left.segment, left.offset + i, (_value.getLong() >> (8 * i)) & 0xFF);
+	writeStackValue(left);
 
-	_value = left;
+	for (uint i = 0; i < size; ++i)
+		writeData8(left.segment, left.offset + i, (result >> (8 * i)) & 0xFF);
+
+	_value = readStackValue();
+}
+
+// Apply the prefix operators on the stack to the current value, then the postfix ones that follow it
+void IcpScript::applyUnary() {
+	// The postfix operators change the variable that was read, before the prefix operators
+	Value operand = _value;
+
+	while (_data[_sp - 1] >= kTokenDereference && _data[_sp - 1] <= kTokenUnaryPlus)
+		applyPrefix(_data[--_sp]);
+
+	while (peekByte() == kTokenIncrement || peekByte() == kTokenDecrement)
+		increment(operand, fetchByte() == kTokenIncrement ? 1 : -1);
+}
+
+void IcpScript::applyPrefix(byte token) {
+	switch (token) {
+	case kTokenDereference:
+		opDereference();
+		break;
+	case kTokenAddressOf:
+		opAddressOf();
+		break;
+	case kTokenNegate:
+		_value.setLong(0 - _value.getLong());
+		opUnaryPlus();
+		break;
+	case kTokenNot:
+		_value.setLong(~_value.getLong());
+		_value.flags |= kValueTemporary;
+		break;
+	case kTokenLogicalNot:
+		_value.setLong(testValue(_value) ? 0 : 1);
+		_value.flags |= kValueTemporary;
+		break;
+	case kTokenIncrement:
+		increment(_value, 1);
+		break;
+	case kTokenDecrement:
+		increment(_value, -1);
+		break;
+	case kTokenCast:
+		opCast();
+		break;
+	default:
+		opUnaryPlus();
+		break;
+	}
+}
+
+void IcpScript::opDereference() {
+	const byte flags = _value.flags;
+
+	if (flags & kValuePointerArray) {
+		// The element of the array is a near pointer
+		const uint16 address = _value.low;
+		_value.offset = address;
+		_value.segment = _value.high;
+		_value.flags = (flags & ~(kValuePointerArray | kValueTemporary | kValueFar)) | kValueNear;
+		_value.low = readData16(kDataSegment, address);
+		_value.high = kDataSegment;
+		return;
+	}
+
+	// The original has a setting for the size read when this isn't a pointer, but it is always 1
+	_value.size = (flags & kValueNear) ? _value.elementSize : 1;
+	_value.offset = _value.low;
+	_value.segment = (flags & kValueFar) ? _value.high : (uint16)kDataSegment;
+	_value.flags = (flags & ~(kValueTemporary | kValueNear | kValueFar)) | kValueLoaded;
+
+	_value.low = readData16(_value.segment, _value.offset);
+	_value.high = readData16(_value.segment, _value.offset + 2);
+	normalizeValue(_value);
+}
+
+void IcpScript::opAddressOf() {
+	if (_value.flags & kValueTemporary)
+		return;
+
+	_value.low = _value.offset;
+	_value.high = _value.segment;
+	_value.flags = (_value.flags & ~kValueLoaded) | kValueTemporary | kValueNear;
+	_value.elementSize = _value.size;
+}
+
+void IcpScript::opUnaryPlus() {
+	if (_value.flags & kValueImmediate)
+		_value.flags |= kValueSigned;
+
+	_value.flags |= kValueTemporary;
+}
+
+void IcpScript::opCast() {
+	// The type was pushed before the operator
+	const byte type = _data[--_sp];
+
+	_value.size = kTypeSizes[type & 0x1F];
+	_value.elementSize = kTypeSizes[type & 7];
+	_value.flags = getTypeFlags(type) | (_value.flags & kValueTemporary);
+	if (!(type & 1))
+		_value.flags |= kValueSigned;
+
+	normalizeValue(_value);
+}
+
+// Add 1 or -1 to a variable and load its new value. For a constant, only the value changes.
+void IcpScript::increment(Value &value, int16 delta) {
+	if (value.flags & kValueImmediate) {
+		value.setLong(value.getLong() + (int32)delta);
+		return;
+	}
+
+	const uint16 low = readData16(value.segment, value.offset);
+
+	if (value.flags & (kValuePointerArray | kValueArray | kValueNear)) {
+		writeData16(value.segment, value.offset, low + delta * (1U << getPointerShift(value.flags, value.elementSize)));
+	} else if (value.size == 2) {
+		writeData16(value.segment, value.offset, low + delta);
+	} else if (value.size < 2) {
+		writeData8(value.segment, value.offset, (low + delta) & 0xFF);
+	} else {
+		const uint32 result = (low | ((uint32)readData16(value.segment, value.offset + 2) << 16)) + (int32)delta;
+		writeData16(value.segment, value.offset, result & 0xFFFF);
+		writeData16(value.segment, value.offset + 2, result >> 16);
+	}
+
+	loadValue(value);
+}
+
+// Array element: the current value is the index
+void IcpScript::applyIndex() {
+	const uint16 index = _value.low;
+	_value = popValue();
+
+	if (_value.flags & kValueArray) {
+		_value.offset += index << 1;
+		_value.flags &= ~kValueArray;
+		writeStackValue(_value);
+		loadValue(_value);
+	} else if (_value.flags & (kValuePointerArray | kValueNear)) {
+		_value.low += (uint32)index << getPointerShift(_value.flags, _value.elementSize);
+		writeStackValue(_value);
+		opDereference();
+	} else {
+		_value.offset += (uint32)index << ((_value.size >> 1) & 0x1F);
+		writeStackValue(_value);
+		loadValue(_value);
+	}
 }
 
 uint IcpScript::getShiftCount() const {
@@ -924,7 +1094,7 @@ void IcpScript::pushOperand(byte token) {
 		_value.segment = 0;
 		_value.low = readCode16(_pc);
 		_value.high = readCode16(_pc + 2);
-		normalizeValue();
+		normalizeValue(_value);
 		_pc += _value.size;
 		return;
 	}
@@ -943,7 +1113,23 @@ void IcpScript::pushOperand(byte token) {
 
 	_value.offset = offset;
 	_value.segment = kDataSegment;
-	loadValue();
+	loadValue(_value);
+}
+
+/** Flags of a type, without the sign. */
+byte IcpScript::getTypeFlags(byte token) {
+	const byte type = token & 0x1F;
+
+	if (token >= 0x60)
+		return kValueConstant;
+	if (type < 8)
+		return kValueLoaded;
+	if (type < 16)
+		return kValueNear;
+	if (type < 24)
+		return kValueNear | kValueFar;
+
+	return kValueNear | ((type & 1) ? kValueArray : kValuePointerArray);
 }
 
 void IcpScript::typeFromToken(byte token) {
@@ -952,52 +1138,43 @@ void IcpScript::typeFromToken(byte token) {
 	_value.size = kTypeSizes[type];
 	_value.elementSize = kTypeSizes[type & 7];
 
-	if (token >= 0x60)
-		_value.flags = kValueConstant;
-	else if (type < 8)
-		_value.flags = kValueLoaded;
-	else if (type < 16)
-		_value.flags = kValueNear;
-	else if (type < 24)
-		_value.flags = kValueNear | kValueFar;
-	else
-		_value.flags = kValueNear | ((type & 1) ? kValueArray : kValuePointerArray);
+	_value.flags = getTypeFlags(token);
 
-	// The even types are signed
+	// The even types are signed, but for the arrays
 	if (!(_value.flags & (kValueArray | kValuePointerArray)) && !(token & 1))
 		_value.flags |= kValueSigned;
 }
 
-void IcpScript::loadValue() {
-	if (_value.flags & kValueConstant)
+void IcpScript::loadValue(Value &value) const {
+	if (value.flags & kValueConstant)
 		return;
 
-	_value.low = readData16(_value.segment, _value.offset);
-	_value.high = readData16(_value.segment, _value.offset + 2);
-	normalizeValue();
+	value.low = readData16(value.segment, value.offset);
+	value.high = readData16(value.segment, value.offset + 2);
+	normalizeValue(value);
 }
 
 // Extend the value to 32 bits
-void IcpScript::normalizeValue() {
-	if (_value.flags & kValueFar)
+void IcpScript::normalizeValue(Value &value) const {
+	if (value.flags & kValueFar)
 		return;
 
-	if (_value.flags & kValueNear) {
-		_value.high = kDataSegment;
+	if (value.flags & kValueNear) {
+		value.high = kDataSegment;
 		return;
 	}
 
-	if (_value.size > 2)
+	if (value.size > 2)
 		return;
 
-	if (_value.size == 2)
-		_value.high = ((_value.flags & kValueSigned) && (_value.low & 0x8000)) ? 0xFFFF : 0;
-	else if (_value.flags & kValueSigned) {
-		_value.low = (int8)(_value.low & 0xFF);
-		_value.high = (_value.low & 0x8000) ? 0xFFFF : 0;
+	if (value.size == 2)
+		value.high = ((value.flags & kValueSigned) && (value.low & 0x8000)) ? 0xFFFF : 0;
+	else if (value.flags & kValueSigned) {
+		value.low = (int8)(value.low & 0xFF);
+		value.high = (value.low & 0x8000) ? 0xFFFF : 0;
 	} else {
-		_value.low &= 0xFF;
-		_value.high = 0;
+		value.low &= 0xFF;
+		value.high = 0;
 	}
 }
 
@@ -1040,6 +1217,10 @@ IcpScript::Value IcpScript::popValue() {
 		error("IcpScript::popValue: Stack underflow");
 
 	_sp -= kValueSize;
+	return readStackValue();
+}
+
+IcpScript::Value IcpScript::readStackValue() const {
 	const byte *data = _data + _sp;
 
 	Value value;
@@ -1052,6 +1233,21 @@ IcpScript::Value IcpScript::popValue() {
 	value.flags = data[10];
 	value.op = data[11];
 	return value;
+}
+
+// The original changes the left operand where it was on the stack. What is left there
+// can be read later, by a local variable that isn't initialized.
+void IcpScript::writeStackValue(const Value &value) {
+	byte *data = _data + _sp;
+
+	WRITE_LE_UINT16(data, value.low);
+	WRITE_LE_UINT16(data + 2, value.high);
+	WRITE_LE_UINT16(data + 4, value.offset);
+	WRITE_LE_UINT16(data + 6, value.segment);
+	data[8] = value.size;
+	data[9] = value.elementSize;
+	data[10] = value.flags;
+	data[11] = value.op;
 }
 
 uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {
@@ -1068,6 +1264,11 @@ void IcpScript::writeData8(uint16 segment, uint16 offset, byte value) {
 		error("IcpScript::writeData8: Unknown segment %04X", segment);
 
 	_data[offset] = value;
+}
+
+void IcpScript::writeData16(uint16 segment, uint16 offset, uint16 value) {
+	writeData8(segment, offset, value & 0xFF);
+	writeData8(segment, offset + 1, value >> 8);
 }
 
 byte IcpScript::peekByte() const {
