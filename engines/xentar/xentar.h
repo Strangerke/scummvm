@@ -24,6 +24,8 @@
 
 #include "engines/engine.h"
 
+#include "xentar/vol.h"
+
 namespace Xentar {
 
 struct XentarGameDescription;
@@ -37,6 +39,7 @@ public:
 
 private:
 	const XentarGameDescription *_gameDescription;
+	VolumeManager _volumes;
 };
 
 } // End of namespace Xentar

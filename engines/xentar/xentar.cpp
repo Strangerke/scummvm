@@ -29,7 +29,7 @@
 namespace Xentar {
 
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
-	Engine(syst), _gameDescription(gameDesc) {
+	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0) {
 }
 
 bool XentarEngine::hasFeature(EngineFeature f) const {

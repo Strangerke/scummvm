@@ -2,6 +2,7 @@ MODULE := engines/xentar
 
 MODULE_OBJS = \
 	metaengine.o \
+	vol.o \
 	xentar.o
 
 # This module can be built as a plugin

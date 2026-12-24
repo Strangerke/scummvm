@@ -1,0 +1,87 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+
+#include "common/debug.h"
+#include "common/file.h"
+#include "common/ptr.h"
+#include "common/textconsole.h"
+
+#include "xentar/vol.h"
+
+namespace Xentar {
+
+static const char *const volumeNames[kVolCount] = {
+	"CEL", "MAP", "SEQ", "CHP", "DAT", "FACE", "OPEN", "END", "ENM", "ETC",
+	"EMI", "ICP", "TXE", "ASQ", "PICA", "PIC1", "PIC2", "PIC3", "PIC4", "OPENF",
+	"DEMOF", "PIC", "PICA", "ASQ", "KEY"
+};
+
+Common::SeekableReadStream *VolumeManager::open(uint volume, bool useRatedArt) const {
+	Common::ScopedPtr<Common::File> file(new Common::File());
+
+	// Same order as the original: the game directory (hard disk), then the KR and KX
+	// directories of the CD. The path matters, as KXV1 has another KXEND.VOL (speech)
+	for (int subDirectory = 0; subDirectory < 2; ++subDirectory) {
+		for (int rated = useRatedArt ? 1 : 0; rated >= 0; --rated) {
+			const char letter = rated ? 'R' : (_isDemo ? 'D' : 'X');
+			Common::Path path(Common::String::format("K%c%s.VOL", letter, volumeNames[volume]));
+			if (subDirectory)
+				path = Common::Path(Common::String::format("K%c", letter)).join(path);
+
+			if (file->open(path))
+				return file.release();
+		}
+	}
+
+	return nullptr;
+}
+
+Common::SeekableReadStream *VolumeManager::load(uint volume, uint entry, bool useRatedArt) const {
+	if (volume >= kVolCount)
+		error("VolumeManager::load: Invalid volume %u", volume);
+
+	Common::ScopedPtr<Common::SeekableReadStream> stream(open(volume, useRatedArt));
+	if (!stream)
+		error("VolumeManager::load: Volume %s not found", volumeNames[volume]);
+
+	// The end of an entry is the start of the next one, so the last slot only holds an end
+	const uint32 slotCount = stream->readUint32LE() / 4;
+	if (entry >= slotCount || entry + 1 >= slotCount)
+		error("VolumeManager::load: No entry %u in volume %s", entry, volumeNames[volume]);
+
+	stream->seek(entry * 4);
+	const uint32 start = stream->readUint32LE();
+	const uint32 end = stream->readUint32LE();
+
+	if (start == 0 || end < start || end > (uint32)stream->size())
+		error("VolumeManager::load: Invalid entry %u in volume %s", entry, volumeNames[volume]);
+
+	if (start == end)
+		return nullptr;
+
+	debug(2, "Loading entry %u of volume %s, %u bytes", entry, volumeNames[volume], end - start);
+
+	stream->seek(start);
+	return stream->readStream(end - start);
+}
+
+} // End of namespace Xentar
