@@ -53,8 +53,8 @@ enum IcpError {
  * The control flow is made of simple statements. The expressions keep the order
  * of the source code, and give the value that the statements use.
  *
- * For now the expressions only have constants and variables. It stops at the
- * first operator or call.
+ * For now the expressions only have constants, variables and binary operators.
+ * It stops at the first unary operator, array or call.
  */
 class IcpScript {
 public:
@@ -84,7 +84,8 @@ private:
 		kDataReserve = 0x100,	///< kept free for the stack
 		kDataEnd = kDataStart + kDataBufferSize,
 		kHeaderSize = 0x20,
-		kCallFrameSize = 8
+		kCallFrameSize = 8,
+		kValueSize = 12		///< on the stack
 	};
 
 	/** Flags of a value */
@@ -108,6 +109,9 @@ private:
 		byte elementSize;	///< size without the pointer or the array
 		byte flags;
 		byte op;
+
+		uint32 getLong() const { return low | ((uint32)high << 16); }
+		void setLong(uint32 value) { low = value & 0xFFFF; high = value >> 16; }
 	};
 
 	/** State of a script. These are offsets in the code buffer or in the data segment. */
@@ -164,19 +168,43 @@ private:
 	void exprLoop(bool operandNext);
 	bool parseOperand(bool &operandNext);
 	bool parseOperator(bool &operandNext);
+	void reduceByPrecedence(byte nextToken);
 	void reduceUntil(byte token);
 	void stopTodo(const char *feature);
+
+	// Binary operators, between the left operand and the current value. The result
+	// is the current value.
+	void applyOperator(byte token);
+	void applyBinary(uint index, Value &left);
+	void applyCompare(uint index, const Value &left);
+	void applyLogical(byte token, const Value &left);
+	void opAdd(Value &left);
+	void opSub(Value &left);
+	void opMul(Value &left);
+	void opDivMod(Value &left, bool modulo);
+	void opShl(const Value &left);
+	void opShr(const Value &left);
+	void opRol(const Value &left);
+	void opRor(const Value &left);
+	void storeValue(Value &left);
+	/** Shift that multiplies an index by the size of what a pointer points to. */
+	static uint getPointerShift(byte flags, byte elementSize);
+	uint getShiftCount() const;
+	bool absOperands(Value &left);
+	void setBoolResult(bool result);
 
 	// Values
 	void pushOperand(byte token);
 	void typeFromToken(byte token);
 	void loadValue();
 	void normalizeValue();
-	bool testValue() const;
+	bool testValue(const Value &value) const;
 	void pushByte(byte value);
 	void pushUint16(uint16 value);
 	void pushValue();
+	Value popValue();
 	uint16 readData16(uint16 segment, uint16 offset) const;
+	void writeData8(uint16 segment, uint16 offset, byte value);
 
 	byte peekByte() const;
 	byte fetchByte();

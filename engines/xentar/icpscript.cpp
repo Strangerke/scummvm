@@ -33,7 +33,13 @@ namespace Xentar {
 
 /** Tokens of the expressions. The ones below 0x80 are operands. */
 enum {
+	kTokenMul = 0x80,			///< first of the binary operators
 	kTokenIndex = 0x8C,			///< [
+	kTokenAssign = 0x90,
+	kTokenMulAssign = 0x91,		///< first of the compound assignments
+	kTokenLess = 0xA0,			///< first of the comparisons
+	kTokenLogicalAnd = 0xA6,
+	kTokenLogicalOr = 0xA7,
 	kTokenDereference = 0xB0,	///< first of the prefix operators
 	kTokenIncrement = 0xB5,
 	kTokenDecrement = 0xB6,
@@ -59,6 +65,30 @@ static const byte kTypeSizes[32] = {
 	2, 2, 2, 2, 2, 2, 2, 2,		// near pointers to the previous types
 	4, 4, 4, 4, 4, 4, 4, 4,		// far pointers
 	2, 2, 2, 2, 2, 2, 4, 1		// arrays
+};
+
+/** Number of binary operators, and of compound assignments */
+static const uint kBinaryCount = 12;
+
+/** Bits of the priorities */
+enum {
+	kPriorityLevel = 0x0F,		///< 1 is applied first
+	kPriorityPrefix = 0x10,
+	kPriorityRightToLeft = 0x40
+};
+
+/** Priorities of the tokens from 0x80. The operators on the stack aren't applied when it is 0. */
+static const byte kPriorities[0x50] = {
+	0x82, 0x82, 0x82, 0x83, 0x83, 0x84, 0x84, 0x84,		// * / % + - << >> rol
+	0x84, 0x87, 0x88, 0x89, 0x8F, 0x00, 0x00, 0x00,		// ror & ^ | [
+	0x4E, 0x4E, 0x4E, 0x4E, 0x4E, 0x4E, 0x4E, 0x4E,		// assignments
+	0x4E, 0x4E, 0x4E, 0x4E, 0x4E, 0x00, 0x00, 0x00,
+	0x25, 0x25, 0x25, 0x25, 0x26, 0x26, 0x2A, 0x2B,		// < <= > >= == != && ||
+	0x2B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,		// ^^
+	0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,		// prefix operators
+	0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D,		// ?
+	0x0C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00		// :
 };
 
 IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
@@ -341,7 +371,7 @@ void IcpScript::opExpression() {
 void IcpScript::opIf() {
 	const uint16 thenTarget = fetchUint16();
 	const uint16 elseTarget = fetchUint16();
-	_pc = _context.codeStart + (testValue() ? thenTarget : elseTarget);
+	_pc = _context.codeStart + (testValue(_value) ? thenTarget : elseTarget);
 }
 
 void IcpScript::opSwitch() {
@@ -421,13 +451,13 @@ void IcpScript::opClear() {
 
 void IcpScript::opJumpIfTrue() {
 	const uint16 target = fetchUint16();
-	if (testValue())
+	if (testValue(_value))
 		_pc = _context.codeStart + target;
 }
 
 void IcpScript::opJumpIfFalse() {
 	const uint16 target = fetchUint16();
-	if (!testValue())
+	if (!testValue(_value))
 		_pc = _context.codeStart + target;
 }
 
@@ -539,7 +569,10 @@ bool IcpScript::parseOperator(bool &operandNext) {
 			return false;
 		}
 
-		// TODO: First apply the operators on the stack that have a higher priority
+		reduceByPrecedence(token);
+		if (!_running)
+			return false;
+
 		pushValue();
 		pushByte(token);
 		operandNext = true;
@@ -547,16 +580,334 @@ bool IcpScript::parseOperator(bool &operandNext) {
 	}
 }
 
+// Apply the operators on the stack that go before the next one
+void IcpScript::reduceByPrecedence(byte nextToken) {
+	const byte next = nextToken - 0x80 < ARRAYSIZE(kPriorities) ? kPriorities[nextToken - 0x80] : 0;
+
+	while (_running) {
+		const byte token = _data[_sp - 1];
+		const byte current = (token >= 0x80 && token - 0x80 < ARRAYSIZE(kPriorities)) ? kPriorities[token - 0x80] : 0;
+		if (current == 0 || (current & kPriorityPrefix))
+			return;
+
+		if ((current & kPriorityLevel) > (next & kPriorityLevel))
+			return;
+		if ((current & kPriorityLevel) == (next & kPriorityLevel) && (current & kPriorityRightToLeft))
+			return;
+
+		--_sp;
+		applyOperator(token);
+	}
+}
+
 // Apply the operators on the stack, back to the given token
 void IcpScript::reduceUntil(byte token) {
-	--_sp;
-	if (_data[_sp] != token)
-		stopTodo("binary operator");
+	while (_running) {
+		const byte current = _data[--_sp];
+		if (current == token)
+			return;
+
+		applyOperator(current);
+	}
 }
 
 void IcpScript::stopTodo(const char *feature) {
 	debug(1, "TODO: %s at %04X, stopping the script", feature, _context.pc - _context.codeStart);
 	stop(kIcpErrorNone);
+}
+
+void IcpScript::applyOperator(byte token) {
+	Value left = popValue();
+
+	if (token < kTokenAssign) {
+		applyBinary(token - kTokenMul, left);
+	} else if (token == kTokenAssign) {
+		storeValue(left);
+	} else if (token < kTokenLess) {
+		applyBinary(token - kTokenMulAssign, left);
+		if (_running)
+			storeValue(left);
+	} else if (token < kTokenLogicalAnd) {
+		applyCompare(token - kTokenLess, left);
+	} else {
+		applyLogical(token, left);
+	}
+}
+
+void IcpScript::applyBinary(uint index, Value &left) {
+	if (index >= kBinaryCount) {
+		stop(kIcpErrorSyntax);
+		return;
+	}
+
+	switch (index) {
+	case 0:
+		opMul(left);
+		break;
+	case 1:
+		opDivMod(left, false);
+		break;
+	case 2:
+		opDivMod(left, true);
+		break;
+	case 3:
+		opAdd(left);
+		break;
+	case 4:
+		opSub(left);
+		break;
+	case 5:
+		opShl(left);
+		break;
+	case 6:
+		opShr(left);
+		break;
+	case 7:
+		opRol(left);
+		break;
+	case 8:
+		opRor(left);
+		break;
+	case 9:
+		_value.setLong(left.getLong() & _value.getLong());
+		break;
+	case 10:
+		_value.setLong(left.getLong() ^ _value.getLong());
+		break;
+	default:
+		_value.setLong(left.getLong() | _value.getLong());
+		break;
+	}
+}
+
+void IcpScript::applyCompare(uint index, const Value &left) {
+	const byte flags = left.flags | _value.flags;
+	int order;
+
+	if (flags & kValueNear) {
+		// For the pointers, only the offsets are compared
+		order = (int)left.low - (int)_value.low;
+	} else if (flags & kValueSigned) {
+		const int32 a = (int32)left.getLong();
+		const int32 b = (int32)_value.getLong();
+		order = (a > b) - (a < b);
+	} else {
+		const uint32 a = left.getLong();
+		const uint32 b = _value.getLong();
+		order = (a > b) - (a < b);
+	}
+
+	switch (index) {
+	case 0:
+		setBoolResult(order < 0);
+		break;
+	case 1:
+		setBoolResult(order <= 0);
+		break;
+	case 2:
+		setBoolResult(order > 0);
+		break;
+	case 3:
+		setBoolResult(order >= 0);
+		break;
+	case 4:
+		setBoolResult(order == 0);
+		break;
+	default:
+		setBoolResult(order != 0);
+		break;
+	}
+}
+
+// Both operands are always evaluated
+void IcpScript::applyLogical(byte token, const Value &left) {
+	const bool a = testValue(left);
+	const bool b = testValue(_value);
+
+	if (token == kTokenLogicalOr)
+		setBoolResult(a || b);
+	else if (token == kTokenLogicalAnd)
+		setBoolResult(a && b);
+	else
+		setBoolResult(a != b);
+}
+
+uint IcpScript::getPointerShift(byte flags, byte elementSize) {
+	// The elements of the arrays are near pointers here
+	return (flags & (kValuePointerArray | kValueArray)) ? 1 : elementSize >> 1;
+}
+
+void IcpScript::opAdd(Value &left) {
+	const bool leftPointer = left.flags & kValueNear;
+	const bool rightPointer = _value.flags & kValueNear;
+
+	if (rightPointer && !leftPointer) {
+		_value.low += left.low << getPointerShift(_value.flags, _value.elementSize);
+		return;
+	}
+
+	if (!leftPointer)
+		left.setLong(left.getLong() + _value.getLong());
+	else if (!rightPointer)
+		left.low += _value.low << getPointerShift(left.flags, left.elementSize);
+	else
+		left.low += _value.low;
+
+	_value = left;
+}
+
+void IcpScript::opSub(Value &left) {
+	const bool leftPointer = left.flags & kValueNear;
+	const bool rightPointer = _value.flags & kValueNear;
+
+	if (leftPointer && rightPointer) {
+		// Number of elements between the pointers
+		const int16 difference = left.low - _value.low;
+		const uint shift = getPointerShift(left.flags | _value.flags, left.elementSize);
+		_value = left;
+		setIntResult(difference >> shift);
+		return;
+	}
+
+	if (leftPointer)
+		left.low -= _value.low << getPointerShift(left.flags, left.elementSize);
+	else if (rightPointer)
+		left.setLong(left.getLong() - _value.low);
+	else
+		left.setLong(left.getLong() - _value.getLong());
+
+	_value = left;
+}
+
+void IcpScript::opMul(Value &left) {
+	const bool negative = absOperands(left);
+	const uint32 result = left.getLong() * _value.getLong();
+	_value.setLong(negative ? 0 - result : result);
+}
+
+// The divisor and the results only have 16 bits
+void IcpScript::opDivMod(Value &left, bool modulo) {
+	const bool negative = absOperands(left);
+	const uint32 dividend = left.getLong();
+	const uint16 divisor = _value.low;
+
+	// When the quotient is too big, or for a division by 0
+	uint16 quotient = 0xFFFF;
+	uint16 remainder = 0;
+	if (left.high < divisor) {
+		quotient = dividend / divisor;
+		remainder = dividend % divisor;
+	}
+
+	uint32 result = modulo ? remainder : quotient;
+	if ((_value.flags & kValueSigned) && (result & 0x8000))
+		result |= 0xFFFF0000;
+
+	_value.setLong(negative ? 0 - result : result);
+}
+
+void IcpScript::opShl(const Value &left) {
+	const uint count = getShiftCount();
+	_value.setLong(count < 32 ? left.getLong() << count : 0);
+}
+
+void IcpScript::opShr(const Value &left) {
+	const uint count = getShiftCount();
+	const uint32 value = left.getLong();
+	const bool fill = (left.flags & kValueSigned) && (value & 0x80000000);
+
+	uint32 result = count < 32 ? value >> count : 0;
+	if (fill && count > 0)
+		result |= 0xFFFFFFFF << (32 - count);
+
+	_value.setLong(result);
+}
+
+void IcpScript::opRol(const Value &left) {
+	uint count = _value.low & 0x1F;
+	// As in the original, the result is then the right operand
+	if (count == 0)
+		return;
+
+	uint32 result = left.getLong();
+	if (left.size > 2) {
+		result = (result << count) | (result >> (32 - count));
+	} else if (left.size == 2) {
+		count &= 0x0F;
+		result = (result & 0xFFFF0000) | (((left.low << count) | (left.low >> (16 - count))) & 0xFFFF);
+	} else {
+		const byte low = left.low & 0xFF;
+		count &= 7;
+		result = (result & 0xFFFFFF00) | (((low << count) | (low >> (8 - count))) & 0xFF);
+	}
+
+	_value.setLong(result);
+}
+
+void IcpScript::opRor(const Value &left) {
+	uint count = _value.low & 0x1F;
+	// As in the original, the result is then the right operand
+	if (count == 0)
+		return;
+
+	uint32 result = left.getLong();
+	if (left.size > 2) {
+		result = (result >> count) | (result << (32 - count));
+	} else if (left.size == 2) {
+		count &= 0x0F;
+		result = (result & 0xFFFF0000) | (((left.low >> count) | (left.low << (16 - count))) & 0xFFFF);
+	} else {
+		const byte low = left.low & 0xFF;
+		count &= 7;
+		result = (result & 0xFFFFFF00) | (((low >> count) | (low << (8 - count))) & 0xFF);
+	}
+
+	_value.setLong(result);
+}
+
+// Assignment. The left operand must be a variable, else nothing is done.
+void IcpScript::storeValue(Value &left) {
+	if (left.flags & kValueConstant)
+		return;
+
+	left.low = _value.low;
+	left.high = _value.high;
+
+	uint size = left.size;
+	if ((left.flags & kValueNear) && !(left.flags & kValueFar)) {
+		left.high = kDataSegment;
+		size = 2;
+	}
+
+	for (uint i = 0; i < size; ++i)
+		writeData8(left.segment, left.offset + i, (_value.getLong() >> (8 * i)) & 0xFF);
+
+	_value = left;
+}
+
+uint IcpScript::getShiftCount() const {
+	return MIN<uint32>(_value.getLong(), 32);
+}
+
+// Prepare a multiplication or a division, which are signed if any of the operands
+// is. Returns true if the result has to be negated.
+bool IcpScript::absOperands(Value &left) {
+	_value.flags |= left.flags & kValueSigned;
+	if (!(_value.flags & kValueSigned))
+		return false;
+
+	const bool negative = (left.high ^ _value.high) & 0x8000;
+	if (_value.high & 0x8000)
+		_value.setLong(0 - _value.getLong());
+	if (left.high & 0x8000)
+		left.setLong(0 - left.getLong());
+
+	return negative;
+}
+
+void IcpScript::setBoolResult(bool result) {
+	_value.setLong(result ? 1 : 0);
+	_value.flags = kValueConstant;
 }
 
 void IcpScript::pushOperand(byte token) {
@@ -650,13 +1001,13 @@ void IcpScript::normalizeValue() {
 	}
 }
 
-bool IcpScript::testValue() const {
+bool IcpScript::testValue(const Value &value) const {
 	// Only the offset counts for a near pointer
-	const byte pointer = _value.flags & (kValueNear | kValueFar);
+	const byte pointer = value.flags & (kValueNear | kValueFar);
 	if (pointer == kValueNear || pointer == kValueFar)
-		return _value.low != 0;
+		return value.low != 0;
 
-	return (_value.low | _value.high) != 0;
+	return (value.low | value.high) != 0;
 }
 
 void IcpScript::pushByte(byte value) {
@@ -683,12 +1034,40 @@ void IcpScript::pushValue() {
 	pushByte(_value.op);
 }
 
+IcpScript::Value IcpScript::popValue() {
+	// The original doesn't check this
+	if (_sp < _context.staticStart + kValueSize)
+		error("IcpScript::popValue: Stack underflow");
+
+	_sp -= kValueSize;
+	const byte *data = _data + _sp;
+
+	Value value;
+	value.low = READ_LE_UINT16(data);
+	value.high = READ_LE_UINT16(data + 2);
+	value.offset = READ_LE_UINT16(data + 4);
+	value.segment = READ_LE_UINT16(data + 6);
+	value.size = data[8];
+	value.elementSize = data[9];
+	value.flags = data[10];
+	value.op = data[11];
+	return value;
+}
+
 uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {
 	// TODO: Handle the other segments
 	if (segment != kDataSegment)
 		error("IcpScript::readData16: Unknown segment %04X", segment);
 
 	return _data[offset] | (_data[(uint16)(offset + 1)] << 8);
+}
+
+void IcpScript::writeData8(uint16 segment, uint16 offset, byte value) {
+	// TODO: Handle the other segments
+	if (segment != kDataSegment)
+		error("IcpScript::writeData8: Unknown segment %04X", segment);
+
+	_data[offset] = value;
 }
 
 byte IcpScript::peekByte() const {
