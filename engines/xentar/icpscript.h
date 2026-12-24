@@ -39,10 +39,12 @@ enum IcpError {
 	kIcpErrorNoRoom = 0x13,		///< the script or its data don't fit in memory
 	kIcpErrorBadMagic = 0x40,	///< bad signature or checksum
 	kIcpErrorBadVersion = 0x41,
+	kIcpErrorSyntax = 0x44,		///< unexpected token in an expression
 	kIcpErrorNoScript = 0x4B,
 	kIcpErrorBadPc = 0x82,		///< the script jumped out of its code
 	kIcpErrorBadStatement = 0x83,
-	kIcpErrorNoLocalsRoom = 0x84	///< the local variables don't fit in memory
+	kIcpErrorNoLocalsRoom = 0x84,	///< the local variables don't fit in memory
+	kIcpErrorBadOperand = 0x144
 };
 
 /**
@@ -51,7 +53,8 @@ enum IcpError {
  * The control flow is made of simple statements. The expressions keep the order
  * of the source code, and give the value that the statements use.
  *
- * For now it stops at the first expression.
+ * For now the expressions only have constants and variables. It stops at the
+ * first operator or call.
  */
 class IcpScript {
 public:
@@ -72,7 +75,11 @@ private:
 	enum {
 		kCodeBufferSize = 0x7000,
 		kCodeReserve = 0x80,	///< kept free for the calls
-		kDataStart = 0x10,		///< so that no variable has a null address
+		/** All the variables are in one segment, so that near pointers can be used on them */
+		kDataSegment = 0x1000,
+		kDataSegmentSize = 0x10000,
+		kCommonStart = 0x1000,	///< variables shared by the scripts and the engine
+		kDataStart = 0x8000,	///< static variables, then stack
 		kDataBufferSize = 0xA00,
 		kDataReserve = 0x100,	///< kept free for the stack
 		kDataEnd = kDataStart + kDataBufferSize,
@@ -83,24 +90,27 @@ private:
 	/** Flags of a value */
 	enum {
 		kValueSigned = 0x01,
+		kValueLoaded = 0x02,	///< comes from a variable
 		kValueNear = 0x04,		///< alone, this is a near pointer
 		kValueFar = 0x08,		///< set with kValueNear for a far pointer
-		kValueConstant = 0x30
+		kValueConstant = 0x30,	///< not in a variable
+		kValuePointerArray = 0x40,
+		kValueArray = 0x80
 	};
 
-	/** Result of an expression */
+	/** Operand or result of an expression. On the stack, it takes 12 bytes. */
 	struct Value {
 		uint16 low;
 		uint16 high;
 		uint16 offset;		///< address of the variable it comes from
 		uint16 segment;
 		byte size;
-		byte elementSize;
+		byte elementSize;	///< size without the pointer or the array
 		byte flags;
 		byte op;
 	};
 
-	/** State of a script. These are offsets in the code or in the data buffer. */
+	/** State of a script. These are offsets in the code buffer or in the data segment. */
 	struct Context {
 		uint16 header;		///< start of the script
 		uint16 debugTable;
@@ -150,28 +160,44 @@ private:
 	void opSkip();
 	void opLine();
 
-	void exprLoop();
-	bool testValue() const;
+	// Expressions
+	void exprLoop(bool operandNext);
+	bool parseOperand(bool &operandNext);
+	bool parseOperator(bool &operandNext);
+	void reduceUntil(byte token);
+	void stopTodo(const char *feature);
 
+	// Values
+	void pushOperand(byte token);
+	void typeFromToken(byte token);
+	void loadValue();
+	void normalizeValue();
+	bool testValue() const;
+	void pushByte(byte value);
+	void pushUint16(uint16 value);
+	void pushValue();
+	uint16 readData16(uint16 segment, uint16 offset) const;
+
+	byte peekByte() const;
 	byte fetchByte();
 	uint16 fetchUint16();
 	uint16 readCode16(uint16 offset) const;
 
-	/** Address in the data buffer of size bytes of static variables. */
+	/** Address of size bytes of static variables. */
 	byte *getStatic(uint16 offset, uint size);
 
 	VolumeManager &_volumes;
 	Context _context;
 	uint16 _pc;		///< next byte to read in the code buffer
-	uint16 _sp;		///< first free byte in the data buffer
-	Value _value;	///< result of the last expression
+	uint16 _sp;		///< first free byte of the stack
+	Value _value;	///< current value of the expression, then its result
 	uint16 _result;	///< value returned by the script
 	bool _running;
 	bool _linePending;
 	IcpError _error;
 	uint16 _errorPos;
 	byte _code[kCodeBufferSize];
-	byte _data[kDataEnd];
+	byte _data[kDataSegmentSize];
 };
 
 } // End of namespace Xentar

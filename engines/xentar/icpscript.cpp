@@ -31,9 +31,40 @@
 
 namespace Xentar {
 
+/** Tokens of the expressions. The ones below 0x80 are operands. */
+enum {
+	kTokenIndex = 0x8C,			///< [
+	kTokenDereference = 0xB0,	///< first of the prefix operators
+	kTokenIncrement = 0xB5,
+	kTokenDecrement = 0xB6,
+	kTokenCast = 0xB7,			///< last of the prefix operators, but for the unary plus
+	kTokenUnaryPlus = 0xB8,
+	kTokenEnd = 0xBC,
+	kTokenNextArg = 0xBD,
+	kTokenOpen = 0xC0,			///< (
+	kTokenCall = 0xC1,
+	kTokenClose = 0xC2,			///< )
+	kTokenCloseIndex = 0xC3,	///< ]
+	kTokenEndCall = 0xC4,
+	kTokenCallBuiltin = 0xC5,
+	kTokenEndCallBuiltin = 0xC6,
+	kTokenCondition = 0xC7,		///< ?
+	kTokenElse = 0xC8,			///< :
+	kTokenStart = 0xCC			///< only on the stack
+};
+
+/** Size of the operands, by type. The first 8 are also the sizes of the elements. */
+static const byte kTypeSizes[32] = {
+	1, 1, 2, 2, 4, 4, 4, 1,		// char, short and long, signed then unsigned
+	2, 2, 2, 2, 2, 2, 2, 2,		// near pointers to the previous types
+	4, 4, 4, 4, 4, 4, 4, 4,		// far pointers
+	2, 2, 2, 2, 2, 2, 4, 1		// arrays
+};
+
 IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
 	_result(0), _running(false), _linePending(false), _error(kIcpErrorNone), _errorPos(0) {
 	memset(_code, 0, sizeof(_code));
+	// TODO: Read the initial values of the common variables in KX.EXE
 	memset(_data, 0, sizeof(_data));
 }
 
@@ -263,9 +294,9 @@ void IcpScript::mainLoop() {
 				--_pc;
 				stop(kIcpErrorBadStatement);
 			} else {
-				// The other values start an expression
+				// The other values continue the expression with the current value
 				--_pc;
-				exprLoop();
+				exprLoop(false);
 			}
 			break;
 		}
@@ -303,8 +334,8 @@ void IcpScript::setIntResult(int16 result) {
 }
 
 void IcpScript::opExpression() {
-	// TODO: Push the marker of the start of an expression
-	exprLoop();
+	pushByte(kTokenStart);
+	exprLoop(true);
 }
 
 void IcpScript::opIf() {
@@ -374,7 +405,7 @@ void IcpScript::opReturn() {
 	_pc = readCode16(call);
 
 	// The call was in an expression, which continues with the returned value
-	exprLoop();
+	exprLoop(false);
 }
 
 void IcpScript::opClear() {
@@ -411,10 +442,212 @@ void IcpScript::opLine() {
 	_linePending = true;
 }
 
-void IcpScript::exprLoop() {
-	// TODO: Evaluate the expressions
-	debug(3, "Expression at %04X, stopping the script", _pc - _context.codeStart);
+/**
+ * Evaluate an expression.
+ *
+ * The operators wait on the stack, each one after its left operand, until the
+ * priority of the next ones is known.
+ */
+void IcpScript::exprLoop(bool operandNext) {
+	bool goOn;
+	do {
+		goOn = operandNext ? parseOperand(operandNext) : parseOperator(operandNext);
+	} while (goOn && _running);
+}
+
+// Read an operand, or something in front of it. Returns false at the end of the expression.
+bool IcpScript::parseOperand(bool &operandNext) {
+	const byte token = fetchByte();
+
+	if (token < 0x80) {
+		pushOperand(token);
+		if (!_running)
+			return false;
+
+		if (peekByte() == kTokenIndex) {
+			pushValue();
+			pushByte(fetchByte());
+		} else {
+			operandNext = false;
+		}
+		return true;
+	}
+
+	switch (token) {
+	case kTokenCall:
+	case kTokenEndCall:
+	case kTokenCallBuiltin:
+	case kTokenEndCallBuiltin:
+		stopTodo("function call");
+		return false;
+	case kTokenCast:
+		// The type, then the operator
+		pushByte(fetchByte());
+		pushByte(token);
+		break;
+	case kTokenEnd:
+		// Empty expression: remove the marker
+		--_sp;
+		return false;
+	default:
+		pushByte(token);
+		break;
+	}
+
+	return true;
+}
+
+// Read what follows an operand. Returns false at the end of the expression.
+bool IcpScript::parseOperator(bool &operandNext) {
+	if (peekByte() == kTokenOpen) {
+		pushValue();
+		pushByte(fetchByte());
+		return true;
+	}
+
+	// TODO: Apply the prefix and postfix operators
+	const byte pending = _data[_sp - 1];
+	if ((pending >= kTokenDereference && pending <= kTokenUnaryPlus) ||
+			peekByte() == kTokenIncrement || peekByte() == kTokenDecrement) {
+		stopTodo("unary operator");
+		return false;
+	}
+
+	const byte token = fetchByte();
+	switch (token) {
+	case kTokenClose:
+		reduceUntil(kTokenOpen);
+		return true;
+	case kTokenCloseIndex:
+		stopTodo("array");
+		return false;
+	case kTokenNextArg:
+	case kTokenEndCall:
+	case kTokenEndCallBuiltin:
+		stopTodo("function call");
+		return false;
+	case kTokenCondition:
+	case kTokenElse:
+		stopTodo("conditional expression");
+		return false;
+	case kTokenEnd:
+		reduceUntil(kTokenStart);
+		return false;
+	default:
+		if (token < 0x80 || token > 0xDF) {
+			stop(kIcpErrorSyntax);
+			return false;
+		}
+
+		// TODO: First apply the operators on the stack that have a higher priority
+		pushValue();
+		pushByte(token);
+		operandNext = true;
+		return true;
+	}
+}
+
+// Apply the operators on the stack, back to the given token
+void IcpScript::reduceUntil(byte token) {
+	--_sp;
+	if (_data[_sp] != token)
+		stopTodo("binary operator");
+}
+
+void IcpScript::stopTodo(const char *feature) {
+	debug(1, "TODO: %s at %04X, stopping the script", feature, _context.pc - _context.codeStart);
 	stop(kIcpErrorNone);
+}
+
+void IcpScript::pushOperand(byte token) {
+	typeFromToken(token);
+
+	if (token > 0x67) {
+		stop(kIcpErrorBadOperand);
+		return;
+	}
+
+	if (token >= 0x60) {
+		// Constant
+		_value.offset = 0;
+		_value.segment = 0;
+		_value.low = readCode16(_pc);
+		_value.high = readCode16(_pc + 2);
+		normalizeValue();
+		_pc += _value.size;
+		return;
+	}
+
+	uint16 offset = fetchUint16();
+	if (token >= 0x40) {
+		offset += kCommonStart;
+	} else if (token >= 0x20) {
+		offset += _context.staticStart;
+	} else {
+		// Local variable, or argument when it is negative
+		if (offset & 0x8000)
+			offset += _context.frameArgs;
+		offset += _context.frame;
+	}
+
+	_value.offset = offset;
+	_value.segment = kDataSegment;
+	loadValue();
+}
+
+void IcpScript::typeFromToken(byte token) {
+	const byte type = token & 0x1F;
+
+	_value.size = kTypeSizes[type];
+	_value.elementSize = kTypeSizes[type & 7];
+
+	if (token >= 0x60)
+		_value.flags = kValueConstant;
+	else if (type < 8)
+		_value.flags = kValueLoaded;
+	else if (type < 16)
+		_value.flags = kValueNear;
+	else if (type < 24)
+		_value.flags = kValueNear | kValueFar;
+	else
+		_value.flags = kValueNear | ((type & 1) ? kValueArray : kValuePointerArray);
+
+	// The even types are signed
+	if (!(_value.flags & (kValueArray | kValuePointerArray)) && !(token & 1))
+		_value.flags |= kValueSigned;
+}
+
+void IcpScript::loadValue() {
+	if (_value.flags & kValueConstant)
+		return;
+
+	_value.low = readData16(_value.segment, _value.offset);
+	_value.high = readData16(_value.segment, _value.offset + 2);
+	normalizeValue();
+}
+
+// Extend the value to 32 bits
+void IcpScript::normalizeValue() {
+	if (_value.flags & kValueFar)
+		return;
+
+	if (_value.flags & kValueNear) {
+		_value.high = kDataSegment;
+		return;
+	}
+
+	if (_value.size > 2)
+		return;
+
+	if (_value.size == 2)
+		_value.high = ((_value.flags & kValueSigned) && (_value.low & 0x8000)) ? 0xFFFF : 0;
+	else if (_value.flags & kValueSigned) {
+		_value.low = (int8)(_value.low & 0xFF);
+		_value.high = (_value.low & 0x8000) ? 0xFFFF : 0;
+	} else {
+		_value.low &= 0xFF;
+		_value.high = 0;
+	}
 }
 
 bool IcpScript::testValue() const {
@@ -426,11 +659,49 @@ bool IcpScript::testValue() const {
 	return (_value.low | _value.high) != 0;
 }
 
-byte IcpScript::fetchByte() {
-	if (_pc >= kCodeBufferSize)
-		error("IcpScript::fetchByte: Out of the code buffer");
+void IcpScript::pushByte(byte value) {
+	// The original doesn't check this
+	if (_sp >= kDataEnd)
+		error("IcpScript::pushByte: Stack overflow");
 
-	return _code[_pc++];
+	_data[_sp++] = value;
+}
+
+void IcpScript::pushUint16(uint16 value) {
+	pushByte(value & 0xFF);
+	pushByte(value >> 8);
+}
+
+void IcpScript::pushValue() {
+	pushUint16(_value.low);
+	pushUint16(_value.high);
+	pushUint16(_value.offset);
+	pushUint16(_value.segment);
+	pushByte(_value.size);
+	pushByte(_value.elementSize);
+	pushByte(_value.flags);
+	pushByte(_value.op);
+}
+
+uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {
+	// TODO: Handle the other segments
+	if (segment != kDataSegment)
+		error("IcpScript::readData16: Unknown segment %04X", segment);
+
+	return _data[offset] | (_data[(uint16)(offset + 1)] << 8);
+}
+
+byte IcpScript::peekByte() const {
+	if (_pc >= kCodeBufferSize)
+		error("IcpScript::peekByte: Out of the code buffer");
+
+	return _code[_pc];
+}
+
+byte IcpScript::fetchByte() {
+	const byte value = peekByte();
+	++_pc;
+	return value;
 }
 
 uint16 IcpScript::fetchUint16() {
