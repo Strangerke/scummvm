@@ -22,6 +22,7 @@
 #ifndef XENTAR_XENTAR_H
 #define XENTAR_XENTAR_H
 
+#include "common/array.h"
 #include "engines/engine.h"
 #include "graphics/screen.h"
 
@@ -40,6 +41,8 @@ public:
 
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
+
+	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
 
 private:
 	const XentarGameDescription *_gameDescription;

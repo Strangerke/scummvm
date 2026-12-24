@@ -1,7 +1,9 @@
 MODULE := engines/xentar
 
 MODULE_OBJS = \
+	commonvars.o \
 	gph.o \
+	icphost.o \
 	icpscript.o \
 	metaengine.o \
 	vol.o \

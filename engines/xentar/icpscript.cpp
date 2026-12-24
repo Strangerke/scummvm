@@ -20,6 +20,7 @@
  */
 
 
+#include "common/array.h"
 #include "common/debug.h"
 #include "common/endian.h"
 #include "common/memstream.h"
@@ -28,6 +29,7 @@
 
 #include "xentar/icpscript.h"
 #include "xentar/vol.h"
+#include "xentar/xentar.h"
 
 namespace Xentar {
 
@@ -104,11 +106,17 @@ static const byte kPriorities[0x50] = {
 	0x0C, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00		// :
 };
 
-IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
+IcpScript::IcpScript(XentarEngine *engine, VolumeManager &volumes) : _engine(engine), _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
 	_result(0), _running(false), _linePending(false), _error(kIcpErrorNone), _errorPos(0) {
 	memset(_code, 0, sizeof(_code));
-	// TODO: Read the initial values of the common variables in KX.EXE
 	memset(_data, 0, sizeof(_data));
+	initCommonVariables();
+}
+
+Common::String IcpScript::getString(uint16 offset) const {
+	const byte *start = _data + offset;
+	const byte *end = (const byte *)memchr(start, 0, sizeof(_data) - offset);
+	return Common::String((const char *)start, end ? end - start : 0);
 }
 
 void IcpScript::resetContext(uint16 arg) {
@@ -698,12 +706,34 @@ void IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
 		return;
 	}
 
-	// TODO: Call the builtin functions
-	if (number == kBuiltinCallHost)
-		debug(1, "TODO: host function %02X, with %u arguments", readData16(kDataSegment, args), argsSize / 4 - 1);
-	else
-		debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
+	if (number == kBuiltinCallHost) {
+		callHost(args, argsSize);
+		return;
+	}
+
+	// TODO: Call the other builtin functions
+	debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
 	stop(kIcpErrorNone);
+}
+
+// Call a function of the engine. The first argument is its number
+void IcpScript::callHost(uint16 args, uint argsSize) {
+	const uint16 function = readData16(kDataSegment, args);
+
+	// The arguments have 32 bits on the stack, but only the low words are given
+	Common::Array<uint16> hostArgs;
+	for (uint i = 4; i < argsSize; i += 4)
+		hostArgs.push_back(readData16(kDataSegment, args + i));
+
+	uint16 result;
+	if (!_engine->callHostFunction(function, hostArgs, result)) {
+		debug(1, "TODO: host function %02X, with %u arguments", function, hostArgs.size());
+		stop(kIcpErrorNone);
+		return;
+	}
+
+	_value.setLong(result);
+	_value.flags = kValueConstant;
 }
 
 // Apply the operators on the stack that go before the next one

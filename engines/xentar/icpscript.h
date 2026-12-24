@@ -24,6 +24,7 @@
 #define XENTAR_ICPSCRIPT_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 
 namespace Common {
 class MemoryReadStream;
@@ -32,6 +33,7 @@ class MemoryReadStream;
 namespace Xentar {
 
 class VolumeManager;
+class XentarEngine;
 
 /** Errors of the script interpreter, with the values of the original */
 enum IcpError {
@@ -54,11 +56,11 @@ enum IcpError {
  * The control flow is made of simple statements. The expressions keep the order
  * of the source code, and give the value that the statements use.
  *
- * For now it stops at the first call to a builtin function.
+ * For now it stops at the first function of the engine that isn't implemented.
  */
 class IcpScript {
 public:
-	IcpScript(VolumeManager &volumes);
+	IcpScript(XentarEngine *engine, VolumeManager &volumes);
 
 	/**
 	 * Run a script.
@@ -71,6 +73,9 @@ public:
 	/** Position of the last error, relative to the start of the statement. */
 	uint16 getErrorPos() const { return _errorPos; }
 
+	/** String from a near pointer of a script. */
+	Common::String getString(uint16 offset) const;
+
 private:
 	enum {
 		kCodeBufferSize = 0x7000,
@@ -79,6 +84,8 @@ private:
 		kDataSegment = 0x1000,
 		kDataSegmentSize = 0x10000,
 		kCommonStart = 0x1000,	///< variables shared by the scripts and the engine
+		kMapStart = 0x3000,		///< map buffer, 0x3000 bytes
+		kSequenceStart = 0x6000,	///< sequence buffer, 0x129C bytes
 		kDataStart = 0x8000,	///< static variables, then stack
 		kDataBufferSize = 0xA00,
 		kDataReserve = 0x100,	///< kept free for the stack
@@ -138,6 +145,7 @@ private:
 		uint16 line;
 	};
 
+	void initCommonVariables();
 	void resetContext(uint16 arg);
 	IcpError loadScript(uint script);
 	IcpError readVolEntry(uint entry);
@@ -175,6 +183,7 @@ private:
 	void enterFunction();
 	void finishBuiltinCall();
 	void callBuiltin(byte number, uint16 args, uint argsSize);
+	void callHost(uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);
 	void reduceUntil(byte token);
 
@@ -235,6 +244,7 @@ private:
 	/** Address of size bytes of static variables. */
 	byte *getStatic(uint16 offset, uint size);
 
+	XentarEngine *_engine;
 	VolumeManager &_volumes;
 	Context _context;
 	uint16 _pc;		///< next byte to read in the code buffer
