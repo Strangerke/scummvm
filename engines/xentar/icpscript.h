@@ -36,6 +36,7 @@ class VolumeManager;
 /** Errors of the script interpreter, with the values of the original */
 enum IcpError {
 	kIcpErrorNone = 0,
+	kIcpErrorNoFunction = 0x05,	///< the call target isn't a function
 	kIcpErrorNoRoom = 0x13,		///< the script or its data don't fit in memory
 	kIcpErrorBadMagic = 0x40,	///< bad signature or checksum
 	kIcpErrorBadVersion = 0x41,
@@ -53,7 +54,7 @@ enum IcpError {
  * The control flow is made of simple statements. The expressions keep the order
  * of the source code, and give the value that the statements use.
  *
- * For now it stops at the first function call.
+ * For now it stops at the first call to a builtin function.
  */
 class IcpScript {
 public:
@@ -169,9 +170,13 @@ private:
 	void exprLoop(bool operandNext);
 	bool parseOperand(bool &operandNext);
 	bool parseOperator(bool &operandNext);
+	void pushCallFrame(uint16 target);
+	void pushArgument();
+	void enterFunction();
+	void finishBuiltinCall();
+	void callBuiltin(byte number, uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);
 	void reduceUntil(byte token);
-	void stopTodo(const char *feature);
 
 	// Binary operators, between the left operand and the current value. The result
 	// is the current value.

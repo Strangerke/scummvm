@@ -71,6 +71,15 @@ static const byte kTypeSizes[32] = {
 	2, 2, 2, 2, 2, 2, 4, 1		// arrays
 };
 
+/** Statements that the calls look for */
+enum {
+	kStatementEnter = 0xE5,
+	kStatementLine = 0xEC
+};
+
+static const byte kBuiltinCount = 0x59;
+static const byte kBuiltinCallHost = 0x19;	///< its first argument is the number of a host function
+
 /** Number of binary operators, and of compound assignments */
 static const uint kBinaryCount = 12;
 
@@ -299,7 +308,7 @@ void IcpScript::mainLoop() {
 		case 0xE4:
 			opShortGoto();
 			break;
-		case 0xE5:
+		case kStatementEnter:
 			opEnter();
 			break;
 		case 0xE6:
@@ -320,7 +329,7 @@ void IcpScript::mainLoop() {
 		case 0xEB:
 			opSkip();
 			break;
-		case 0xEC:
+		case kStatementLine:
 			opLine();
 			break;
 		default:
@@ -509,11 +518,21 @@ bool IcpScript::parseOperand(bool &operandNext) {
 
 	switch (token) {
 	case kTokenCall:
-	case kTokenEndCall:
+		pushCallFrame(_context.codeStart + fetchUint16());
+		break;
 	case kTokenCallBuiltin:
-	case kTokenEndCallBuiltin:
-		stopTodo("function call");
+		pushCallFrame(fetchByte());
+		break;
+	case kTokenEndCall:
+		// No argument. The expression will continue when the function returns
+		--_sp;
+		enterFunction();
 		return false;
+	case kTokenEndCallBuiltin:
+		--_sp;
+		finishBuiltinCall();
+		operandNext = false;
+		break;
 	case kTokenCast:
 		// The type, then the operator
 		pushByte(fetchByte());
@@ -554,10 +573,31 @@ bool IcpScript::parseOperator(bool &operandNext) {
 		applyIndex();
 		return true;
 	case kTokenNextArg:
+		reduceUntil(kTokenCall);
+		if (!_running)
+			return false;
+
+		pushArgument();
+		pushByte(kTokenCall);
+		operandNext = true;
+		return true;
 	case kTokenEndCall:
-	case kTokenEndCallBuiltin:
-		stopTodo("function call");
+		reduceUntil(kTokenCall);
+		if (!_running)
+			return false;
+
+		// The expression will continue when the function returns
+		pushArgument();
+		enterFunction();
 		return false;
+	case kTokenEndCallBuiltin:
+		reduceUntil(kTokenCall);
+		if (!_running)
+			return false;
+
+		pushArgument();
+		finishBuiltinCall();
+		return true;
 	case kTokenCondition: {
 		reduceByPrecedence(token);
 		if (!_running)
@@ -599,6 +639,73 @@ bool IcpScript::parseOperator(bool &operandNext) {
 	}
 }
 
+/**
+ * Start a call. The target is an address, or the number of a builtin function.
+ *
+ * The arguments will be on the stack from the current position, with 4 bytes each.
+ * The token that marks the call stays after the last one until the end of the call.
+ */
+void IcpScript::pushCallFrame(uint16 target) {
+	// The original doesn't check this
+	if (_context.callStackTop < _context.codeEnd + kCallFrameSize)
+		error("IcpScript::pushCallFrame: Too many nested calls");
+
+	_context.callStackTop -= kCallFrameSize;
+
+	byte *frame = _code + _context.callStackTop;
+	WRITE_LE_UINT16(frame, target);
+	WRITE_LE_UINT16(frame + 2, _sp);
+	WRITE_LE_UINT16(frame + 4, _context.frame);
+	WRITE_LE_UINT16(frame + 6, _context.frameArgs);
+
+	pushByte(kTokenCall);
+}
+
+void IcpScript::pushArgument() {
+	pushUint16(_value.low);
+	pushUint16(_value.high);
+}
+
+// Jump to a function of the script. The call frame keeps the address to return to.
+void IcpScript::enterFunction() {
+	const uint16 target = readCode16(_context.callStackTop);
+	WRITE_LE_UINT16(_code + _context.callStackTop, _pc);
+	_pc = target;
+
+	if (peekByte() == kStatementLine) {
+		++_pc;
+		opLine();
+	}
+
+	if (peekByte() != kStatementEnter)
+		stop(kIcpErrorNoFunction);
+}
+
+void IcpScript::finishBuiltinCall() {
+	const uint16 call = _context.callStackTop;
+	_context.callStackTop += kCallFrameSize;
+
+	const uint16 args = readCode16(call + 2);
+	const uint argsSize = _sp - args;
+	_sp = args;
+
+	callBuiltin(readCode16(call) & 0xFF, args, argsSize);
+}
+
+void IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
+	if (number >= kBuiltinCount) {
+		stop(kIcpErrorSyntax);
+		return;
+	}
+
+	// TODO: Call the builtin functions
+	if (number == kBuiltinCallHost)
+		debug(1, "TODO: host function %02X, with %u arguments", readData16(kDataSegment, args), argsSize / 4 - 1);
+	else
+		debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
+	stop(kIcpErrorNone);
+}
+
 // Apply the operators on the stack that go before the next one
 void IcpScript::reduceByPrecedence(byte nextToken) {
 	const byte next = nextToken - 0x80 < ARRAYSIZE(kPriorities) ? kPriorities[nextToken - 0x80] : 0;
@@ -628,11 +735,6 @@ void IcpScript::reduceUntil(byte token) {
 
 		applyOperator(current);
 	}
-}
-
-void IcpScript::stopTodo(const char *feature) {
-	debug(1, "TODO: %s at %04X, stopping the script", feature, _context.pc - _context.codeStart);
-	stop(kIcpErrorNone);
 }
 
 void IcpScript::applyOperator(byte token) {
