@@ -80,9 +80,9 @@ void XentarEngine::icpRunScript(uint script, uint16 arg) {
 	// TODO: Load the texts of the script
 	const IcpError result = _icpScript.run(script, arg);
 
-	// TODO: Run script 0x9A before stopping, and show the position of the error
+	// TODO: Run script 0x9A before stopping
 	if (result != kIcpErrorNone)
-		error("ICP Execution Error %XH in script %02X", result, script);
+		error("ICP Execution Error %XH at %4XH in script %02X", result, _icpScript.getErrorPos(), script);
 }
 
 Common::Error XentarEngine::run() {

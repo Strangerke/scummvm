@@ -31,7 +31,8 @@
 
 namespace Xentar {
 
-IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context() {
+IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
+	_result(0), _running(false), _linePending(false), _error(kIcpErrorNone), _errorPos(0) {
 	memset(_code, 0, sizeof(_code));
 	memset(_data, 0, sizeof(_data));
 }
@@ -39,6 +40,8 @@ IcpScript::IcpScript(VolumeManager &volumes) : _volumes(volumes), _context() {
 void IcpScript::resetContext(uint16 arg) {
 	_context.arg = arg;
 	_context.header = 0;
+	_context.callStackStart = kCodeBufferSize;
+	_context.callStackTop = kCodeBufferSize;
 	_context.codeRoom = kCodeBufferSize - kCodeReserve;
 	_context.staticStart = kDataStart;
 	_context.dataRoom = kDataBufferSize - kDataReserve;
@@ -51,8 +54,7 @@ IcpError IcpScript::run(uint script, uint16 arg) {
 	if (result != kIcpErrorNone)
 		return result;
 
-	// TODO: Execute the script
-	return kIcpErrorNone;
+	return execute();
 }
 
 // The original can also load a script from its own file, but the game doesn't use it
@@ -110,6 +112,11 @@ IcpError IcpScript::checkHeader() {
 
 	debug(3, "Script: code %04X-%04X, pc %04X, %u bytes of static data",
 		_context.codeStart, _context.codeEnd, _context.pc, staticSize);
+
+	_errorPos = 0;
+	_result = 0;
+	_running = false;
+	_linePending = false;
 
 	initData();
 	return kIcpErrorNone;
@@ -177,6 +184,266 @@ byte *IcpScript::getStatic(uint16 offset, uint size) {
 		error("IcpScript::getStatic: %u bytes at %04X are out of the static data", size, offset);
 
 	return _data + _context.staticStart + offset;
+}
+
+IcpError IcpScript::execute() {
+	_running = true;
+	_error = kIcpErrorNone;
+	mainLoop();
+
+	return _error;
+}
+
+void IcpScript::mainLoop() {
+	_pc = _context.pc;
+	_sp = _context.sp;
+
+	// The argument of the script is pushed as a signed 32-bit value
+	WRITE_LE_UINT32(_data + _sp, (int32)(int16)_context.arg);
+	_sp += 4;
+	_context.frameArgs = 0;
+
+	while (_running) {
+		if (_linePending) {
+			_linePending = false;
+			traceLine();
+		}
+
+		if (_pc < _context.codeStart || _pc >= _context.codeEnd) {
+			--_pc;
+			stop(kIcpErrorBadPc);
+			break;
+		}
+
+		_context.pc = _pc;
+
+		const byte statement = fetchByte();
+		switch (statement) {
+		case 0xE0:
+			opExpression();
+			break;
+		case 0xE1:
+			opIf();
+			break;
+		case 0xE2:
+			opSwitch();
+			break;
+		case 0xE3:
+			opGoto();
+			break;
+		case 0xE4:
+			opShortGoto();
+			break;
+		case 0xE5:
+			opEnter();
+			break;
+		case 0xE6:
+			opReturn();
+			break;
+		case 0xE7:
+			// Does nothing
+			break;
+		case 0xE8:
+			opClear();
+			break;
+		case 0xE9:
+			opJumpIfTrue();
+			break;
+		case 0xEA:
+			opJumpIfFalse();
+			break;
+		case 0xEB:
+			opSkip();
+			break;
+		case 0xEC:
+			opLine();
+			break;
+		default:
+			if (statement > 0xEC) {
+				--_pc;
+				stop(kIcpErrorBadStatement);
+			} else {
+				// The other values start an expression
+				--_pc;
+				exprLoop();
+			}
+			break;
+		}
+	}
+}
+
+// The original prints this on the screen, only in its debug mode
+void IcpScript::traceLine() {
+	const char *name = "DMYNAME";
+	if (_context.includeIndex != 0xFFFF)
+		name = (const char *)_code + _context.header + readCode16(_context.includeNames + _context.includeIndex * 2);
+
+	debug(5, "$%4X %s #%u", _pc - _context.codeStart, name, _context.line);
+}
+
+void IcpScript::stop(IcpError error) {
+	_error = error;
+	_errorPos = _pc - _context.pc;
+	_running = false;
+}
+
+void IcpScript::endScript() {
+	_result = _value.low;
+	setIntResult(_result);
+	debug(3, "End of the script, result %d", (int16)_result);
+
+	// TODO: Go back to the calling script, if there is one
+	stop(kIcpErrorNone);
+}
+
+void IcpScript::setIntResult(int16 result) {
+	_value.low = result;
+	_value.high = result < 0 ? 0xFFFF : 0;
+	_value.flags = kValueConstant | kValueSigned;
+}
+
+void IcpScript::opExpression() {
+	// TODO: Push the marker of the start of an expression
+	exprLoop();
+}
+
+void IcpScript::opIf() {
+	const uint16 thenTarget = fetchUint16();
+	const uint16 elseTarget = fetchUint16();
+	_pc = _context.codeStart + (testValue() ? thenTarget : elseTarget);
+}
+
+void IcpScript::opSwitch() {
+	const byte size = fetchByte();
+	uint16 table = _context.codeStart + fetchUint16();
+	const uint16 defaultPc = _context.codeStart + fetchUint16();
+
+	// The table has the number of cases, their values, then their targets
+	const uint16 count = readCode16(table);
+	table += 2;
+	const uint16 targets = table + (size == 1 ? count : count * 2);
+
+	for (uint i = 0; i < count; ++i) {
+		const bool found = size == 1 ? (readCode16(table + i) & 0xFF) == (_value.low & 0xFF) :
+			readCode16(table + i * 2) == _value.low;
+		if (found) {
+			_pc = _context.codeStart + readCode16(targets + i * 2);
+			return;
+		}
+	}
+
+	_pc = defaultPc;
+}
+
+void IcpScript::opGoto() {
+	_pc = _context.codeStart + fetchUint16();
+}
+
+void IcpScript::opShortGoto() {
+	const int8 distance = (int8)fetchByte();
+	_pc += distance;
+}
+
+void IcpScript::opEnter() {
+	const uint16 argsSize = fetchUint16();
+	if (_context.callStackTop != _context.callStackStart)
+		_context.frameArgs = argsSize + readCode16(_context.callStackTop + 2) - _sp;
+
+	_context.frame = _sp;
+
+	const uint16 localsSize = fetchUint16();
+	const uint16 sp = (_sp + localsSize + 1) & ~1;
+	if (sp >= kDataEnd) {
+		stop(kIcpErrorNoLocalsRoom);
+		return;
+	}
+	_sp = sp;
+}
+
+void IcpScript::opReturn() {
+	const uint16 call = _context.callStackTop;
+	if (call >= _context.callStackStart) {
+		endScript();
+		return;
+	}
+
+	_context.callStackTop += kCallFrameSize;
+	_context.frameArgs = readCode16(call + 6);
+	_context.frame = readCode16(call + 4);
+	_sp = readCode16(call + 2);
+	_pc = readCode16(call);
+
+	// The call was in an expression, which continues with the returned value
+	exprLoop();
+}
+
+void IcpScript::opClear() {
+	_value.low = 0;
+	_value.high = 0;
+	_value.offset = 0;
+	_value.segment = 0;
+	_value.size = 1;
+	_value.elementSize = 1;
+	_value.flags = kValueConstant;
+	_value.op = 0xCD;
+}
+
+void IcpScript::opJumpIfTrue() {
+	const uint16 target = fetchUint16();
+	if (testValue())
+		_pc = _context.codeStart + target;
+}
+
+void IcpScript::opJumpIfFalse() {
+	const uint16 target = fetchUint16();
+	if (!testValue())
+		_pc = _context.codeStart + target;
+}
+
+// The compiler adds this after a return, to skip the one at the end of the function
+void IcpScript::opSkip() {
+	++_pc;
+}
+
+void IcpScript::opLine() {
+	_context.includeIndex = fetchByte();
+	_context.line = fetchUint16();
+	_linePending = true;
+}
+
+void IcpScript::exprLoop() {
+	// TODO: Evaluate the expressions
+	debug(3, "Expression at %04X, stopping the script", _pc - _context.codeStart);
+	stop(kIcpErrorNone);
+}
+
+bool IcpScript::testValue() const {
+	// Only the offset counts for a near pointer
+	const byte pointer = _value.flags & (kValueNear | kValueFar);
+	if (pointer == kValueNear || pointer == kValueFar)
+		return _value.low != 0;
+
+	return (_value.low | _value.high) != 0;
+}
+
+byte IcpScript::fetchByte() {
+	if (_pc >= kCodeBufferSize)
+		error("IcpScript::fetchByte: Out of the code buffer");
+
+	return _code[_pc++];
+}
+
+uint16 IcpScript::fetchUint16() {
+	const uint16 value = readCode16(_pc);
+	_pc += 2;
+	return value;
+}
+
+uint16 IcpScript::readCode16(uint16 offset) const {
+	if (offset > kCodeBufferSize - 2)
+		error("IcpScript::readCode16: Out of the code buffer");
+
+	return READ_LE_UINT16(_code + offset);
 }
 
 } // End of namespace Xentar
