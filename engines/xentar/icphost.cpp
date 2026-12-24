@@ -107,6 +107,18 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x70:
 		setPalette16(kInitialPalette);
 		break;
+	case 0x71:
+		palSetCurrent();
+		break;
+	case 0x74:
+		screenClear();
+		break;
+	case 0x75:
+		backbufClear();
+		break;
+	case 0xEC:
+		logoShow(args[0]);
+		break;
 	case 0xF1:
 		// Fatal error. The original first goes back to the text mode
 		error("%s", _icpScript.getString(args[0]).c_str());

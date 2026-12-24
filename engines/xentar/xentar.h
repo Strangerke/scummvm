@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "engines/engine.h"
+#include "graphics/managed_surface.h"
 #include "graphics/screen.h"
 
 #include "xentar/gph.h"
@@ -54,9 +55,30 @@ private:
 	TextBank _scriptTexts;
 	bool _scriptHasTexts;	///< the voices of a script need its texts
 	Graphics::Screen *_screen;
+	Graphics::ManagedSurface _backBuffer;
+	uint _dimChannel;		///< next component for palDimRotate()
+
+	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
+	uint _leftClicks;
+	uint _rightClicks;
 
 	/** Upload 16 packed colors. */
 	void setPalette16(const byte *palette);
+	void setUnpackedPalette(const byte *palette);
+	void palSetCurrent();
+	void palFade(const byte *to, const byte *from, uint step, uint delay);
+	void palFadeIn();
+	bool palDimRotate(byte *palette, uint amount);
+
+	void pollEvents();
+	void waitVRetrace();
+	void inputFlush();
+	uint takeClicks(uint &clicks);
+
+	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
+	void screenClear();
+	void backbufClear();
+	void logoShow(uint duration);
 
 	/**
 	 * Draw the first picture of a GPH file.

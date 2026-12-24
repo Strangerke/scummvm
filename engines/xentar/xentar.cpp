@@ -19,10 +19,8 @@
  *
  */
 
-#include "common/events.h"
 #include "common/ptr.h"
 #include "common/stream.h"
-#include "common/system.h"
 #include "engines/util.h"
 
 #include "xentar/detection.h"
@@ -32,7 +30,8 @@ namespace Xentar {
 
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
-	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr) {
+	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
+	_dimChannel(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 
 XentarEngine::~XentarEngine() {
@@ -94,13 +93,13 @@ void XentarEngine::icpRunScript(uint script, uint16 arg) {
 Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
+	_backBuffer.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
-	// TODO: Remove this when the scripts are executed. It shows the company logo (picture 0x185)
-	gphLoadDraw(kVolEtc, 18);
-
-	// The demo has no script
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
-	if (!(_gameDescription->desc.flags & ADGF_DEMO)) {
+	if (_gameDescription->desc.flags & ADGF_DEMO) {
+		// TODO: The demo has no script. For now, it only shows the company logo
+		picDraw(0x185);
+	} else {
 		// The CD version checks that a file of the CD is there
 		_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);
 
@@ -108,14 +107,8 @@ Common::Error XentarEngine::run() {
 		icpRunScript(0x8A, 0);
 	}
 
-	while (!shouldQuit()) {
-		Common::Event event;
-		while (_eventMan->pollEvent(event)) {
-		}
-
-		_screen->update();
-		_system->delayMillis(10);
-	}
+	while (!shouldQuit())
+		waitVRetrace();
 
 	return Common::kNoError;
 }

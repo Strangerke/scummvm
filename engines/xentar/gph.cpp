@@ -112,7 +112,7 @@ bool GphDecoder::getImage(uint index, Common::SeekableReadStream &gph, PaletteMo
 	if (paletteMode != kPaletteShow)
 		return false;
 
-	memcpy(_shownPalette, _scenePalette, kPackedPaletteSize);
+	showScenePalette();
 	return true;
 }
 

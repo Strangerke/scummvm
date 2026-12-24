@@ -100,7 +100,10 @@ public:
 	 */
 	bool decode(Common::SeekableReadStream &gph, Graphics::Surface &dst);
 
+	const byte *getScenePalette() const { return _scenePalette; }
 	const byte *getShownPalette() const { return _shownPalette; }
+	/** Note that the scene palette is now on screen. */
+	void showScenePalette() { memcpy(_shownPalette, _scenePalette, kPackedPaletteSize); }
 
 private:
 	enum {
