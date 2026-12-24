@@ -37,6 +37,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	result = 0;
 
 	switch (function) {
+	case 0x58:
+		result = textLoadForScript(args[0]);
+		break;
 	case 0xF1:
 		// Fatal error. The original first goes back to the text mode
 		error("%s", _icpScript.getString(args[0]).c_str());

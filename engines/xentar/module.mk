@@ -6,6 +6,7 @@ MODULE_OBJS = \
 	icphost.o \
 	icpscript.o \
 	metaengine.o \
+	text.o \
 	vol.o \
 	xentar.o
 

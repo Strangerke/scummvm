@@ -28,6 +28,7 @@
 
 #include "xentar/gph.h"
 #include "xentar/icpscript.h"
+#include "xentar/text.h"
 #include "xentar/vol.h"
 
 namespace Xentar {
@@ -49,6 +50,9 @@ private:
 	VolumeManager _volumes;
 	GphDecoder _gph;
 	IcpScript _icpScript;
+	TextBank _systemTexts;
+	TextBank _scriptTexts;
+	bool _scriptHasTexts;	///< the voices of a script need its texts
 	Graphics::Screen *_screen;
 
 	/** Upload 16 packed colors. */
@@ -61,6 +65,7 @@ private:
 	 */
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
+	bool textLoadForScript(uint script);
 	void icpRunScript(uint script, uint16 arg);
 };
 

@@ -32,7 +32,7 @@ namespace Xentar {
 
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
-	_icpScript(this, _volumes), _screen(nullptr) {
+	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr) {
 }
 
 XentarEngine::~XentarEngine() {
@@ -76,8 +76,14 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 	return true;
 }
 
+bool XentarEngine::textLoadForScript(uint script) {
+	_scriptHasTexts = _scriptTexts.open(_volumes, script);
+	return _scriptHasTexts;
+}
+
 void XentarEngine::icpRunScript(uint script, uint16 arg) {
-	// TODO: Load the texts of the script
+	textLoadForScript(script);
+
 	const IcpError result = _icpScript.run(script, arg);
 
 	// TODO: Run script 0x9A before stopping
@@ -94,8 +100,10 @@ Common::Error XentarEngine::run() {
 
 	// The demo has no script
 	// TODO: Set the shared variables that depend on the configuration, such as the language
-	if (!(_gameDescription->desc.flags & ADGF_DEMO))
+	if (!(_gameDescription->desc.flags & ADGF_DEMO)) {
+		_systemTexts.open(_volumes, 0x88);
 		icpRunScript(0x8A, 0);
+	}
 
 	while (!shouldQuit()) {
 		Common::Event event;
