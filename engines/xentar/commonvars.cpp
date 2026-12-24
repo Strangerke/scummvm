@@ -184,4 +184,8 @@ void IcpScript::initCommonVariables() {
 	WRITE_LE_UINT16(common + 0x1456, kDataSegment);
 }
 
+void IcpScript::setCommonVariable(uint16 offset, uint16 value) {
+	WRITE_LE_UINT16(_data + kCommonStart + offset, value);
+}
+
 } // End of namespace Xentar

@@ -99,8 +99,11 @@ Common::Error XentarEngine::run() {
 	gphLoadDraw(kVolEtc, 18);
 
 	// The demo has no script
-	// TODO: Set the shared variables that depend on the configuration, such as the language
+	// TODO: Set the other shared variables that depend on the configuration, such as the language
 	if (!(_gameDescription->desc.flags & ADGF_DEMO)) {
+		// The CD version checks that a file of the CD is there
+		_icpScript.setCommonVariable(0x1A, (_gameDescription->features & GF_CD) ? 1 : 0);
+
 		_systemTexts.open(_volumes, 0x88);
 		icpRunScript(0x8A, 0);
 	}

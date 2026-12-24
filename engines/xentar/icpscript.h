@@ -73,6 +73,13 @@ public:
 	/** Position of the last error, relative to the start of the statement. */
 	uint16 getErrorPos() const { return _errorPos; }
 
+	/** Memory of the scripts, from a near pointer. */
+	byte getByte(uint16 offset) const { return _data[offset]; }
+	void setByte(uint16 offset, byte value) { _data[offset] = value; }
+
+	/** Set a variable that the scripts share with the engine. */
+	void setCommonVariable(uint16 offset, uint16 value);
+
 	/** String from a near pointer of a script. */
 	Common::String getString(uint16 offset) const;
 

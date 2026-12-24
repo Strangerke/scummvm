@@ -2,6 +2,7 @@ MODULE := engines/xentar
 
 MODULE_OBJS = \
 	commonvars.o \
+	format.o \
 	gph.o \
 	icphost.o \
 	icpscript.o \
