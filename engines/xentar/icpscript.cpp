@@ -742,6 +742,9 @@ void IcpScript::callHost(uint16 args, uint argsSize) {
 
 	_value.setLong(result);
 	_value.flags = kValueConstant;
+
+	if (_engine->shouldQuit())
+		stop(kIcpErrorNone);
 }
 
 // Apply the operators on the stack that go before the next one

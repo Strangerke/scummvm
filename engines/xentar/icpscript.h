@@ -40,6 +40,12 @@ class XentarEngine;
 enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonCdVersion = 0x001A,
+	kCommonViewX = 0x13E6,			///< rectangle of the last picture
+	kCommonViewY = 0x13E8,
+	kCommonViewWidth = 0x13EA,
+	kCommonViewHeight = 0x13EC,
+	kCommonViewXBytes = 0x13EE,		///< in groups of 8 pixels
+	kCommonViewWidthBytes = 0x13F0,
 	kCommonVolQuiet = 0x14AC		///< byte, see VolumeManager::openEntry()
 };
 
@@ -86,6 +92,7 @@ public:
 	void setByte(uint16 offset, byte value) { _data[offset] = value; }
 
 	/** Set a variable that the scripts share with the engine. */
+	uint16 getWord(uint16 offset) const { return getByte(offset) | (getByte(offset + 1) << 8); }
 	void setCommonVariable(uint16 offset, uint16 value);
 	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
 

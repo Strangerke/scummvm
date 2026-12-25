@@ -23,6 +23,8 @@
 #define XENTAR_XENTAR_H
 
 #include "common/array.h"
+#include "common/keyboard.h"
+#include "common/queue.h"
 #include "common/random.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
@@ -36,6 +38,12 @@
 namespace Xentar {
 
 struct XentarGameDescription;
+
+/** Where to draw */
+enum Page {
+	kPageVram = 0,
+	kPageBack = 2
+};
 
 class XentarEngine : public Engine {
 public:
@@ -60,6 +68,12 @@ private:
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
+	uint _drawPage;
+	uint32 _lastFrame;		///< last frame shown by idle()
+
+	Common::Queue<byte> _keys;	///< keyboard buffer
+	uint32 _heldKeys;
+	byte _modifiers;
 	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
 	uint _leftClicks;
 	uint _rightClicks;
@@ -72,12 +86,21 @@ private:
 	void palFadeIn();
 	bool palDimRotate(byte *palette, uint amount);
 
-	void pollEvents();
+	void idle();
+	void delay(uint duration);
 	void waitVRetrace();
+
+	void handleKey(Common::KeyCode keycode, bool pressed);
+	void pollEvents();
+	byte inputPollKey();
 	void inputFlush();
 	uint takeClicks(uint &clicks);
+	uint inputGet();
+	void inputWaitRelease();
+	void gameIdle();
 
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
+	void pageSelect(uint page);
 	void screenClear();
 	void backbufClear();
 
@@ -88,6 +111,7 @@ private:
 	void sparkleMove(Sparkle &sparkle);
 	void sparklesUpdate(Sparkle *sparkles, uint count);
 	void logoShow(uint duration);
+	void titleEffectA(uint16 rect);
 
 	/**
 	 * Draw the first picture of a GPH file.

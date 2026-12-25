@@ -128,6 +128,7 @@ bool GphDecoder::decode(Common::SeekableReadStream &gph, Graphics::Surface &dst)
 		return false;
 
 	height = MIN<int>(height, kMaxHeight);
+	_rect = Common::Rect(x1 * 2, y1, (x1 + width) * 2, y1 + height);
 
 	_dst = &dst;
 	_dstColumn = x1 >> 2;

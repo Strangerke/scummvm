@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/events.h"
 #include "common/system.h"
 
 #include "xentar/xentar.h"
@@ -88,25 +87,24 @@ void XentarEngine::setUnpackedPalette(const byte *palette) {
 	_screen->setPalette(rgb, 0, kPaletteColors);
 }
 
-void XentarEngine::pollEvents() {
-	Common::Event event;
-	while (_eventMan->pollEvent(event)) {
-		switch (event.type) {
-		case Common::EVENT_KEYDOWN:
-		case Common::EVENT_KEYUP:
-			// The original keeps the last code of the keyboard, which also sends one on release
-			_keyboardUsed = true;
-			break;
-		case Common::EVENT_LBUTTONUP:
-			++_leftClicks;
-			break;
-		case Common::EVENT_RBUTTONUP:
-			++_rightClicks;
-			break;
-		default:
-			break;
-		}
+// Keep the window alive while the game waits
+void XentarEngine::idle() {
+	pollEvents();
+
+	const uint32 frame = _system->getMillis() * 7 / 100;
+	if (frame != _lastFrame) {
+		_lastFrame = frame;
+		_screen->update();
 	}
+
+	_system->delayMillis(1);
+}
+
+// ICP host function 0x1B
+void XentarEngine::delay(uint duration) {
+	const uint32 start = _system->getMillis();
+	while (_system->getMillis() - start < duration && !shouldQuit())
+		idle();
 }
 
 // Wait for the next frame of the VGA, at 70 Hz
@@ -118,19 +116,6 @@ void XentarEngine::waitVRetrace() {
 
 	while (_system->getMillis() * 7 / 100 == frame)
 		_system->delayMillis(1);
-}
-
-// ICP host function 0x65
-void XentarEngine::inputFlush() {
-	pollEvents();
-	_keyboardUsed = false;
-}
-
-// ICP host functions 0x47 and 0x48
-uint XentarEngine::takeClicks(uint &clicks) {
-	const uint result = clicks;
-	clicks = 0;
-	return result;
 }
 
 // ICP host function 0x51
@@ -228,15 +213,61 @@ bool XentarEngine::palDimRotate(byte *palette, uint amount) {
 	return result;
 }
 
-// ICP host function 0x74
+// ICP host function 0xAC
+void XentarEngine::pageSelect(uint page) {
+	// TODO: The second page of the VRAM (1), and the second back buffer (3)
+	_drawPage = page;
+}
+
+// ICP host function 0x74. The back buffer is never cleared here
 void XentarEngine::screenClear() {
-	// TODO: Select the page to clear
 	_screen->clear(0);
 }
 
 // ICP host function 0x75
 void XentarEngine::backbufClear() {
 	_backBuffer.clear(0);
+}
+
+/**
+ * Show a part of the back buffer in 128 frames, a few pixels at a time.
+ *
+ * ICP host function 0xED
+ *
+ * @param rect	offset in the script memory: left, top, width and height
+ */
+void XentarEngine::titleEffectA(uint16 rect) {
+	const int left = _icpScript.getWord(rect) & ~7;
+	const int top = _icpScript.getWord(rect + 2);
+	const int right = MIN<int>(left + (_icpScript.getWord(rect + 4) & ~7), _screen->w);
+	const int height = (_icpScript.getWord(rect + 6) + 15) & ~15;
+	const int bottom = MIN<int>(top + height, _screen->h);
+
+	// Pixels already shown in each group of 8, for 16 lines
+	byte masks[16] = {};
+	uint line = 0;
+	byte bit = 0x80;
+
+	for (uint frame = 0; frame < 128 && !shouldQuit(); ++frame) {
+		masks[line] |= bit;
+
+		waitVRetrace();
+		for (int y = top + line; y < bottom; y += 16) {
+			const byte *src = (const byte *)_backBuffer.getBasePtr(0, y);
+			byte *dst = (byte *)_screen->getBasePtr(0, y);
+			for (int x = left; x < right; ++x) {
+				if (masks[line] & (0x80 >> (x & 7)))
+					dst[x] = src[x];
+			}
+		}
+		_screen->addDirtyRect(Common::Rect(left, top, right, bottom));
+
+		// Rotate the bit, and go one line further after each turn
+		if (bit & 0x80)
+			++line;
+		bit = (bit << 1) | (bit >> 7);
+		line = (line + 5) & 15;
+	}
 }
 
 /**
@@ -357,7 +388,7 @@ void XentarEngine::sparklesUpdate(Sparkle *sparkles, uint count) {
 
 // ICP host function 0xEC. Show the company logo, until a time in milliseconds, a key or a click
 void XentarEngine::logoShow(uint duration) {
-	// TODO: Select the first page
+	pageSelect(kPageVram);
 	palSetCurrent();
 	picDraw(0x185, kPaletteStore);
 	// TODO: Play music 1

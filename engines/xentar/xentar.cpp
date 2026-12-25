@@ -31,7 +31,8 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_random("xentar"), _dimChannel(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
+	_random("xentar"), _dimChannel(0), _drawPage(kPageVram), _lastFrame(0),
+	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 
 XentarEngine::~XentarEngine() {
@@ -65,12 +66,24 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 	if (!gph)
 		return false;
 
-	// TODO: Hide the mouse cursor, and select the page to draw on
+	// TODO: Hide the mouse cursor
 	if (_gph.getImage(1, *gph, paletteMode))
 		setPalette16(_gph.getShownPalette());
 
-	_gph.decode(*gph, *_screen->surfacePtr());
-	_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+	if (_drawPage >= kPageBack) {
+		_gph.decode(*gph, *_backBuffer.surfacePtr());
+	} else {
+		_gph.decode(*gph, *_screen->surfacePtr());
+		_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+	}
+
+	const Common::Rect &rect = _gph.getRect();
+	_icpScript.setCommonVariable(kCommonViewX, rect.left);
+	_icpScript.setCommonVariable(kCommonViewY, rect.top);
+	_icpScript.setCommonVariable(kCommonViewWidth, rect.width());
+	_icpScript.setCommonVariable(kCommonViewHeight, rect.height());
+	_icpScript.setCommonVariable(kCommonViewXBytes, rect.left / 8);
+	_icpScript.setCommonVariable(kCommonViewWidthBytes, rect.width() / 8);
 
 	return true;
 }

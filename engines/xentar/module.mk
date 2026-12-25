@@ -6,6 +6,7 @@ MODULE_OBJS = \
 	gph.o \
 	icphost.o \
 	icpscript.o \
+	input.o \
 	metaengine.o \
 	screen.o \
 	text.o \

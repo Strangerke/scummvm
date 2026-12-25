@@ -94,6 +94,26 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	result = 0;
 
 	switch (function) {
+	case 0x15:
+		// TODO: Wait for the end of the voice
+		break;
+	case 0x18:
+		// TODO: Play a voice
+		break;
+	case 0x1B:
+		delay(args[0]);
+		break;
+	case 0x1D:
+	case 0x1F:
+	case 0x20:
+		// TODO: Play a music, play it with a fade in, and fade it out
+		break;
+	case 0x51:
+		picDraw(args[0]);
+		break;
+	case 0x52:
+		picDraw(args[0], kPaletteStore);
+		break;
 	case 0x58:
 		result = textLoadForScript(args[0]);
 		break;
@@ -103,6 +123,18 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x63:
 		result = loadFile(_icpScript.getString(args[0]), args[1], args[2], args[3], (args[4] << 16) | args[5]);
+		break;
+	case 0x65:
+		inputFlush();
+		break;
+	case 0x68:
+		gameIdle();
+		break;
+	case 0x6D:
+		inputWaitRelease();
+		break;
+	case 0x6F:
+		result = inputGet();
 		break;
 	case 0x70:
 		setPalette16(kInitialPalette);
@@ -116,8 +148,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x75:
 		backbufClear();
 		break;
+	case 0xAD:
+		pageSelect(kPageVram);
+		break;
+	case 0xAE:
+		pageSelect(kPageBack);
+		break;
 	case 0xEC:
 		logoShow(args[0]);
+		break;
+	case 0xED:
+		titleEffectA(args[0]);
 		break;
 	case 0xF1:
 		// Fatal error. The original first goes back to the text mode

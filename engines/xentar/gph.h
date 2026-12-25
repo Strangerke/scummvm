@@ -24,6 +24,7 @@
 #define XENTAR_GPH_H
 
 #include "common/bitstream.h"
+#include "common/rect.h"
 
 namespace Common {
 class SeekableReadStream;
@@ -100,6 +101,9 @@ public:
 	 */
 	bool decode(Common::SeekableReadStream &gph, Graphics::Surface &dst);
 
+	/** Position of the last picture. The horizontal values are multiples of 8 */
+	const Common::Rect &getRect() const { return _rect; }
+
 	const byte *getScenePalette() const { return _scenePalette; }
 	const byte *getShownPalette() const { return _shownPalette; }
 	/** Note that the scene palette is now on screen. */
@@ -118,6 +122,7 @@ private:
 	byte _scenePalette[kPackedPaletteSize];	///< last palette stored by a picture
 	byte _shownPalette[kPackedPaletteSize];	///< palette to show on screen
 
+	Common::Rect _rect;
 	uint16 _distances[256];
 	byte _ring[kRingSize];
 
