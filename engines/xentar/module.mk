@@ -11,6 +11,7 @@ MODULE_OBJS = \
 	input.o \
 	message.o \
 	metaengine.o \
+	save.o \
 	screen.o \
 	text.o \
 	vol.o \

@@ -83,6 +83,25 @@ uint16 XentarEngine::volOpenEntry(uint volume, uint entry) {
 	return stream ? kHandle : 0;
 }
 
+/** Random generator of the original. The scripts need the same values. */
+static uint16 randNext(uint16 seed) {
+	const byte low = seed & 0xFF;
+	const byte high = seed >> 8;
+	const byte mixed = low * 4 + high;
+
+	const uint16 value = ((mixed << 8) | low) * 4 + low;
+	// The two bytes are added without a carry
+	return (byte)(value + 0x19) | ((byte)((value >> 8) + high + 0x36) << 8);
+}
+
+/** Give the 38 values that follow a seed. KX.CRD has one for each scene of the gallery that was unlocked. */
+void XentarEngine::randomFillSeeded(uint16 values, uint16 seed) {
+	for (uint i = 0; i < 38; ++i) {
+		seed = randNext(seed);
+		_icpScript.setWord(values + i * 2, seed);
+	}
+}
+
 /**
  * Functions of the engine that the scripts can call.
  *
@@ -156,6 +175,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x58:
 		result = textLoadForScript(args[0]);
 		break;
+	case 0x5B:
+		result = saveListFiles();
+		break;
 	case 0x5C:
 	case 0x61:
 		result = fileExists(_icpScript.getString(args[0]));
@@ -193,6 +215,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x75:
 		backbufClear();
 		break;
+	case 0xA3:
+		result = _icpScript.nearAlloc(args[0]);
+		break;
+	case 0xA5:
+		_icpScript.nearFree(args[0]);
+		break;
 	case 0xAD:
 		pageSelect(kPageVram);
 		break;
@@ -204,6 +232,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xCC:
 		return msgSayRange(args[0], args[0]);
+	case 0xE8:
+		randomFillSeeded(args[0], args[1]);
+		break;
 	case 0xEC:
 		logoShow(args[0]);
 		break;

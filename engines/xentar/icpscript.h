@@ -41,10 +41,12 @@ class XentarEngine;
 enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonCdVersion = 0x001A,
+	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
 	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
+	kCommonSaveList = 0x1362,		///< near pointer, see XentarEngine::saveListFiles()
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
@@ -118,6 +120,14 @@ public:
 	 */
 	uint32 loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size);
 
+	/**
+	 * Allocate memory that the scripts can use.
+	 *
+	 * @return a near pointer
+	 */
+	uint16 nearAlloc(uint size);
+	void nearFree(uint16 pointer);
+
 	/** String from a near pointer of a script. */
 	Common::String getString(uint16 offset) const;
 	Common::String getCommonString(uint16 offset) const { return getString(kCommonStart + offset); }
@@ -136,6 +146,8 @@ private:
 		kDataBufferSize = 0xA00,
 		kDataReserve = 0x100,	///< kept free for the stack
 		kDataEnd = kDataStart + kDataBufferSize,
+		kHeapStart = kDataEnd,	///< for nearAlloc()
+		kHeapEnd = kDataSegmentSize,
 		kHeaderSize = 0x20,
 		kCallFrameSize = 8,
 		kMaxNestedScripts = 8,
@@ -168,6 +180,12 @@ private:
 
 		uint32 getLong() const { return low | ((uint32)high << 16); }
 		void setLong(uint32 value) { low = value & 0xFFFF; high = value >> 16; }
+	};
+
+	/** Memory given by nearAlloc() */
+	struct HeapBlock {
+		uint start;
+		uint size;
 	};
 
 	/** State of a script. These are offsets in the code buffer or in the data segment. */
@@ -298,6 +316,7 @@ private:
 	VolumeManager &_volumes;
 	Context _context;
 	Common::Array<Context> _callers;	///< scripts that wait for the end of the current one
+	Common::Array<HeapBlock> _heap;	///< in the order of the memory
 	uint16 _pc;		///< next byte to read in the code buffer
 	uint16 _sp;		///< first free byte of the stack
 	Value _value;	///< current value of the expression, then its result

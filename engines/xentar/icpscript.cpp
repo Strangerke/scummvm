@@ -123,6 +123,34 @@ uint32 IcpScript::loadData(Common::SeekableReadStream &stream, uint16 segment, u
 	return stream.read(_data + offset, size);
 }
 
+uint16 IcpScript::nearAlloc(uint size) {
+	// Use the first free space that is large enough
+	uint start = kHeapStart;
+	uint i = 0;
+	for (; i < _heap.size() && _heap[i].start - start < size; ++i)
+		start = _heap[i].start + _heap[i].size;
+
+	if (kHeapEnd - start < size)
+		error("IcpScript::nearAlloc: Not enough memory for %u bytes", size);
+
+	const HeapBlock block = { start, size };
+	_heap.insert_at(i, block);
+	return start;
+}
+
+void IcpScript::nearFree(uint16 pointer) {
+	if (pointer == 0)
+		return;
+
+	for (uint i = 0; i < _heap.size(); ++i) {
+		if (_heap[i].start == pointer) {
+			_heap.remove_at(i);
+			return;
+		}
+	}
+	warning("IcpScript::nearFree: No memory allocated at %04X", pointer);
+}
+
 Common::String IcpScript::getString(uint16 offset) const {
 	const byte *start = _data + offset;
 	const byte *end = (const byte *)memchr(start, 0, sizeof(_data) - offset);

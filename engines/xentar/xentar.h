@@ -158,6 +158,11 @@ private:
 	 */
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
+	uint saveListFiles();
+	bool saveIsBefore(uint16 entry, bool byDate) const;
+	void saveSortList(uint16 list, uint count, uint order);
+
+	void randomFillSeeded(uint16 values, uint16 seed);
 	uint16 volOpenEntry(uint volume, uint entry);
 	uint32 loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size);
 	bool textLoadForScript(uint script);
