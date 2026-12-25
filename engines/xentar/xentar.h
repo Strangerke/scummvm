@@ -30,6 +30,7 @@
 #include "graphics/managed_surface.h"
 #include "graphics/screen.h"
 
+#include "xentar/anim.h"
 #include "xentar/gph.h"
 #include "xentar/icpscript.h"
 #include "xentar/text.h"
@@ -42,6 +43,7 @@ struct XentarGameDescription;
 /** Where to draw */
 enum Page {
 	kPageVram = 0,
+	kPageHidden = 1,	///< second page of the VRAM
 	kPageBack = 2
 };
 
@@ -55,6 +57,13 @@ public:
 
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
 
+	/** Time in ticks of the original, at 256 Hz. */
+	uint16 getTicks() const;
+	void gameIdle();
+	/** Change a color, given as two bytes like in the pictures. */
+	void setColor(uint index, uint16 color);
+	void copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src);
+
 private:
 	const XentarGameDescription *_gameDescription;
 	VolumeManager _volumes;
@@ -64,11 +73,14 @@ private:
 	TextBank _scriptTexts;
 	bool _scriptHasTexts;	///< the voices of a script need its texts
 	Graphics::Screen *_screen;
+	Graphics::ManagedSurface _hiddenPage;
 	Graphics::ManagedSurface _backBuffer;
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
 	uint _drawPage;
+	uint _animSet;			///< animations of the last picture from kVolPic1 to kVolPic4
+	AnimPlayer _anims;
 	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
 	uint32 _lastFrame;		///< last frame shown by idle()
 
@@ -100,10 +112,11 @@ private:
 	uint takeClicks(uint &clicks);
 	uint inputGet();
 	void inputWaitRelease();
-	void gameIdle();
 
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
+	void animLoad(uint gphVolume, uint animVolume, uint entry);
 	void pageSelect(uint page);
+	Graphics::ManagedSurface &getPage(uint page);
 	void screenClear();
 	void backbufClear();
 

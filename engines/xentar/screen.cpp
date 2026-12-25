@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/ptr.h"
+#include "common/stream.h"
 #include "common/system.h"
 
 #include "xentar/xentar.h"
@@ -87,6 +89,10 @@ void XentarEngine::setUnpackedPalette(const byte *palette) {
 	_screen->setPalette(rgb, 0, kPaletteColors);
 }
 
+uint16 XentarEngine::getTicks() const {
+	return (uint64)_system->getMillis() * 256 / 1000;
+}
+
 // Keep the window alive while the game waits
 void XentarEngine::idle() {
 	pollEvents();
@@ -149,6 +155,7 @@ void XentarEngine::picDraw(uint picture, PaletteMode paletteMode) {
 			uint entry = picture - first;
 
 			if (volume == kVolPic1) {
+				_animSet = entry;
 				for (uint j = 0; j < ARRAYSIZE(kPicVolumeCounts) && entry >= kPicVolumeCounts[j]; ++j) {
 					entry -= kPicVolumeCounts[j];
 					++volume;
@@ -237,8 +244,40 @@ bool XentarEngine::palDimRotate(byte *palette, uint amount) {
 
 // ICP host function 0xAC
 void XentarEngine::pageSelect(uint page) {
-	// TODO: The second page of the VRAM (1), and the second back buffer (3)
+	// TODO: The second back buffer (3)
 	_drawPage = page;
+}
+
+Graphics::ManagedSurface &XentarEngine::getPage(uint page) {
+	if (page == kPageVram)
+		return *_screen;
+
+	return page == kPageHidden ? _hiddenPage : _backBuffer;
+}
+
+void XentarEngine::copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src) {
+	getPage(dstPage).blitFrom(getPage(srcPage), src, dst);
+}
+
+/**
+ * Load a set of animations, with the picture that has their images.
+ *
+ * ICP host function 0x0A
+ */
+void XentarEngine::animLoad(uint gphVolume, uint animVolume, uint entry) {
+	_anims.free();
+
+	const uint page = _drawPage;
+	pageSelect(kPageHidden);
+	gphLoadDraw(gphVolume, entry, kPaletteStore);
+	pageSelect(page);
+
+	if (gphVolume == kVolEtc)
+		entry = 0x5F;
+
+	const bool useRatedArt = _icpScript.getCommonByte(kCommonUseRatedArt) != 0;
+	Common::ScopedPtr<Common::SeekableReadStream> stream(_volumes.load(animVolume, entry, useRatedArt));
+	_anims.load(stream.get());
 }
 
 // ICP host function 0x74. The back buffer is never cleared here

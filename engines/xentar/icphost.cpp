@@ -94,6 +94,36 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	result = 0;
 
 	switch (function) {
+	case 0x00:
+		_anims.setup(args[0], args[1]);
+		break;
+	case 0x01:
+		_anims.start(args[0]);
+		break;
+	case 0x02:
+		_anims.playWait(args[0]);
+		break;
+	case 0x03:
+		_anims.stop(args[0]);
+		break;
+	case 0x04:
+		_anims.playAllWait();
+		break;
+	case 0x05:
+		_anims.stopAll();
+		break;
+	case 0x06:
+		_anims.playBlocking(args[0]);
+		break;
+	case 0x07:
+		_anims.update();
+		break;
+	case 0x08:
+		_anims.free();
+		break;
+	case 0x09:
+		animLoad(kVolPicA, kVolAsq, _animSet);
+		break;
 	case 0x15:
 		// TODO: Wait for the end of the voice
 		break;

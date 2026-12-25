@@ -1,6 +1,7 @@
 MODULE := engines/xentar
 
 MODULE_OBJS = \
+	anim.o \
 	commonvars.o \
 	format.o \
 	gph.o \

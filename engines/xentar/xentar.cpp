@@ -31,7 +31,7 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_random("xentar"), _dimChannel(0), _drawPage(kPageVram), _lastFrame(0),
+	_random("xentar"), _dimChannel(0), _drawPage(kPageVram), _animSet(0), _anims(this), _lastFrame(0),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 
@@ -43,21 +43,33 @@ bool XentarEngine::hasFeature(EngineFeature f) const {
 	return f == kSupportsReturnToLauncher;
 }
 
+static void convertColor(const byte *color, byte *rgb) {
+	// The original shifts the 4-bit components by 2 to get the 6 bits of the VGA
+	const byte r = (color[0] >> 4) << 2;
+	const byte g = (color[1] & 15) << 2;
+	const byte b = (color[0] & 15) << 2;
+
+	rgb[0] = (r << 2) | (r >> 4);
+	rgb[1] = (g << 2) | (g >> 4);
+	rgb[2] = (b << 2) | (b >> 4);
+}
+
 void XentarEngine::setPalette16(const byte *palette) {
 	byte rgb[kPaletteColors * 3];
 
-	for (int i = 0; i < kPaletteColors; ++i) {
-		// The original shifts the 4-bit components by 2 to get the 6 bits of the VGA
-		const byte r = (palette[i * 2] >> 4) << 2;
-		const byte g = (palette[i * 2 + 1] & 15) << 2;
-		const byte b = (palette[i * 2] & 15) << 2;
-
-		rgb[i * 3] = (r << 2) | (r >> 4);
-		rgb[i * 3 + 1] = (g << 2) | (g >> 4);
-		rgb[i * 3 + 2] = (b << 2) | (b >> 4);
-	}
+	for (int i = 0; i < kPaletteColors; ++i)
+		convertColor(palette + i * 2, rgb + i * 3);
 
 	_screen->setPalette(rgb, 0, kPaletteColors);
+}
+
+// ICP host function 0xC6
+void XentarEngine::setColor(uint index, uint16 color) {
+	const byte packed[2] = { (byte)(color & 0xFF), (byte)(color >> 8) };
+	byte rgb[3];
+
+	convertColor(packed, rgb);
+	_screen->setPalette(rgb, index & 15, 1);
 }
 
 // ICP host function 0x53
@@ -70,12 +82,9 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 	if (_gph.getImage(1, *gph, paletteMode))
 		setPalette16(_gph.getShownPalette());
 
-	if (_drawPage >= kPageBack) {
-		_gph.decode(*gph, *_backBuffer.surfacePtr());
-	} else {
-		_gph.decode(*gph, *_screen->surfacePtr());
+	_gph.decode(*gph, *getPage(_drawPage).surfacePtr());
+	if (_drawPage == kPageVram)
 		_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
-	}
 
 	const Common::Rect &rect = _gph.getRect();
 	_icpScript.setCommonVariable(kCommonViewX, rect.left);
@@ -106,6 +115,7 @@ void XentarEngine::icpRunScript(uint script, uint16 arg) {
 Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
+	_hiddenPage.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 	_backBuffer.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
@@ -120,8 +130,11 @@ Common::Error XentarEngine::run() {
 		icpRunScript(0x8A, 0);
 	}
 
-	while (!shouldQuit())
+	// TODO: Remove the animations from here when the scripts are complete
+	while (!shouldQuit()) {
+		_anims.update();
 		waitVRetrace();
+	}
 
 	return Common::kNoError;
 }
