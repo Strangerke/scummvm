@@ -23,6 +23,7 @@
 #define XENTAR_XENTAR_H
 
 #include "common/array.h"
+#include "common/random.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
 #include "graphics/screen.h"
@@ -56,6 +57,7 @@ private:
 	bool _scriptHasTexts;	///< the voices of a script need its texts
 	Graphics::Screen *_screen;
 	Graphics::ManagedSurface _backBuffer;
+	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
 	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
@@ -78,6 +80,13 @@ private:
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
 	void screenClear();
 	void backbufClear();
+
+	struct Sparkle;
+	bool plotPixel(int x, int y, byte color);
+	void sparklePlot(Sparkle &sparkle, byte color);
+	void sparkleStart(Sparkle &sparkle);
+	void sparkleMove(Sparkle &sparkle);
+	void sparklesUpdate(Sparkle *sparkles, uint count);
 	void logoShow(uint duration);
 
 	/**

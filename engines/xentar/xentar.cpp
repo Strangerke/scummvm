@@ -31,7 +31,7 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_dimChannel(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
+	_random("xentar"), _dimChannel(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 
 XentarEngine::~XentarEngine() {

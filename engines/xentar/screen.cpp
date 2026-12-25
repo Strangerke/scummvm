@@ -43,6 +43,27 @@ static const struct {
 /** Pictures in the four volumes from kVolPic1, which share one range of numbers */
 static const byte kPicVolumeCounts[] = { 20, 17, 29, 30 };
 
+/** Small light of the logo, which flies from the center to the border of the screen */
+struct XentarEngine::Sparkle {
+	// Bresenham's algorithm. X and Y are swapped when the line is more vertical than horizontal,
+	// and the horizontal positions are in units of 2 pixels
+	int16 x, y;
+	int16 endX;
+	int16 dx, dy;
+	int16 error;
+	int16 stepX, stepY;
+	bool swapped;
+
+	uint16 delay;			///< passes to wait before moving
+	byte speed;				///< moves in 24 passes
+	byte speedCounter;
+	byte position;			///< progress to the next move, in 24ths
+	byte color;
+	byte colorCounter;
+	bool active;
+	bool drawn;				///< to be erased at the next move
+};
+
 static void unpackPalette(const byte *packed, byte *palette) {
 	for (uint i = 0; i < kPaletteColors; ++i) {
 		const byte r = packed[i * 2] >> 4;
@@ -218,6 +239,122 @@ void XentarEngine::backbufClear() {
 	_backBuffer.clear(0);
 }
 
+/**
+ * Draw a pixel, only on the color 0 unless it's to erase it.
+ *
+ * @return whether the pixel was drawn
+ */
+bool XentarEngine::plotPixel(int x, int y, byte color) {
+	// The original can go one line too low, which isn't visible
+	if (x < 0 || x >= _screen->w || y < 0 || y >= _screen->h)
+		return true;
+
+	byte *pixel = (byte *)_screen->getBasePtr(x, y);
+	if (color && *pixel)
+		return false;
+
+	*pixel = color;
+	return true;
+}
+
+void XentarEngine::sparklePlot(Sparkle &sparkle, byte color) {
+	const int x = sparkle.swapped ? sparkle.y : sparkle.x;
+	const int y = sparkle.swapped ? sparkle.x : sparkle.y;
+	sparkle.drawn = plotPixel(x * 2, y, color);
+}
+
+// Start a sparkle in the center, towards a random point of the border
+void XentarEngine::sparkleStart(Sparkle &sparkle) {
+	const int kWidth = 320, kHeight = 400;
+
+	int endX, endY;
+	int border = _random.getRandomNumber(2 * kWidth + 2 * kHeight);
+	if (border < 2 * kWidth) {
+		endX = border % kWidth;
+		endY = border < kWidth ? 0 : kHeight - 1;
+	} else {
+		border -= 2 * kWidth;
+		endX = border < kHeight ? 0 : kWidth - 1;
+		endY = border < kHeight ? border : border - kHeight;
+	}
+
+	sparkle.x = kWidth / 2;
+	sparkle.y = kHeight / 2;
+	sparkle.stepX = endX >= sparkle.x ? 1 : -1;
+	sparkle.stepY = endY >= sparkle.y ? 1 : -1;
+	sparkle.dx = ABS(endX - sparkle.x);
+	sparkle.dy = ABS(endY - sparkle.y);
+
+	sparkle.swapped = sparkle.dx < sparkle.dy;
+	if (sparkle.swapped) {
+		SWAP(sparkle.x, sparkle.y);
+		SWAP(endX, endY);
+		SWAP(sparkle.stepX, sparkle.stepY);
+		SWAP(sparkle.dx, sparkle.dy);
+	}
+
+	sparkle.endX = endX;
+	sparkle.error = 2 * sparkle.dy - sparkle.dx;
+	sparkle.color = 4;
+	sparkle.active = true;
+	sparklePlot(sparkle, sparkle.color);
+
+	sparkle.speed = _random.getRandomNumber(20) + 4;
+	sparkle.speedCounter = 0;
+}
+
+void XentarEngine::sparkleMove(Sparkle &sparkle) {
+	if (sparkle.speedCounter++ >= 8) {
+		sparkle.speedCounter = 0;
+		if (sparkle.speed < 24)
+			++sparkle.speed;
+	}
+
+	if (sparkle.drawn)
+		sparklePlot(sparkle, 0);
+
+	if (sparkle.x == sparkle.endX) {
+		sparkle.active = false;
+		return;
+	}
+
+	sparkle.x += sparkle.stepX;
+	if (sparkle.error >= 0) {
+		sparkle.y += sparkle.stepY;
+		sparkle.error += 2 * (sparkle.dy - sparkle.dx);
+	} else {
+		sparkle.error += 2 * sparkle.dy;
+	}
+
+	sparklePlot(sparkle, sparkle.color);
+
+	if (sparkle.color < 15 && ++sparkle.colorCounter >= 8) {
+		sparkle.colorCounter = 0;
+		++sparkle.color;
+	}
+}
+
+void XentarEngine::sparklesUpdate(Sparkle *sparkles, uint count) {
+	for (uint i = 0; i < count; ++i) {
+		Sparkle &sparkle = sparkles[i];
+		if (!sparkle.active)
+			sparkleStart(sparkle);
+
+		if (sparkle.delay) {
+			--sparkle.delay;
+			continue;
+		}
+
+		sparkle.position += sparkle.speed;
+		if (sparkle.position >= 24) {
+			sparkle.position -= 24;
+			sparkleMove(sparkle);
+		}
+	}
+
+	_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+}
+
 // ICP host function 0xEC. Show the company logo, until a time in milliseconds, a key or a click
 void XentarEngine::logoShow(uint duration) {
 	// TODO: Select the first page
@@ -227,10 +364,15 @@ void XentarEngine::logoShow(uint duration) {
 	palFadeIn();
 	inputFlush();
 
+	Sparkle sparkles[64] = {};
+	for (uint i = 0; i < ARRAYSIZE(sparkles); ++i)
+		sparkles[i].delay = _random.getRandomNumber(128);
+
 	byte palette[kUnpackedPaletteSize];
 	unpackPalette(_gph.getScenePalette(), palette);
 
 	const uint32 start = _system->getMillis();
+	uint32 sparklePasses = 0;
 	bool fading = false;
 	while (!shouldQuit()) {
 		if (fading) {
@@ -243,7 +385,10 @@ void XentarEngine::logoShow(uint duration) {
 		if (_keyboardUsed || takeClicks(_leftClicks) || takeClicks(_rightClicks))
 			fading = true;
 
-		// TODO: Draw the sparkles
+		// 128 passes per second
+		for (; sparklePasses < (_system->getMillis() - start) * 16 / 125; ++sparklePasses)
+			sparklesUpdate(sparkles, ARRAYSIZE(sparkles));
+
 		waitVRetrace();
 	}
 
