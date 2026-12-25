@@ -31,7 +31,8 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _animSet(0), _anims(this), _lastFrame(0),
+	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
+	_animSet(0), _anims(this), _lastFrame(0), _textStyle(0), _textColor(7), _textBackground(0), _boxColor(7),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 

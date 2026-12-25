@@ -201,6 +201,10 @@ void XentarEngine::msgEffectClear() {
 
 /** Show a message, for the duration in kCommonMessageDuration. */
 void XentarEngine::msgShow(uint message, const MessageFont &font) {
+	txtSetFgBg(kMessageColor, 0);
+	// It stays for the texts drawn after the message, such as the title menu
+	_textStyle |= kTextProportional;
+
 	Common::StringArray paragraphs;
 	msgFormat(message, paragraphs);
 	if (paragraphs.size() == 1 && paragraphs[0].empty())

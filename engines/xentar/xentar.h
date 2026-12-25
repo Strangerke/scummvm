@@ -87,10 +87,17 @@ private:
 	uint _dimChannel;		///< next component for palDimRotate()
 
 	uint _drawPage;
+	uint _vramPage;			///< last one of the VRAM pages that was used
 	uint _animSet;			///< animations of the last picture from kVolPic1 to kVolPic4
 	AnimPlayer _anims;
 	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
 	uint32 _lastFrame;		///< last frame shown by idle()
+
+	Common::Point _textCursor;
+	uint _textStyle;		///< TextStyle flags
+	byte _textColor;
+	byte _textBackground;
+	byte _boxColor;
 
 	Common::Queue<byte> _keys;	///< keyboard buffer
 	uint32 _heldKeys;
@@ -128,6 +135,13 @@ private:
 	Graphics::ManagedSurface &getPage(uint page);
 	void screenClear();
 	void backbufClear();
+
+	void boxFillRect(int x, int y, int width, int height, byte color);
+	void boxDrawFrameShadow(int left, int top, int right, int bottom, uint shadow);
+	void txtSetFgBg(byte color, byte background);
+	void txtSetDefaultColors(byte color, byte background);
+	void txtPuts(const Common::String &text);
+	uint txtPrintSystem(uint message);
 
 	const char *msgAddText(Common::String &dst, const char *src, char last);
 	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);

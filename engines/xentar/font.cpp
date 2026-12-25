@@ -22,7 +22,7 @@
 #include "common/endian.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
-#include "graphics/surface.h"
+#include "graphics/managed_surface.h"
 
 #include "xentar/font.h"
 
@@ -100,6 +100,47 @@ void MessageFont::drawChar(byte c, Graphics::Surface &dst, int x, int y, byte co
 				dst.setPixel(x + i, y + row, color);
 		}
 	}
+}
+
+uint SystemFont::getCharWidth(byte c, uint style) {
+	if (!(style & kTextProportional))
+		return 8;
+
+	return kWidths[c] ? kWidths[c] : (byte)kSpaceWidth;
+}
+
+uint SystemFont::getTextWidth(const Common::String &text, uint style) {
+	const uint spacing = (style & kTextProportional) ? kCharSpacing : 0;
+
+	uint width = 0;
+	for (uint i = 0; i < text.size(); ++i)
+		width += getCharWidth(text[i], style) + (i ? spacing : 0);
+
+	return width;
+}
+
+uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background) {
+	// TODO: The other styles: bold, wide, with a shadow...
+	const bool proportional = (style & kTextProportional) != 0;
+	const uint width = getCharWidth(c, style);
+	const uint advance = width + (proportional ? kCharSpacing : 0);
+	// With a fixed width, the original draws whole bytes of the VRAM
+	const int left = proportional ? pos.x : pos.x & ~7;
+
+	dst.fillRect(Common::Rect(left, pos.y, left + advance, pos.y + kLineHeight), background);
+
+	for (int row = 0; row < kLineHeight; ++row) {
+		byte bits = kGlyphs[c * kLineHeight + row];
+		if (style & kTextHalftone)
+			bits &= (row & 1) ? 0xAA : 0x55;
+
+		for (uint i = 0; i < width; ++i) {
+			if (bits & (0x80 >> i))
+				dst.setPixel(left + i, pos.y + row, color);
+		}
+	}
+
+	return advance;
 }
 
 } // End of namespace Xentar

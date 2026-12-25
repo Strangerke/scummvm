@@ -4,6 +4,7 @@ MODULE_OBJS = \
 	anim.o \
 	commonvars.o \
 	font.o \
+	fontdata.o \
 	format.o \
 	gph.o \
 	icphost.o \
@@ -14,6 +15,7 @@ MODULE_OBJS = \
 	save.o \
 	screen.o \
 	text.o \
+	textbox.o \
 	vol.o \
 	xentar.o
 

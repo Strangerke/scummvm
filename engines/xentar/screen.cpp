@@ -254,6 +254,8 @@ void XentarEngine::pageSelect(uint page) {
 	// the page is in the VRAM
 	if (page >= kPageBack)
 		_backBuffer = page - kPageBack;
+	else
+		_vramPage = page;
 	_drawPage = page;
 }
 

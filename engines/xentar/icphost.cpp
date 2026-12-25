@@ -163,8 +163,23 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x20:
 		// TODO: Play a music, play it with a fade in, and fade it out
 		break;
+	case 0x29:
+		_textCursor = Common::Point(args[0], args[1]);
+		break;
 	case 0x2A:
-		// TODO: Set the colors of the text. The messages have their own
+		txtSetFgBg(args[0], args[1]);
+		break;
+	case 0x37:
+		_textStyle |= args[0];
+		break;
+	case 0x38:
+		_textStyle &= ~args[0];
+		break;
+	case 0x42:
+		boxFillRect(args[0], args[1], args[2], args[3], args[4]);
+		break;
+	case 0x44:
+		boxDrawFrameShadow(args[0], args[1], args[2], args[3], args[4]);
 		break;
 	case 0x51:
 		picDraw(args[0]);
@@ -230,8 +245,27 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xAF:
 		pageSelect(kPageBack2);
 		break;
+	case 0xB0:
+		pageSelect(kPageVram);
+		break;
+	case 0xB2:
+		// TODO: Show the hidden page
+		if (args[0] != kPageVram)
+			return false;
+		pageSelect(args[0]);
+		break;
+	case 0xB6:
+	case 0xB7:
+		txtSetDefaultColors(args[0], args[1]);
+		break;
+	case 0xBA:
+		txtSetDefaultColors(args[0] >> 4, args[0] & 15);
+		break;
 	case 0xCC:
 		return msgSayRange(args[0], args[0]);
+	case 0xCE:
+		result = txtPrintSystem(args[0]);
+		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
 		break;
@@ -261,6 +295,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x107:
 		// Close a file. Nothing to do, see volOpenEntry()
 		break;
+	case 0x1000: {
+		// Copy a part of a page: offset in the VRAM and page, width in bytes, height, offset and page
+		const Common::Point src(args[0] % 80 * 8, args[0] / 80);
+		const Common::Point dst(args[4] % 80 * 8, args[4] / 80);
+		copyArea(args[5], dst, args[1], Common::Rect(src.x, src.y, src.x + args[2] * 8, src.y + args[3]));
+		break;
+	}
 	case 0x1007:
 		// sprintf(destination, format, ...)
 		result = TextFormatter(_icpScript, args, 2).format(args[0], args[1]);

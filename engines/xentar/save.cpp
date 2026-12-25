@@ -31,30 +31,29 @@ namespace Xentar {
 
 /**
  * Entries of the list of saved games, in the memory of the scripts:
- * the name of the file, without its extension, the level and the date.
+ * the name of the file, without its extension, the map and the date.
  */
 enum {
 	kSaveListSize = 1400,
 	kSaveListMax = 99,
 	kSaveEntrySize = 14,
 	kSaveNameSize = 8,
-	kSaveEntryLevel = 9,
+	kSaveEntryMap = 9,
 	kSaveEntryDate = 10		///< 32 bits, date and time in the DOS format
 };
 
 /** Header of a saved game */
 enum {
 	kSaveHeaderSize = 16,
-	kSaveHeaderLevel = 10,
-	/** Not used by the original, which takes the date of the file. ScummVM doesn't give it. */
-	kSaveHeaderDate = 12
+	kSaveHeaderMap = 10
 };
 
-static const char *const kSaveExtension = ".REC";
+/** The number has two digits. The name without the extension is valid for the original too. */
+static const char *const kSavePattern = "kox##.rec";
 
 /**
- * List the saved games. They are in the ScummVM saves directory, as
- * target.NAME.REC
+ * List the saved games. They are in the ScummVM saves directory, from kox00.rec
+ * to kox99.rec
  *
  * ICP host function 0x5B
  *
@@ -65,18 +64,14 @@ uint XentarEngine::saveListFiles() {
 		_icpScript.setCommonVariable(kCommonSaveList, _icpScript.nearAlloc(kSaveListSize));
 
 	const uint16 list = _icpScript.getCommonWord(kCommonSaveList);
-	const Common::String prefix = _targetName + ".";
 	Common::SaveFileManager *saveFiles = _system->getSavefileManager();
-	Common::StringArray names = saveFiles->listSavefiles(prefix + "*" + kSaveExtension);
+	Common::StringArray names = saveFiles->listSavefiles(kSavePattern);
 	Common::sort(names.begin(), names.end());
 
 	uint count = 0;
 	uint16 entry = list;
 	for (uint i = 0; i < names.size() && count < kSaveListMax; ++i) {
-		Common::String name(names[i].c_str() + prefix.size(), names[i].size() - prefix.size() - strlen(kSaveExtension));
-		// Another target can start with the same name
-		if (name.empty() || name.size() > kSaveNameSize || name.contains('.'))
-			continue;
+		Common::String name(names[i].c_str(), names[i].findFirstOf('.'));
 		name.toUppercase();
 
 		byte header[kSaveHeaderSize] = { 0 };
@@ -86,9 +81,8 @@ uint XentarEngine::saveListFiles() {
 
 		for (uint j = 0; j < kSaveEntrySize; ++j)
 			_icpScript.setByte(entry + j, j < name.size() ? name[j] : 0);
-		_icpScript.setByte(entry + kSaveEntryLevel, header[kSaveHeaderLevel]);
-		_icpScript.setWord(entry + kSaveEntryDate, READ_LE_UINT16(header + kSaveHeaderDate));
-		_icpScript.setWord(entry + kSaveEntryDate + 2, READ_LE_UINT16(header + kSaveHeaderDate + 2));
+		_icpScript.setByte(entry + kSaveEntryMap, header[kSaveHeaderMap]);
+		// TODO: The date. It will be in the data that ScummVM adds after the original ones
 
 		entry += kSaveEntrySize;
 		++count;

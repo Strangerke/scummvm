@@ -25,6 +25,7 @@
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 
 #include "xentar/icpscript.h"
@@ -1496,6 +1497,12 @@ void IcpScript::writeStackValue(const Value &value) {
 }
 
 uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {
+	// The floppy version reads the clock of the BIOS, at 18.2 Hz, for a random number
+	if (segment == 0x40 && (offset == 0x6C || offset == 0x6E)) {
+		const uint32 ticks = g_system->getMillis() / 55;
+		return offset == 0x6C ? ticks & 0xFFFF : ticks >> 16;
+	}
+
 	// TODO: Handle the other segments
 	if (segment != kDataSegment)
 		error("IcpScript::readData16: Unknown segment %04X", segment);

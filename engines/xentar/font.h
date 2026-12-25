@@ -23,12 +23,15 @@
 #define XENTAR_FONT_H
 
 #include "common/array.h"
+#include "common/str.h"
 
 namespace Common {
+struct Point;
 class SeekableReadStream;
 }
 
 namespace Graphics {
+class ManagedSurface;
 struct Surface;
 }
 
@@ -65,6 +68,41 @@ private:
 	void drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color) const;
 
 	Common::Array<byte> _data;
+};
+
+/** Style of the texts drawn with SystemFont */
+enum TextStyle {
+	kTextProportional = 1,
+	kTextHalftone = 0x20	///< every other pixel, for what can't be used
+};
+
+/**
+ * Small font of the menus. Its characters have 16 lines of 8 pixels.
+ *
+ * The background is drawn too.
+ */
+class SystemFont {
+public:
+	enum {
+		kLineHeight = 16
+	};
+
+	/** @return the distance to the next character */
+	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background);
+	static uint getTextWidth(const Common::String &text, uint style);
+
+private:
+	enum {
+		kCharCount = 256,
+		kSpaceWidth = 4,
+		kCharSpacing = 1	///< only when the text is proportional
+	};
+
+	static uint getCharWidth(byte c, uint style);
+
+	// In the executable of the original
+	static const byte kWidths[kCharCount];
+	static const byte kGlyphs[kCharCount * kLineHeight];
 };
 
 } // End of namespace Xentar
