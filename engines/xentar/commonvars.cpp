@@ -144,11 +144,14 @@ static const CommonVariable kCommonWords[] = {
 	{ 0x1384, 0xFFFF },
 	{ 0x1386, 0xFFFF },
 	{ 0x1388, 0xFFFF },
+	{ kCommonSpeaker, 0x0007 },
+	{ kCommonSpeakerSlot, 0x0007 },
 	{ 0x138A, 0xFFFF },
 	{ 0x138C, 0xFFFF },
 	{ 0x138E, 0xFFFF },
-	{ 0x1452, 0x0008 },	// interval of the animations
-	{ 0x1490, 0x0001 },
+	{ kCommonMessageStep, 0x000A },
+	{ kCommonAnimInterval, 0x0008 },
+	{ kCommonAnimEnabled, 0x0001 },
 	{ 0x14AD, 0x0001 },
 	{ 0x14BA, 0x9876 }	// checked by the scripts
 };
@@ -156,7 +159,7 @@ static const CommonVariable kCommonWords[] = {
 /**
  * Set the initial values of the variables that the scripts share with the engine.
  *
- * Only the ones used by the scripts are here. They are the same in all the versions,
+ * Only the ones used by the scripts, or by the engine, are here. They are the same in all the versions,
  * except the pointers.
  */
 void IcpScript::initCommonVariables() {

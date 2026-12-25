@@ -55,6 +55,28 @@ bool TextBank::open(const VolumeManager &volumes, uint entry) {
 	return true;
 }
 
+void TextBank::getText(uint message, Common::Array<char> &text) {
+	uint index = 0;
+	while (index < _messages.size() && _messages[index] != message)
+		++index;
+
+	// The original runs script 0x8D here, which shows an error
+	if (index == _messages.size())
+		error("TextBank::getText: No message %u in entry %u", message, _entry);
+
+	// The array is filled with 0, and two are kept after the text
+	text.clear();
+	text.resize(kMaxTextSize + 2);
+	_stream->seek(_offsets[index]);
+	const uint size = _stream->read(text.data(), kMaxTextSize);
+
+	for (uint i = 0; i < size && (text[i] || text[i + 1]); ++i) {
+		const byte c = text[i];
+		if (c >= 0x20)
+			text[i] = (char)(0x1F - c);
+	}
+}
+
 void TextBank::readTable(Common::Array<uint16> &table, uint16 offset, uint count) {
 	table.resize(count);
 	_stream->seek(offset);

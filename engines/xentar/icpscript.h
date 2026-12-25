@@ -40,12 +40,21 @@ class XentarEngine;
 enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonCdVersion = 0x001A,
+	kCommonMessageFont = 0x080A,
+	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
+	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
+	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
+	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
+	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,
 	kCommonViewWidth = 0x13EA,
 	kCommonViewHeight = 0x13EC,
 	kCommonViewXBytes = 0x13EE,		///< in groups of 8 pixels
 	kCommonViewWidthBytes = 0x13F0,
+	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
+	kCommonAnimEnabled = 0x1490,	///< byte
+	kCommonAnimPaused = 0x1495,		///< byte, set on the map
 	kCommonVolQuiet = 0x14AC		///< byte, see VolumeManager::openEntry()
 };
 
@@ -107,6 +116,7 @@ public:
 
 	/** String from a near pointer of a script. */
 	Common::String getString(uint16 offset) const;
+	Common::String getCommonString(uint16 offset) const { return getString(kCommonStart + offset); }
 
 private:
 	enum {

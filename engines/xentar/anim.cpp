@@ -27,9 +27,6 @@
 
 namespace Xentar {
 
-/** Number of ticks between two frames, at 256 Hz */
-static const uint16 kFrameInterval = 8;
-
 AnimPlayer::AnimPlayer(XentarEngine *engine) : _engine(engine), _animCount(0), _lastTick(0) {
 	memset(_slots, 0, sizeof(_slots));
 }
@@ -95,7 +92,7 @@ void AnimPlayer::playWait(uint slot) {
 
 	Slot &s = getSlot(slot);
 	s.state = kStateOnce;
-	while (s.state != kStateStopped && !_engine->shouldQuit())
+	while (_engine->isAnimEnabled() && s.state != kStateStopped && !_engine->shouldQuit())
 		update();
 }
 
@@ -109,7 +106,7 @@ void AnimPlayer::playAllWait() {
 			_slots[i].state = kStateOnce;
 	}
 
-	bool running = true;
+	bool running = _engine->isAnimEnabled();
 	while (running && !_engine->shouldQuit()) {
 		update();
 
@@ -142,8 +139,7 @@ void AnimPlayer::update() {
 
 	_engine->gameIdle();
 
-	// TODO: The original doesn't move the animations in some places, such as the map
-	if (!isFrameDue())
+	if (!_engine->isAnimEnabled() || _engine->isAnimPaused() || !isFrameDue())
 		return;
 
 	for (uint i = 0; i < kSlotCount; ++i)
@@ -152,7 +148,7 @@ void AnimPlayer::update() {
 
 bool AnimPlayer::isFrameDue() {
 	const uint16 ticks = _engine->getTicks();
-	if ((uint16)(ticks - _lastTick) < kFrameInterval)
+	if ((uint16)(ticks - _lastTick) < _engine->getAnimInterval())
 		return false;
 
 	_lastTick = ticks;
@@ -227,7 +223,7 @@ void AnimPlayer::drawFrame(Slot &slot, uint frame) {
 		const Common::Rect src(x1 * 8, y1, (x2 + 1) * 8, y2 + 1);
 		const Common::Point dst(readByte(pos + 7) * 8, readWord(pos + 8));
 
-		_engine->copyArea((type & 4) ? kPageVram : kPageHidden, dst, (type & 2) ? kPageHidden : kPageVram, src);
+		_engine->copyArea((type & 4) ? kPageHidden : kPageVram, dst, (type & 2) ? kPageHidden : kPageVram, src);
 		break;
 	}
 	case 4:

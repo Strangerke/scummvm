@@ -26,6 +26,7 @@
 #include "common/keyboard.h"
 #include "common/queue.h"
 #include "common/random.h"
+#include "common/str-array.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
 #include "graphics/screen.h"
@@ -47,6 +48,8 @@ enum Page {
 	kPageBack = 2
 };
 
+class MessageFont;
+
 class XentarEngine : public Engine {
 public:
 	XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc);
@@ -59,6 +62,9 @@ public:
 
 	/** Time in ticks of the original, at 256 Hz. */
 	uint16 getTicks() const;
+	uint16 getAnimInterval() const { return _icpScript.getCommonWord(kCommonAnimInterval); }
+	bool isAnimEnabled() const { return _icpScript.getCommonByte(kCommonAnimEnabled) != 0; }
+	bool isAnimPaused() const { return _icpScript.getCommonByte(kCommonAnimPaused) != 0; }
 	void gameIdle();
 	/** Change a color, given as two bytes like in the pictures. */
 	void setColor(uint index, uint16 color);
@@ -97,6 +103,7 @@ private:
 	void palSetCurrent();
 	void palFade(const byte *to, const byte *from, uint step, uint delay);
 	void palFadeIn();
+	void palFadeOut();
 	bool palDimRotate(byte *palette, uint amount);
 
 	void idle();
@@ -119,6 +126,15 @@ private:
 	Graphics::ManagedSurface &getPage(uint page);
 	void screenClear();
 	void backbufClear();
+
+	const char *msgAddText(Common::String &dst, const char *src, char last);
+	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);
+	void msgFormat(uint message, Common::StringArray &paragraphs);
+	void msgStartSpeaker();
+	void msgEffectWipe(const Graphics::ManagedSurface &text);
+	void msgEffectClear();
+	void msgShow(uint message, const MessageFont &font);
+	bool msgSayRange(uint first, uint last);
 
 	struct Sparkle;
 	bool plotPixel(int x, int y, byte color);

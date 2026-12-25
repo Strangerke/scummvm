@@ -48,10 +48,14 @@ public:
 	 */
 	bool open(const VolumeManager &volumes, uint entry);
 
+	/** Read and decode a message. It has one or more paragraphs, with a 0 after each and one more at the end. */
+	void getText(uint message, Common::Array<char> &text);
+
 private:
 	enum {
 		kNoEntry = 0xFFFF,
-		kMaxTexts = 0x1FF	///< size of the tables of the original
+		kMaxTexts = 0x1FF,	///< size of the tables of the original
+		kMaxTextSize = 0x200
 	};
 
 	void readTable(Common::Array<uint16> &table, uint16 offset, uint count);

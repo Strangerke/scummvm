@@ -130,11 +130,8 @@ Common::Error XentarEngine::run() {
 		icpRunScript(0x8A, 0);
 	}
 
-	// TODO: Remove the animations from here when the scripts are complete
-	while (!shouldQuit()) {
-		_anims.update();
+	while (!shouldQuit())
 		waitVRetrace();
-	}
 
 	return Common::kNoError;
 }

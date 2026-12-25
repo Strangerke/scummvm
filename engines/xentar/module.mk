@@ -3,11 +3,13 @@ MODULE := engines/xentar
 MODULE_OBJS = \
 	anim.o \
 	commonvars.o \
+	font.o \
 	format.o \
 	gph.o \
 	icphost.o \
 	icpscript.o \
 	input.o \
+	message.o \
 	metaengine.o \
 	screen.o \
 	text.o \

@@ -1,0 +1,105 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/endian.h"
+#include "common/stream.h"
+#include "common/textconsole.h"
+#include "graphics/surface.h"
+
+#include "xentar/font.h"
+
+namespace Xentar {
+
+void MessageFont::load(Common::SeekableReadStream &stream) {
+	_data.resize(kCharCount + kCharCount * kLineHeight * 2);
+	if (stream.read(_data.data(), _data.size()) != _data.size())
+		error("MessageFont::load: The font is too short");
+}
+
+void MessageFont::drawLine(const char *&text, Graphics::Surface &dst, int y, byte color) const {
+	const uint maxWidth = dst.w;
+
+	// Find the words of the line. The space and the final 0 have no width in the font
+	const char *cur = text;
+	const char *end = text;
+	uint width = 0;
+	uint lineWidth = 0;
+	do {
+		byte charWidth;
+		while ((charWidth = _data[(byte)*cur++]) != 0)
+			width += charWidth + kCharSpacing;
+
+		if (width > maxWidth)
+			break;
+
+		lineWidth = width - kCharSpacing;
+		end = cur - 1;
+		if (!*end)
+			break;
+
+		width += kSpaceWidth + kCharSpacing;
+	} while (width < maxWidth);
+
+	// The first word is too long
+	if (end == text) {
+		lineWidth = width;
+		end = cur - 1;
+	}
+
+	// Share the free pixels between the characters. The last ones get the remainder
+	uint count = end - text;
+	uint extra = 0;
+	uint remainder = 0;
+	if (*end && count > 1 && maxWidth > lineWidth) {
+		extra = (maxWidth - lineWidth) / (count - 1);
+		remainder = (maxWidth - lineWidth) % (count - 1);
+	}
+
+	int x = 0;
+	for (; count > 0; --count) {
+		const byte c = *text++;
+		drawChar(c, dst, x, y, color);
+
+		x += (_data[c] ? _data[c] : (byte)kSpaceWidth) + kCharSpacing + extra;
+		if (remainder && remainder + 1 == count) {
+			++x;
+			--remainder;
+		}
+	}
+
+	// Skip the space
+	if (*text)
+		++text;
+}
+
+void MessageFont::drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color) const {
+	const byte *src = &_data[kCharCount + c * kLineHeight * 2];
+
+	for (int row = 0; row < kLineHeight; ++row) {
+		const uint16 bits = READ_BE_UINT16(src + row * 2);
+		for (int i = 0; i < 16 && x + i < dst.w; ++i) {
+			if (bits & (0x8000 >> i))
+				dst.setPixel(x + i, y + row, color);
+		}
+	}
+}
+
+} // End of namespace Xentar

@@ -221,6 +221,12 @@ void XentarEngine::palFadeIn() {
 	_gph.showScenePalette();
 }
 
+// ICP host function 0x73
+void XentarEngine::palFadeOut() {
+	palFade(kBlackPalette, _gph.getShownPalette(), 4, 2);
+	palSetCurrent();
+}
+
 /**
  * Show a palette, then darken one of its components. The next call does the next component.
  *

@@ -144,6 +144,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x20:
 		// TODO: Play a music, play it with a fade in, and fade it out
 		break;
+	case 0x2A:
+		// TODO: Set the colors of the text. The messages have their own
+		break;
 	case 0x51:
 		picDraw(args[0]);
 		break;
@@ -181,6 +184,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x72:
 		palFadeIn();
 		break;
+	case 0x73:
+		palFadeOut();
+		break;
 	case 0x74:
 		screenClear();
 		break;
@@ -193,6 +199,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xAE:
 		pageSelect(kPageBack);
 		break;
+	case 0xCC:
+		return msgSayRange(args[0], args[0]);
 	case 0xEC:
 		logoShow(args[0]);
 		break;

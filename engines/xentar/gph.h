@@ -24,6 +24,7 @@
 #define XENTAR_GPH_H
 
 #include "common/bitstream.h"
+#include "common/endian.h"
 #include "common/rect.h"
 
 namespace Common {
@@ -106,6 +107,8 @@ public:
 
 	const byte *getScenePalette() const { return _scenePalette; }
 	const byte *getShownPalette() const { return _shownPalette; }
+	/** Change a color of the shown palette, given as two bytes like in the pictures. */
+	void setShownColor(uint index, uint16 color) { WRITE_LE_UINT16(_shownPalette + index * 2, color); }
 	/** Note that the scene palette is now on screen. */
 	void showScenePalette() { memcpy(_shownPalette, _scenePalette, kPackedPaletteSize); }
 
