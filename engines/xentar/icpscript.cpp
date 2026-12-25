@@ -80,6 +80,8 @@ enum {
 };
 
 static const byte kBuiltinCount = 0x59;
+static const byte kBuiltinCallScript = 0x01;
+static const byte kBuiltinChainScript = 0x03;
 static const byte kBuiltinCallHost = 0x19;	///< its first argument is the number of a host function
 
 /** Number of binary operators, and of compound assignments */
@@ -135,6 +137,7 @@ void IcpScript::resetContext(uint16 arg) {
 	_context.codeRoom = kCodeBufferSize - kCodeReserve;
 	_context.staticStart = kDataStart;
 	_context.dataRoom = kDataBufferSize - kDataReserve;
+	_callers.clear();
 }
 
 IcpError IcpScript::run(uint script, uint16 arg) {
@@ -277,14 +280,16 @@ byte *IcpScript::getStatic(uint16 offset, uint size) {
 }
 
 IcpError IcpScript::execute() {
-	_running = true;
 	_error = kIcpErrorNone;
+	startScript();
 	mainLoop();
 
 	return _error;
 }
 
-void IcpScript::mainLoop() {
+/** Go to the start of the script that was just loaded. */
+void IcpScript::startScript() {
+	_running = true;
 	_pc = _context.pc;
 	_sp = _context.sp;
 
@@ -292,7 +297,57 @@ void IcpScript::mainLoop() {
 	WRITE_LE_UINT32(_data + _sp, (int32)(int16)_context.arg);
 	_sp += 4;
 	_context.frameArgs = 0;
+}
 
+/** Replace the current script, and the ones that called it. */
+void IcpScript::chainScript(uint script, uint16 arg) {
+	_context.pc = _pc;
+	resetContext(arg);
+
+	const IcpError result = loadScript(script);
+	if (result != kIcpErrorNone)
+		stop(result);
+	else
+		startScript();
+}
+
+/** Run another script, then come back to the current one. */
+void IcpScript::callScript(uint script, uint16 arg) {
+	if (_callers.size() >= kMaxNestedScripts) {
+		stop(kIcpErrorTooManyScripts);
+		return;
+	}
+
+	_context.pc = _pc;
+	_context.sp = _sp;
+	_context.arg = arg;
+	_callers.push_back(_context);
+
+	// The code of the new script replaces the debug table of the current one
+	_context.header = _context.debugTable;
+	_context.callStackStart = _context.callStackTop;
+	if (_context.callStackStart <= _context.header + kCodeReserve) {
+		stop(kIcpErrorNoCodeRoom);
+		return;
+	}
+	_context.codeRoom = _context.callStackStart - _context.header - kCodeReserve;
+
+	// Its data is after the stack of the current one
+	_context.staticStart = _sp + 1;
+	if (kDataEnd <= _context.staticStart + kDataReserve) {
+		stop(kIcpErrorNoDataRoom);
+		return;
+	}
+	_context.dataRoom = kDataEnd - _context.staticStart - kDataReserve;
+
+	const IcpError result = loadScript(script);
+	if (result != kIcpErrorNone)
+		stop(result);
+	else
+		startScript();
+}
+
+void IcpScript::mainLoop() {
 	while (_running) {
 		if (_linePending) {
 			_linePending = false;
@@ -382,8 +437,18 @@ void IcpScript::endScript() {
 	setIntResult(_result);
 	debug(3, "End of the script, result %d", (int16)_result);
 
-	// TODO: Go back to the calling script, if there is one
-	stop(kIcpErrorNone);
+	if (_callers.empty()) {
+		stop(kIcpErrorNone);
+		return;
+	}
+
+	// Go back to the calling script. The call was in an expression, which
+	// continues with the result
+	_context = _callers.back();
+	_callers.pop_back();
+	_pc = _context.pc;
+	_sp = _context.sp;
+	exprLoop(false);
 }
 
 void IcpScript::setIntResult(int16 result) {
@@ -612,8 +677,7 @@ bool IcpScript::parseOperator(bool &operandNext) {
 			return false;
 
 		pushArgument();
-		finishBuiltinCall();
-		return true;
+		return finishBuiltinCall();
 	case kTokenCondition: {
 		reduceByPrecedence(token);
 		if (!_running)
@@ -697,7 +761,8 @@ void IcpScript::enterFunction() {
 		stop(kIcpErrorNoFunction);
 }
 
-void IcpScript::finishBuiltinCall() {
+/** @return false when the expression doesn't continue, because another script starts */
+bool IcpScript::finishBuiltinCall() {
 	const uint16 call = _context.callStackTop;
 	_context.callStackTop += kCallFrameSize;
 
@@ -705,23 +770,32 @@ void IcpScript::finishBuiltinCall() {
 	const uint argsSize = _sp - args;
 	_sp = args;
 
-	callBuiltin(readCode16(call) & 0xFF, args, argsSize);
+	return callBuiltin(readCode16(call) & 0xFF, args, argsSize);
 }
 
-void IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
+bool IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
 	if (number >= kBuiltinCount) {
 		stop(kIcpErrorSyntax);
-		return;
+		return false;
 	}
 
-	if (number == kBuiltinCallHost) {
+	switch (number) {
+	case kBuiltinCallScript:
+		// The first argument is the file, which is always 0 for the ICP volume
+		callScript(readData16(kDataSegment, args + 4), readData16(kDataSegment, args + 8));
+		return false;
+	case kBuiltinChainScript:
+		chainScript(readData16(kDataSegment, args + 4), readData16(kDataSegment, args + 8));
+		return false;
+	case kBuiltinCallHost:
 		callHost(args, argsSize);
-		return;
+		return true;
+	default:
+		// TODO: Call the other builtin functions
+		debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
+		stop(kIcpErrorNone);
+		return false;
 	}
-
-	// TODO: Call the other builtin functions
-	debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
-	stop(kIcpErrorNone);
 }
 
 // Call a function of the engine. The first argument is its number

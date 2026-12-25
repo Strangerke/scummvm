@@ -23,6 +23,7 @@
 #ifndef XENTAR_ICPSCRIPT_H
 #define XENTAR_ICPSCRIPT_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
@@ -62,11 +63,14 @@ enum CommonOffset {
 enum IcpError {
 	kIcpErrorNone = 0,
 	kIcpErrorNoFunction = 0x05,	///< the call target isn't a function
+	kIcpErrorTooManyScripts = 0x07,	///< too many nested scripts
 	kIcpErrorNoRoom = 0x13,		///< the script or its data don't fit in memory
 	kIcpErrorBadMagic = 0x40,	///< bad signature or checksum
 	kIcpErrorBadVersion = 0x41,
 	kIcpErrorSyntax = 0x44,		///< unexpected token in an expression
 	kIcpErrorNoScript = 0x4B,
+	kIcpErrorNoCodeRoom = 0x80,	///< no memory left for the code of a nested script
+	kIcpErrorNoDataRoom = 0x81,	///< no memory left for its data
 	kIcpErrorBadPc = 0x82,		///< the script jumped out of its code
 	kIcpErrorBadStatement = 0x83,
 	kIcpErrorNoLocalsRoom = 0x84,	///< the local variables don't fit in memory
@@ -134,6 +138,7 @@ private:
 		kDataEnd = kDataStart + kDataBufferSize,
 		kHeaderSize = 0x20,
 		kCallFrameSize = 8,
+		kMaxNestedScripts = 8,
 		kValueSize = 12		///< on the stack
 	};
 
@@ -190,6 +195,9 @@ private:
 	void initCommonVariables();
 	void resetContext(uint16 arg);
 	IcpError loadScript(uint script);
+	void startScript();
+	void callScript(uint script, uint16 arg);
+	void chainScript(uint script, uint16 arg);
 	IcpError readVolEntry(uint entry);
 	IcpError checkHeader();
 	void initData();
@@ -223,8 +231,8 @@ private:
 	void pushCallFrame(uint16 target);
 	void pushArgument();
 	void enterFunction();
-	void finishBuiltinCall();
-	void callBuiltin(byte number, uint16 args, uint argsSize);
+	bool finishBuiltinCall();
+	bool callBuiltin(byte number, uint16 args, uint argsSize);
 	void callHost(uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);
 	void reduceUntil(byte token);
@@ -289,6 +297,7 @@ private:
 	XentarEngine *_engine;
 	VolumeManager &_volumes;
 	Context _context;
+	Common::Array<Context> _callers;	///< scripts that wait for the end of the current one
 	uint16 _pc;		///< next byte to read in the code buffer
 	uint16 _sp;		///< first free byte of the stack
 	Value _value;	///< current value of the expression, then its result

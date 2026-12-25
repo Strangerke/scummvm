@@ -199,6 +199,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xAE:
 		pageSelect(kPageBack);
 		break;
+	case 0xAF:
+		pageSelect(kPageBack2);
+		break;
 	case 0xCC:
 		return msgSayRange(args[0], args[0]);
 	case 0xEC:

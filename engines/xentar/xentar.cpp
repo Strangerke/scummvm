@@ -31,7 +31,7 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_random("xentar"), _dimChannel(0), _drawPage(kPageVram), _animSet(0), _anims(this), _lastFrame(0),
+	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _animSet(0), _anims(this), _lastFrame(0),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
 }
 
@@ -116,7 +116,8 @@ Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
 	_hiddenPage.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
-	_backBuffer.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
+	for (uint i = 0; i < ARRAYSIZE(_backBuffers); ++i)
+		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 	if (_gameDescription->desc.flags & ADGF_DEMO) {

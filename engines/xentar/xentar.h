@@ -45,7 +45,8 @@ struct XentarGameDescription;
 enum Page {
 	kPageVram = 0,
 	kPageHidden = 1,	///< second page of the VRAM
-	kPageBack = 2
+	kPageBack = 2,
+	kPageBack2 = 3
 };
 
 class MessageFont;
@@ -80,7 +81,8 @@ private:
 	bool _scriptHasTexts;	///< the voices of a script need its texts
 	Graphics::Screen *_screen;
 	Graphics::ManagedSurface _hiddenPage;
-	Graphics::ManagedSurface _backBuffer;
+	Graphics::ManagedSurface _backBuffers[2];
+	uint _backBuffer;		///< which one of the back buffers is used
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 

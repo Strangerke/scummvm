@@ -250,7 +250,10 @@ bool XentarEngine::palDimRotate(byte *palette, uint amount) {
 
 // ICP host function 0xAC
 void XentarEngine::pageSelect(uint page) {
-	// TODO: The second back buffer (3)
+	// The original swaps the two back buffers, so the last one is also used while
+	// the page is in the VRAM
+	if (page >= kPageBack)
+		_backBuffer = page - kPageBack;
 	_drawPage = page;
 }
 
@@ -258,7 +261,7 @@ Graphics::ManagedSurface &XentarEngine::getPage(uint page) {
 	if (page == kPageVram)
 		return *_screen;
 
-	return page == kPageHidden ? _hiddenPage : _backBuffer;
+	return page == kPageHidden ? _hiddenPage : _backBuffers[_backBuffer];
 }
 
 void XentarEngine::copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src) {
@@ -293,7 +296,7 @@ void XentarEngine::screenClear() {
 
 // ICP host function 0x75
 void XentarEngine::backbufClear() {
-	_backBuffer.clear(0);
+	_backBuffers[_backBuffer].clear(0);
 }
 
 /**
@@ -332,7 +335,7 @@ void XentarEngine::titleEffect(bool clear) {
 			waitVRetrace();
 
 		for (int y = _titleRect.top + line; y < _titleRect.bottom; y += 16) {
-			const byte *src = (const byte *)_backBuffer.getBasePtr(0, y);
+			const byte *src = (const byte *)_backBuffers[_backBuffer].getBasePtr(0, y);
 			byte *dst = (byte *)_screen->getBasePtr(0, y);
 			for (int x = _titleRect.left; x < _titleRect.right; ++x) {
 				if (masks[line] & (0x80 >> (x & 7)))
@@ -357,7 +360,7 @@ void XentarEngine::copyRows(uint dstRow, uint srcRow, uint count) {
 	const uint x = _icpScript.getCommonWord(kCommonViewXBytes) * 8;
 	const uint width = _icpScript.getCommonWord(kCommonViewWidthBytes) * 8;
 
-	_screen->blitFrom(_backBuffer, Common::Rect(x, srcRow, x + width, srcRow + count), Common::Point(x, dstRow));
+	_screen->blitFrom(_backBuffers[_backBuffer], Common::Rect(x, srcRow, x + width, srcRow + count), Common::Point(x, dstRow));
 }
 
 /**
