@@ -69,6 +69,7 @@ private:
 	uint _dimChannel;		///< next component for palDimRotate()
 
 	uint _drawPage;
+	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
 	uint32 _lastFrame;		///< last frame shown by idle()
 
 	Common::Queue<byte> _keys;	///< keyboard buffer
@@ -88,6 +89,8 @@ private:
 
 	void idle();
 	void delay(uint duration);
+	void timerSet(uint16 timer, uint duration);
+	bool timerIsElapsed(uint16 timer) const;
 	void waitVRetrace();
 
 	void handleKey(Common::KeyCode keycode, bool pressed);
@@ -112,6 +115,10 @@ private:
 	void sparklesUpdate(Sparkle *sparkles, uint count);
 	void logoShow(uint duration);
 	void titleEffectA(uint16 rect);
+	void titleEffectB();
+	void titleEffect(bool clear);
+	void copyRows(uint dstRow, uint srcRow, uint count);
+	uint16 titleDrawStep(uint16 rows, bool hide);
 
 	/**
 	 * Draw the first picture of a GPH file.

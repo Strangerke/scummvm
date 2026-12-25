@@ -100,8 +100,14 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x18:
 		// TODO: Play a voice
 		break;
+	case 0x19:
+		timerSet(args[0], args[1]);
+		break;
 	case 0x1B:
 		delay(args[0]);
+		break;
+	case 0x1C:
+		result = timerIsElapsed(args[0]);
 		break;
 	case 0x1D:
 	case 0x1F:
@@ -142,6 +148,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x71:
 		palSetCurrent();
 		break;
+	case 0x72:
+		palFadeIn();
+		break;
 	case 0x74:
 		screenClear();
 		break;
@@ -159,6 +168,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xED:
 		titleEffectA(args[0]);
+		break;
+	case 0xEE:
+		titleEffectB();
+		break;
+	case 0xEF:
+		result = titleDrawStep(args[0], args[1] != 0);
 		break;
 	case 0xF1:
 		// Fatal error. The original first goes back to the text mode

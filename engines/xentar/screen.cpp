@@ -107,6 +107,28 @@ void XentarEngine::delay(uint duration) {
 		idle();
 }
 
+/**
+ * Start a timer in the script memory.
+ *
+ * The original has 8 bytes for it too, but counts in ticks of 1/1024 s below one second,
+ * and in ticks of the BIOS from there.
+ *
+ * ICP host function 0x19
+ */
+void XentarEngine::timerSet(uint16 timer, uint duration) {
+	const uint32 now = _system->getMillis();
+	_icpScript.setWord(timer, now & 0xFFFF);
+	_icpScript.setWord(timer + 2, now >> 16);
+	_icpScript.setWord(timer + 4, duration);
+	_icpScript.setWord(timer + 6, 0);
+}
+
+// ICP host function 0x1C
+bool XentarEngine::timerIsElapsed(uint16 timer) const {
+	const uint32 start = _icpScript.getWord(timer) | (_icpScript.getWord(timer + 2) << 16);
+	return _system->getMillis() - start >= _icpScript.getWord(timer + 4);
+}
+
 // Wait for the next frame of the VGA, at 70 Hz
 void XentarEngine::waitVRetrace() {
 	const uint32 frame = _system->getMillis() * 7 / 100;
@@ -239,11 +261,21 @@ void XentarEngine::backbufClear() {
 void XentarEngine::titleEffectA(uint16 rect) {
 	const int left = _icpScript.getWord(rect) & ~7;
 	const int top = _icpScript.getWord(rect + 2);
-	const int right = MIN<int>(left + (_icpScript.getWord(rect + 4) & ~7), _screen->w);
-	const int height = (_icpScript.getWord(rect + 6) + 15) & ~15;
-	const int bottom = MIN<int>(top + height, _screen->h);
+	const int right = left + (_icpScript.getWord(rect + 4) & ~7);
+	const int bottom = top + ((_icpScript.getWord(rect + 6) + 15) & ~15);
 
-	// Pixels already shown in each group of 8, for 16 lines
+	_titleRect = Common::Rect(left, top, right, bottom);
+	_titleRect.clip(Common::Rect(_screen->w, _screen->h));
+	titleEffect(false);
+}
+
+// ICP host function 0xEE. Clear the part shown by titleEffectA(), in the same way
+void XentarEngine::titleEffectB() {
+	titleEffect(true);
+}
+
+void XentarEngine::titleEffect(bool clear) {
+	// Pixels already changed in each group of 8, for 16 lines
 	byte masks[16] = {};
 	uint line = 0;
 	byte bit = 0x80;
@@ -251,16 +283,21 @@ void XentarEngine::titleEffectA(uint16 rect) {
 	for (uint frame = 0; frame < 128 && !shouldQuit(); ++frame) {
 		masks[line] |= bit;
 
-		waitVRetrace();
-		for (int y = top + line; y < bottom; y += 16) {
+		if (!clear)
+			waitVRetrace();
+
+		for (int y = _titleRect.top + line; y < _titleRect.bottom; y += 16) {
 			const byte *src = (const byte *)_backBuffer.getBasePtr(0, y);
 			byte *dst = (byte *)_screen->getBasePtr(0, y);
-			for (int x = left; x < right; ++x) {
+			for (int x = _titleRect.left; x < _titleRect.right; ++x) {
 				if (masks[line] & (0x80 >> (x & 7)))
-					dst[x] = src[x];
+					dst[x] = clear ? 0 : src[x];
 			}
 		}
-		_screen->addDirtyRect(Common::Rect(left, top, right, bottom));
+		_screen->addDirtyRect(_titleRect);
+
+		if (clear)
+			waitVRetrace();
 
 		// Rotate the bit, and go one line further after each turn
 		if (bit & 0x80)
@@ -268,6 +305,64 @@ void XentarEngine::titleEffectA(uint16 rect) {
 		bit = (bit << 1) | (bit >> 7);
 		line = (line + 5) & 15;
 	}
+}
+
+// Copy lines of the last picture from the back buffer to the screen
+void XentarEngine::copyRows(uint dstRow, uint srcRow, uint count) {
+	const uint x = _icpScript.getCommonWord(kCommonViewXBytes) * 8;
+	const uint width = _icpScript.getCommonWord(kCommonViewWidthBytes) * 8;
+
+	_screen->blitFrom(_backBuffer, Common::Rect(x, srcRow, x + width, srcRow + count), Common::Point(x, dstRow));
+}
+
+/**
+ * Move the lines of text of the last picture, all at the same time, until they are
+ * completely shown or hidden.
+ *
+ * ICP host function 0xEF
+ *
+ * @param rows	offset in the script memory: where the lines of text after the first one start.
+ *				The last value has its bit 15 set, or is 0xFFFF when there is none
+ * @param hide	move the text down to hide it, instead of up to show it
+ * @return the offset of the values for the next picture
+ */
+uint16 XentarEngine::titleDrawStep(uint16 rows, bool hide) {
+	uint16 starts[6];
+	uint count = 0;
+	uint16 height = 0xFFFF;
+
+	uint16 row = _icpScript.getCommonWord(kCommonViewY);
+	const uint16 end = row + _icpScript.getCommonWord(kCommonViewHeight);
+	starts[count++] = row;
+
+	while (count < ARRAYSIZE(starts)) {
+		const uint16 value = _icpScript.getWord(rows);
+		rows += 2;
+		if (value == 0xFFFF)
+			break;
+
+		// The smallest line of text gives the height for all of them
+		const uint16 next = value & 0x7FFF;
+		height = MIN<uint16>(height, next - row);
+		starts[count++] = row = next;
+
+		if (value & 0x8000)
+			break;
+	}
+	height = MIN<uint16>(height, end - row);
+
+	for (uint step = 1; step <= height && !shouldQuit(); ++step) {
+		waitVRetrace();
+
+		for (uint i = 0; i < count; ++i) {
+			if (!hide)
+				copyRows(starts[i] + height - step, starts[i], step);
+			else if (step < height)
+				copyRows(starts[i] + step, starts[i], height - step);
+		}
+	}
+
+	return rows;
 }
 
 /**

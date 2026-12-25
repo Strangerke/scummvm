@@ -93,6 +93,8 @@ public:
 
 	/** Set a variable that the scripts share with the engine. */
 	uint16 getWord(uint16 offset) const { return getByte(offset) | (getByte(offset + 1) << 8); }
+	void setWord(uint16 offset, uint16 value) { setByte(offset, value & 0xFF); setByte(offset + 1, value >> 8); }
+	uint16 getCommonWord(uint16 offset) const { return getWord(kCommonStart + offset); }
 	void setCommonVariable(uint16 offset, uint16 value);
 	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
 
