@@ -45,6 +45,10 @@ enum {
 /** Header of a saved game */
 enum {
 	kSaveHeaderSize = 16,
+	kSaveHeaderVersion = 2,
+	kSaveHeaderKey = 4,
+	kSaveHeaderDataSize = 6,
+	kSaveHeaderChecksum = 8,
 	kSaveHeaderMap = 10
 };
 
@@ -94,6 +98,60 @@ uint XentarEngine::saveListFiles() {
 		saveSortList(list, count, order - 1);
 
 	return count;
+}
+
+/**
+ * Check a saved game, decrypt it, then set the variables that it contains.
+ *
+ * ICP host function 0x5E
+ *
+ * @param segment	block given by farAlloc()
+ * @return 0, or the number of the check that failed
+ */
+uint XentarEngine::saveCheckHeader(uint16 segment) {
+	const uint kVersion = 1;
+
+	Common::Array<byte> *block = getFarBlock(segment);
+	const uint size = _icpScript.getCommonWord(kCommonSavedSize);
+	if (!block || block->size() < kSaveHeaderSize + size)
+		error("XentarEngine::saveCheckHeader: Wrong block %u", segment);
+
+	const byte *header = block->data();
+	if (header[0] != 'K' || header[1] != 'X')
+		return 1;
+	if (header[kSaveHeaderVersion] != kVersion)
+		return 2;
+
+	byte headerSum = 0;
+	for (uint i = 0; i < kSaveHeaderSize; ++i)
+		headerSum += header[i];
+	if (headerSum != 0)
+		return 3;
+	if (READ_LE_UINT16(header + kSaveHeaderDataSize) != size)
+		return 4;
+
+	byte *data = block->data() + kSaveHeaderSize;
+	byte xorKey = header[kSaveHeaderKey];
+	byte addKey = header[kSaveHeaderKey + 1];
+	byte sum = 0;
+	byte xorSum = 0;
+	for (uint i = 0; i < size; ++i) {
+		data[i] = (byte)(data[i] - addKey) ^ xorKey;
+		sum += data[i];
+		xorSum ^= data[i];
+		xorKey += addKey + 0x49;
+		addKey ^= xorKey ^ 0xC5;
+	}
+	if (sum != header[kSaveHeaderChecksum] || xorSum != header[kSaveHeaderChecksum + 1])
+		return 5;
+
+	// This pointer depends on the version of the game that saved. The script of the map sets it again
+	const uint16 objectsEnd = _icpScript.getCommonWord(kCommonObjectsEnd);
+	for (uint i = 0; i < size; ++i)
+		_icpScript.setCommonByte(kCommonSavedStart + i, data[i]);
+	_icpScript.setCommonVariable(kCommonObjectsEnd, objectsEnd);
+
+	return 0;
 }
 
 /** @return true when the first of the two entries goes before the second one, in ascending order */

@@ -385,11 +385,37 @@ void XentarEngine::backbufRestoreView(uint16 view) {
 	farFree(view);
 }
 
-// ICP host function 0xA6. In the original, the views are in memory allocated for them
+/**
+ * Allocate memory outside the segment of the variables. The segments given to the scripts
+ * are only numbers: the saved views come first, then these blocks.
+ *
+ * ICP host function 0xA4
+ */
+uint16 XentarEngine::farAlloc(uint32 size) {
+	for (uint i = 0; i < kMaxFarBlocks; ++i) {
+		if (_farBlocks[i].empty()) {
+			_farBlocks[i].resize(size);
+			return kMaxSavedViews + 1 + i;
+		}
+	}
+
+	error("XentarEngine::farAlloc: Too many blocks");
+}
+
+/** @return the block given by farAlloc(), or null for any other segment */
+Common::Array<byte> *XentarEngine::getFarBlock(uint16 segment) {
+	if (segment <= kMaxSavedViews || segment > kMaxSavedViews + kMaxFarBlocks)
+		return nullptr;
+
+	return &_farBlocks[segment - kMaxSavedViews - 1];
+}
+
+// ICP host function 0xA6. In the original, the views are in memory given by farAlloc()
 void XentarEngine::farFree(uint16 segment) {
-	// TODO: The other uses of this memory
 	if (segment && segment <= kMaxSavedViews)
 		_savedViews[segment - 1].free();
+	else if (Common::Array<byte> *block = getFarBlock(segment))
+		block->clear();
 }
 
 /**

@@ -132,7 +132,7 @@ static const CommonVariable kCommonWords[] = {
 	{ 0x1318, 0x0020 },
 	{ 0x131A, 0x0040 },
 	{ 0x131C, 0x0080 },
-	{ 0x1322, 0x07CC },
+	{ kCommonSavedSize, 0x07CC },
 	{ 0x1324, 0x07DC },	// size of a saved game
 	{ 0x132A, 0xFFFF },
 	{ 0x132C, 0xFFFF },
@@ -181,7 +181,7 @@ void IcpScript::initCommonVariables() {
 	}
 
 	// Pointers
-	WRITE_LE_UINT16(common + 0x07BA, kCommonStart + 0x07BA);
+	WRITE_LE_UINT16(common + kCommonObjectsEnd, kCommonStart + 0x07BA);
 	WRITE_LE_UINT16(common + 0x143C, kSequenceStart);
 	WRITE_LE_UINT16(common + 0x1448, kMapStart);
 	WRITE_LE_UINT16(common + 0x1456, kDataSegment);

@@ -42,10 +42,13 @@ enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonCdVersion = 0x001A,
 	kCommonPicturePending = 0x023A,	///< byte, see XentarEngine::picShowPending()
+	kCommonSavedStart = 0x0032,		///< first variable of a saved game
+	kCommonObjectsEnd = 0x07BA,		///< near pointer to the end of the table of the objects of the map
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message
 	kCommonWindowRects = 0x0E88,	///< position of each line of the last window
+	kCommonSavedSize = 0x1322,		///< size of the variables of a saved game
 	kCommonMenuSelection = 0x132A,	///< item of the menu, or -1
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
@@ -120,6 +123,7 @@ public:
 	uint16 getCommonWord(uint16 offset) const { return getWord(kCommonStart + offset); }
 	void setCommonVariable(uint16 offset, uint16 value);
 	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
+	void setCommonByte(uint16 offset, byte value) { _data[kCommonStart + offset] = value; }
 
 	/**
 	 * Read data into the memory of the scripts.

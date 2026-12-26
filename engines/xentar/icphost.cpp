@@ -22,6 +22,8 @@
 #include "common/array.h"
 #include "common/file.h"
 #include "common/ptr.h"
+#include "common/savefile.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 
 #include "xentar/format.h"
@@ -52,16 +54,79 @@ static bool fileExists(const Common::String &name) {
 }
 
 /**
- * Load a part of a file into the memory of the scripts.
+ * Tell if a name is the one of a DOS device. It is also converted to upper case.
+ *
+ * ICP host function 0xFF
+ *
+ * @return 0, or a number that depends on the device
+ */
+uint XentarEngine::isDosDeviceName(uint16 name) {
+	static const char *const kDevices[] = { "AUX", "NUL", "PRN", "CON" };
+
+	for (uint16 cur = name; _icpScript.getByte(cur); ++cur) {
+		const byte c = _icpScript.getByte(cur);
+		if ((c >= 0x81 && c < 0xA0) || (c >= 0xE0 && c < 0xF0))
+			++cur;	// Japanese character, with two bytes
+		else if (c >= 'a' && c <= 'z')
+			_icpScript.setByte(cur, c - 'a' + 'A');
+	}
+
+	const Common::String text = _icpScript.getString(name);
+	for (uint i = 0; i < ARRAYSIZE(kDevices); ++i) {
+		if (text == kDevices[i])
+			return i + 1;
+	}
+	return 0;
+}
+
+/**
+ * Copy the name of a file, with another extension.
+ *
+ * ICP host function 0x62
+ *
+ * @param extension	without the dot
+ */
+void XentarEngine::pathSetExtension(uint16 dst, uint16 src, uint16 extension) {
+	const bool isDevice = isDosDeviceName(src) != 0;
+
+	Common::String path = _icpScript.getString(src);
+	if (!isDevice) {
+		const size_t dot = path.findLastOf('.');
+		if (dot == Common::String::npos || path.c_str()[dot + 1] == '\\')
+			path += '.';
+		else
+			path = path.substr(0, dot + 1);
+	}
+	path += _icpScript.getString(extension);
+
+	for (uint i = 0; i <= path.size(); ++i)
+		_icpScript.setByte(dst + i, path.c_str()[i]);
+}
+
+/**
+ * Load a part of a file into the memory of the scripts, or into a block given by farAlloc().
+ * The saved games are in the ScummVM saves directory.
  *
  * @return the number of bytes read, 0 when the file is missing
  */
 uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size) {
-	Common::File file;
-	if (!file.open(getPath(name)) || !file.seek(position))
+	Common::ScopedPtr<Common::SeekableReadStream> file;
+	if (name.hasSuffixIgnoreCase(".REC")) {
+		Common::String saveName(name);
+		saveName.toLowercase();
+		file.reset(_system->getSavefileManager()->openForLoading(saveName));
+	} else {
+		file.reset(SearchMan.createReadStreamForMember(getPath(name)));
+	}
+	if (!file || !file->seek(position))
 		return 0;
 
-	return _icpScript.loadData(file, segment, offset, size);
+	if (Common::Array<byte> *block = getFarBlock(segment)) {
+		if (offset > block->size() || size > block->size() - offset)
+			error("XentarEngine::loadFile: Can't load %u bytes of %s in the block", size, name.c_str());
+		return file->read(block->data() + offset, size);
+	}
+	return _icpScript.loadData(*file, segment, offset, size);
 }
 
 /**
@@ -241,8 +306,14 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x61:
 		result = fileExists(_icpScript.getString(args[0]));
 		break;
+	case 0x5E:
+		result = saveCheckHeader(args[0]);
+		break;
 	case 0x5F:
 		picShowPending();
+		break;
+	case 0x62:
+		pathSetExtension(args[0], args[1], args[2]);
 		break;
 	case 0x63:
 		result = loadFile(_icpScript.getString(args[0]), args[1], args[2], args[3], (args[4] << 16) | args[5]);
@@ -262,6 +333,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x6D:
 		inputWaitRelease();
+		break;
+	case 0x6E:
+		inputWaitAny();
 		break;
 	case 0x6F:
 		result = inputGet();
@@ -296,11 +370,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x93:
 		result = msgInputString((int16)args[0], (int16)args[1], args[2], args[3], args[4]);
 		break;
+	case 0x94:
+		msgShowWait(args[0]);
+		break;
 	case 0x96:
 		menuSetSelection((int16)args[0]);
 		break;
 	case 0xA3:
 		result = _icpScript.nearAlloc(args[0]);
+		break;
+	case 0xA4:
+		result = farAlloc((args[0] << 16) | args[1]);
 		break;
 	case 0xA5:
 		_icpScript.nearFree(args[0]);
@@ -395,6 +475,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xF7:
 		boxCloseWindow();
+		break;
+	case 0xFF:
+		result = isDosDeviceName(args[0]);
 		break;
 	case 0x106:
 		result = volOpenEntry(args[0], args[1]);

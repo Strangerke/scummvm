@@ -195,6 +195,13 @@ void XentarEngine::inputWaitRelease() {
 		waitVRetrace();
 }
 
+// ICP host function 0x6E. Wait for a new key or click
+void XentarEngine::inputWaitAny() {
+	inputWaitRelease();
+	while (!inputGet() && !shouldQuit())
+		waitVRetrace();
+}
+
 /**
  * Wait for a key or a click while a text is edited. The left button is the same as Return,
  * and the right one as Escape.

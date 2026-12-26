@@ -175,6 +175,15 @@ uint16 XentarEngine::msgGetSystem(uint message) {
 	return buffer;
 }
 
+// ICP host function 0x94. Show a message in a window, and wait for the player
+void XentarEngine::msgShowWait(uint message) {
+	txtPushColors();
+	msgwinLayout(-1, -1, msgGetSystem(message), 0xFFFF, IcpScript::getCommonPointer(kCommonWindowRects), 0);
+	inputWaitAny();
+	boxCloseWindow();
+	txtPopColors();
+}
+
 /**
  * Open a window where the player types a text, and close it at the end.
  *

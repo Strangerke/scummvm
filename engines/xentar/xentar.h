@@ -126,7 +126,8 @@ private:
 	enum {
 		kColorStackSize = 8,
 		kMaxWindows = 16,
-		kMaxSavedViews = 4
+		kMaxSavedViews = 4,
+		kMaxFarBlocks = 4
 	};
 
 	Common::FixedStack<byte, kColorStackSize> _textColors;		///< see txtPushColors()
@@ -141,6 +142,7 @@ private:
 	SavedArea _savedAreas[kMaxWindows];	///< one for each open window
 	uint _openWindows;
 	Graphics::ManagedSurface _savedViews[kMaxSavedViews];	///< see backbufSaveView()
+	Common::Array<byte> _farBlocks[kMaxFarBlocks];	///< see farAlloc()
 	Common::Point _windowField;	///< where the player types, in the last window
 	uint _windowFieldWidth;
 	bool _insertMode;		///< in the edited texts, see txtInputLine()
@@ -186,6 +188,7 @@ private:
 	uint takeClicks(uint &clicks);
 	uint inputGet();
 	void inputWaitRelease();
+	void inputWaitAny();
 	void mouseSetPos(const Common::Point &pos);
 	void mouseSetRange(const Common::Rect &range);
 
@@ -218,6 +221,8 @@ private:
 	void backbufClear();
 	uint16 backbufSaveView();
 	void backbufRestoreView(uint16 view);
+	uint16 farAlloc(uint32 size);
+	Common::Array<byte> *getFarBlock(uint16 segment);
 	void farFree(uint16 segment);
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
@@ -249,6 +254,7 @@ private:
 	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
 	uint16 msgGetSystem(uint message);
 	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
+	void msgShowWait(uint message);
 	int msgInputString(int x, int y, uint message, uint16 text, uint maxLength);
 	void strCapitalize(uint16 text);
 	void msgStartSpeaker();
@@ -278,11 +284,14 @@ private:
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
 	uint saveListFiles();
+	uint saveCheckHeader(uint16 segment);
 	bool saveIsBefore(uint16 entry, bool byDate) const;
 	void saveSortList(uint16 list, uint count, uint order);
 
 	void randomFillSeeded(uint16 values, uint16 seed);
 	uint16 volOpenEntry(uint volume, uint entry);
+	uint isDosDeviceName(uint16 name);
+	void pathSetExtension(uint16 dst, uint16 src, uint16 extension);
 	uint32 loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size);
 	bool textLoadForScript(uint script);
 	void icpRunScript(uint script, uint16 arg);
