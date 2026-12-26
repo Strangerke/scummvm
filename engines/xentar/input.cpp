@@ -53,16 +53,25 @@ static const struct {
 /** Size of the keyboard buffer of the BIOS, as limited by the original */
 static const uint kMaxKeys = 13;
 
-void XentarEngine::handleKey(Common::KeyCode keycode, bool pressed) {
+/** @return the index in kKeys, or its size when the game doesn't use the key */
+static uint findKey(Common::KeyCode keycode) {
+	uint key = 0;
+	while (key < ARRAYSIZE(kKeys) && kKeys[key].keycode != keycode)
+		++key;
+
+	return key;
+}
+
+void XentarEngine::handleKey(const Common::KeyState &state, bool pressed) {
 	// The original keeps the last code of the keyboard, which also sends one on release
 	_keyboardUsed = true;
 
 	byte modifier = 0;
-	if (keycode == Common::KEYCODE_RSHIFT)
+	if (state.keycode == Common::KEYCODE_RSHIFT)
 		modifier = kModifierRightShift;
-	else if (keycode == Common::KEYCODE_LSHIFT)
+	else if (state.keycode == Common::KEYCODE_LSHIFT)
 		modifier = kModifierLeftShift;
-	else if (keycode == Common::KEYCODE_LCTRL || keycode == Common::KEYCODE_RCTRL)
+	else if (state.keycode == Common::KEYCODE_LCTRL || state.keycode == Common::KEYCODE_RCTRL)
 		modifier = kModifierCtrl;
 
 	if (modifier) {
@@ -70,10 +79,7 @@ void XentarEngine::handleKey(Common::KeyCode keycode, bool pressed) {
 		return;
 	}
 
-	uint key = 0;
-	while (key < ARRAYSIZE(kKeys) && kKeys[key].keycode != keycode)
-		++key;
-
+	const uint key = findKey(state.keycode);
 	if (key < ARRAYSIZE(kKeys)) {
 		if (pressed)
 			_heldKeys |= 1 << key;
@@ -82,7 +88,7 @@ void XentarEngine::handleKey(Common::KeyCode keycode, bool pressed) {
 	}
 
 	if (pressed && _keys.size() < kMaxKeys)
-		_keys.push(key);
+		_keys.push(state);
 }
 
 // The driver of the original keeps the cursor in the range. Here, only the position is limited
@@ -102,7 +108,7 @@ void XentarEngine::pollEvents() {
 		switch (event.type) {
 		case Common::EVENT_KEYDOWN:
 		case Common::EVENT_KEYUP:
-			handleKey(event.kbd.keycode, event.type == Common::EVENT_KEYDOWN);
+			handleKey(event.kbd, event.type == Common::EVENT_KEYDOWN);
 			break;
 		case Common::EVENT_MOUSEMOVE:
 			mouseSetPos(event.mouse);
@@ -139,7 +145,7 @@ byte XentarEngine::inputPollKey() {
 
 	byte value = 0;
 	while (!_keys.empty()) {
-		const uint key = _keys.pop();
+		const uint key = findKey(_keys.pop().keycode);
 
 		// A key that the game doesn't use gives nothing
 		if (key >= ARRAYSIZE(kKeys))
@@ -187,6 +193,48 @@ void XentarEngine::inputWaitRelease() {
 	_keys.clear();
 	while ((inputGet() & ~0x80) && !shouldQuit())
 		waitVRetrace();
+}
+
+/**
+ * Wait for a key or a click while a text is edited. The left button is the same as Return,
+ * and the right one as Escape.
+ *
+ * @param cursor area that blinks
+ */
+Common::KeyState XentarEngine::inputWaitKeyBlink(const Common::Rect &cursor) {
+	const uint kBlinkDelay = 500;
+	const byte kCursorColor = 15;
+
+	uint32 start = _system->getMillis();
+	bool visible = true;
+	boxInvert(cursor, kCursorColor);
+
+	Common::KeyState key(Common::KEYCODE_ESCAPE);
+	while (!shouldQuit()) {
+		idle();
+
+		if (!_keys.empty()) {
+			key = _keys.pop();
+			break;
+		}
+		if (takeClicks(_leftClicks)) {
+			key.keycode = Common::KEYCODE_RETURN;
+			break;
+		}
+		if (takeClicks(_rightClicks))
+			break;
+
+		if (_system->getMillis() - start >= kBlinkDelay) {
+			start = _system->getMillis();
+			visible = !visible;
+			boxInvert(cursor, kCursorColor);
+		}
+	}
+
+	if (visible)
+		boxInvert(cursor, kCursorColor);
+
+	return key;
 }
 
 // ICP host function 0x68. The game is paused while the right Shift key is held

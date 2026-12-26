@@ -259,8 +259,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		result = msgGetSystem(args[0]);
 		break;
 	case 0x93:
-		msgInputString((int16)args[0], (int16)args[1], args[2]);
-		return false;
+		result = msgInputString((int16)args[0], (int16)args[1], args[2], args[3], args[4]);
+		break;
 	case 0x96:
 		menuSetSelection((int16)args[0]);
 		break;
@@ -311,6 +311,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		return msgSayRange(args[0], args[0]);
 	case 0xCE:
 		result = txtPrintSystem(args[0]);
+		break;
+	case 0xDC:
+		strCapitalize(args[0]);
 		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);

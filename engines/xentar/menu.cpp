@@ -161,17 +161,7 @@ void XentarEngine::menuDrawHighlight() {
 	if (selection < 0 || !menuIsItemEnabled(_menuHighlighted, selection))
 		return;
 
-	Graphics::ManagedSurface &page = getPage(_vramPage);
-	Common::Rect rect = getScriptRect(_menuItems, selection);
-	rect.clip(Common::Rect(page.w, page.h));
-
-	for (int y = rect.top; y < rect.bottom; ++y) {
-		byte *pixels = (byte *)page.getBasePtr(rect.left, y);
-		for (int x = 0; x < rect.width(); ++x)
-			pixels[x] ^= kHighlightColor;
-	}
-
-	page.addDirtyRect(rect);
+	boxInvert(getScriptRect(_menuItems, selection), kHighlightColor);
 }
 
 // ICP host function 0x96. Does nothing when the item is disabled

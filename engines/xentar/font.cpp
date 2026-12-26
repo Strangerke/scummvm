@@ -109,6 +109,10 @@ uint SystemFont::getCharWidth(byte c, uint style) {
 	return kWidths[c] ? kWidths[c] : (byte)kSpaceWidth;
 }
 
+uint SystemFont::getCharAdvance(byte c, uint style) {
+	return getCharWidth(c, style) + ((style & kTextProportional) ? kCharSpacing : 0);
+}
+
 uint SystemFont::getTextWidth(const Common::String &text, uint style) {
 	const uint spacing = (style & kTextProportional) ? kCharSpacing : 0;
 
@@ -127,7 +131,7 @@ uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::P
 
 	const bool proportional = (style & kTextProportional) != 0;
 	const uint width = getCharWidth(c, style);
-	const uint advance = width + (proportional ? kCharSpacing : 0);
+	const uint advance = getCharAdvance(c, style);
 	// With a fixed width, the original draws whole bytes of the VRAM
 	const int left = proportional ? pos.x : pos.x & ~7;
 

@@ -94,6 +94,8 @@ public:
 	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
 		const byte *glyphs = nullptr);
 	static uint getTextWidth(const Common::String &text, uint style);
+	/** @return the distance from a character to the next one */
+	static uint getCharAdvance(byte c, uint style);
 
 	enum {
 		kCharCount = 256

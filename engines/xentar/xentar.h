@@ -139,8 +139,9 @@ private:
 	uint _openWindows;
 	Common::Point _windowField;	///< where the player types, in the last window
 	uint _windowFieldWidth;
+	bool _insertMode;		///< in the edited texts, see txtInputLine()
 
-	Common::Queue<byte> _keys;	///< keyboard buffer
+	Common::Queue<Common::KeyState> _keys;	///< keyboard buffer
 	uint32 _heldKeys;
 	byte _modifiers;
 	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
@@ -172,10 +173,12 @@ private:
 	bool timerIsElapsed(uint16 timer) const;
 	void waitVRetrace();
 
-	void handleKey(Common::KeyCode keycode, bool pressed);
+	void handleKey(const Common::KeyState &state, bool pressed);
 	void pollEvents();
 	byte inputPollKey();
 	void inputFlush();
+	Common::KeyState inputWaitKeyBlink(const Common::Rect &cursor);
+	bool inputEditKey(const Common::KeyState &key, Common::String &line, uint &cursor);
 	uint takeClicks(uint &clicks);
 	uint inputGet();
 	void inputWaitRelease();
@@ -207,6 +210,7 @@ private:
 	void backbufClear();
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
+	void boxInvert(Common::Rect rect, byte color);
 	void boxDrawFrameShadow(int left, int top, int right, int bottom, uint shadow);
 	void boxOpenWindow(int x, int y, int width, int height, int color);
 	void boxCloseWindow();
@@ -220,13 +224,15 @@ private:
 	void txtSelectWindowFont();
 	void txtPuts(const Common::String &text);
 	uint txtPrintSystem(uint message);
+	int txtInputLine(const Common::Point &pos, uint16 text, uint maxLength, uint width);
 
 	const char *msgAddText(Common::String &dst, const char *src, char last);
 	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);
 	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
 	uint16 msgGetSystem(uint message);
 	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
-	void msgInputString(int x, int y, uint message);
+	int msgInputString(int x, int y, uint message, uint16 text, uint maxLength);
+	void strCapitalize(uint16 text);
 	void msgStartSpeaker();
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();

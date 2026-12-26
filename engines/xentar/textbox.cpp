@@ -20,6 +20,7 @@
  */
 
 #include "common/file.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 
 #include "xentar/font.h"
@@ -33,6 +34,20 @@ namespace Xentar {
 // ICP host function 0x42
 void XentarEngine::boxFillRect(int x, int y, int width, int height, byte color) {
 	getPage(_vramPage).fillRect(Common::Rect(x, y, x + width, y + height), color);
+}
+
+/** Change the colors of an area with a XOR. The second call restores them. */
+void XentarEngine::boxInvert(Common::Rect rect, byte color) {
+	Graphics::ManagedSurface &page = getPage(_vramPage);
+	rect.clip(Common::Rect(page.w, page.h));
+
+	for (int y = rect.top; y < rect.bottom; ++y) {
+		byte *pixels = (byte *)page.getBasePtr(rect.left, y);
+		for (int x = 0; x < rect.width(); ++x)
+			pixels[x] ^= color;
+	}
+
+	page.addDirtyRect(rect);
 }
 
 /**
@@ -178,6 +193,166 @@ uint XentarEngine::txtPrintSystem(uint message) {
 	txtPuts(text);
 
 	return SystemFont::getTextWidth(text, _textStyle);
+}
+
+/**
+ * Let the player edit a line of text. The first character typed replaces the whole text,
+ * unless an edition key was used before.
+ *
+ * ICP host function 0x3D
+ *
+ * @param pos       position of the text
+ * @param text      text in the script memory, with room for maxLength characters and a 0
+ * @param width     of the field
+ * @return 0, or -1 when the player cancels. The text is then unchanged
+ */
+int XentarEngine::txtInputLine(const Common::Point &pos, uint16 text, uint maxLength, uint width) {
+	// TODO: The double-byte characters
+	const int kInsertCursorHeight = 2;
+
+	Common::String line = _icpScript.getString(text);
+	if (line.size() > maxLength)
+		line.erase(maxLength);
+
+	uint cursor = line.size();
+	bool edited = false;
+	int result = 1;
+
+	// Only the clicks from now on count
+	takeClicks(_leftClicks);
+	takeClicks(_rightClicks);
+
+	// Not in the original: some devices only have a keyboard on the screen
+	_system->setFeatureState(OSystem::kFeatureVirtualKeyboard, true);
+
+	do {
+		int cursorX = pos.x;
+		_textCursor = pos;
+		txtPuts(line);
+		if (_textCursor.x < pos.x + (int)width)
+			boxFillRect(_textCursor.x, pos.y, pos.x + width - _textCursor.x, SystemFont::kLineHeight, _textBackground);
+		for (uint i = 0; i < cursor; ++i)
+			cursorX += SystemFont::getCharAdvance(line[i], _textStyle);
+
+		// The cursor is as wide as the next character
+		Common::Rect rect(cursorX, pos.y, cursorX, pos.y + SystemFont::kLineHeight);
+		rect.right += SystemFont::getCharAdvance(cursor < line.size() ? line[cursor] : 0, _textStyle);
+		if (_insertMode)
+			rect.top = rect.bottom - kInsertCursorHeight;
+
+		const Common::KeyState key = inputWaitKeyBlink(rect);
+
+		// Ctrl and Alt together are the AltGr key
+		const bool ctrl = key.hasFlags(Common::KBD_CTRL);
+		if (key.hasFlags(Common::KBD_ALT))
+			continue;
+
+		if (!ctrl && key.ascii >= ' ' && key.ascii <= '~') {
+			if (!edited) {
+				line.clear();
+				cursor = 0;
+				edited = true;
+			}
+
+			if (cursor == maxLength)
+				continue;
+
+			if (cursor == line.size()) {
+				line += (char)key.ascii;
+			} else if (_insertMode && cursor + 1 < maxLength) {
+				line.insertChar((char)key.ascii, cursor);
+				// The last character is lost when the line is full
+				if (line.size() > maxLength)
+					line.deleteLastChar();
+			} else {
+				line.setChar((char)key.ascii, cursor);
+			}
+			++cursor;
+			continue;
+		}
+
+		// These keys work with Ctrl too
+		switch (key.keycode) {
+		case Common::KEYCODE_RETURN:
+		case Common::KEYCODE_KP_ENTER:
+			result = 0;
+			break;
+		case Common::KEYCODE_ESCAPE:
+			result = -1;
+			break;
+		case Common::KEYCODE_BACKSPACE:
+			edited = true;
+			if (cursor > 0)
+				line.deleteChar(--cursor);
+			break;
+		default:
+			if (!ctrl && inputEditKey(key, line, cursor))
+				edited = true;
+			break;
+		}
+	} while (result > 0);
+
+	_system->setFeatureState(OSystem::kFeatureVirtualKeyboard, false);
+
+	if (result == 0) {
+		for (uint i = 0; i <= maxLength; ++i)
+			_icpScript.setByte(text + i, i < line.size() ? line[i] : 0);
+	}
+
+	return result;
+}
+
+/**
+ * Move the cursor in a line, or delete a part of it.
+ *
+ * @return false for another key
+ */
+bool XentarEngine::inputEditKey(const Common::KeyState &key, Common::String &line, uint &cursor) {
+	const bool shift = key.hasFlags(Common::KBD_SHIFT);
+
+	switch (key.keycode) {
+	case Common::KEYCODE_UP:
+	case Common::KEYCODE_KP8:
+	case Common::KEYCODE_DOWN:
+	case Common::KEYCODE_KP2:
+		break;
+	case Common::KEYCODE_LEFT:
+	case Common::KEYCODE_KP4:
+		if (shift)
+			cursor = 0;
+		else if (cursor > 0)
+			--cursor;
+		break;
+	case Common::KEYCODE_RIGHT:
+	case Common::KEYCODE_KP6:
+		if (shift)
+			cursor = line.size();
+		else if (cursor < line.size())
+			++cursor;
+		break;
+	case Common::KEYCODE_HOME:
+	case Common::KEYCODE_KP7:
+		// At the start, it goes to the end
+		cursor = cursor ? 0 : line.size();
+		break;
+	case Common::KEYCODE_END:
+	case Common::KEYCODE_KP1:
+		cursor = line.size();
+		break;
+	case Common::KEYCODE_DELETE:
+	case Common::KEYCODE_KP_PERIOD:
+		if (cursor < line.size())
+			line.erase(cursor, shift ? Common::String::npos : 1);
+		break;
+	case Common::KEYCODE_INSERT:
+	case Common::KEYCODE_KP0:
+		_insertMode = !_insertMode;
+		break;
+	default:
+		return false;
+	}
+
+	return true;
 }
 
 /**

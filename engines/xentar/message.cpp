@@ -176,19 +176,40 @@ uint16 XentarEngine::msgGetSystem(uint message) {
 }
 
 /**
- * Open a window with the field where the player types a text.
+ * Open a window where the player types a text, and close it at the end.
  *
  * ICP host function 0x93
  *
  * @param message system message, with a field: ^[     ]
+ * @param text    first value of the field, then what the player typed
+ * @return 0, or -1 when the player cancels
  */
-void XentarEngine::msgInputString(int x, int y, uint message) {
+int XentarEngine::msgInputString(int x, int y, uint message, uint16 text, uint maxLength) {
 	txtPushColors();
 
 	msgwinLayout(x, y, msgGetSystem(message), 0xFFFF, IcpScript::getCommonPointer(kCommonWindowRects), kWindowInput);
 	txtSetFgBg(0, 7);
 
-	// TODO: Edit the text in _windowField, then close the window and restore the colors
+	const int result = txtInputLine(_windowField, text, maxLength, _windowFieldWidth);
+
+	boxCloseWindow();
+	txtPopColors();
+
+	return result;
+}
+
+// ICP host function 0xDC. The first letter becomes a capital, and the others don't stay so
+void XentarEngine::strCapitalize(uint16 text) {
+	byte c = _icpScript.getByte(text);
+	if (!c)
+		return;
+	if (c >= 'a' && c <= 'z')
+		_icpScript.setByte(text, c - 'a' + 'A');
+
+	while ((c = _icpScript.getByte(++text)) != 0) {
+		if (c >= 'A' && c <= 'Z')
+			_icpScript.setByte(text, c - 'A' + 'a');
+	}
 }
 
 /** Show the color of the speaker, and start the animation of its mouth. */

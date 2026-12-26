@@ -33,7 +33,7 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
 	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
 	_animSet(0), _anims(this), _lastFrame(0), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _boxColor(7),
-	_openWindows(0), _windowFieldWidth(0),
+	_openWindows(0), _windowFieldWidth(0), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
 	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0) {
 }
@@ -116,6 +116,12 @@ void XentarEngine::icpRunScript(uint script, uint16 arg) {
 }
 
 Common::Error XentarEngine::run() {
+	if (_gameDescription->desc.flags & ADGF_DEMO) {
+		// TODO: The demo has no script, its sequence is in the executable
+		GUIErrorMessage("STUB: The demo isn't supported yet");
+		return Common::kNoError;
+	}
+
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
 	_hiddenPage.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
@@ -123,20 +129,16 @@ Common::Error XentarEngine::run() {
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
-	if (_gameDescription->desc.flags & ADGF_DEMO) {
-		// TODO: The demo has no script. For now, it only shows the company logo
-		picDraw(0x185);
-	} else {
-		// The CD version checks that a file of the CD is there
-		_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);
 
-		// CHECKME: The original floppy is using a code wheel protection
-		_icpScript.setCommonVariable(kCommonCodeWheelDone, 1);
+	// The CD version checks that a file of the CD is there
+	_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);
 
-		_systemTexts.open(_volumes, 0x88);
-		txtLoadBiosFont();
-		icpRunScript(0x8A, 0);
-	}
+	// CHECKME: The original floppy is using a code wheel protection
+	_icpScript.setCommonVariable(kCommonCodeWheelDone, 1);
+
+	_systemTexts.open(_volumes, 0x88);
+	txtLoadBiosFont();
+	icpRunScript(0x8A, 0);
 
 	while (!shouldQuit())
 		waitVRetrace();
