@@ -33,7 +33,8 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
 	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
 	_animSet(0), _anims(this), _lastFrame(0), _textStyle(0), _textColor(7), _textBackground(0), _boxColor(7),
-	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0) {
+	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
+	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0) {
 }
 
 XentarEngine::~XentarEngine() {

@@ -181,6 +181,21 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x44:
 		boxDrawFrameShadow(args[0], args[1], args[2], args[3], args[4]);
 		break;
+	case 0x4A:
+		cursorHide();
+		break;
+	case 0x4B:
+		cursorRestore();
+		break;
+	case 0x4C:
+		mouseHide();
+		break;
+	case 0x4D:
+		mouseShow();
+		break;
+	case 0x4E:
+		rectCenter(args[0], args[1]);
+		break;
 	case 0x51:
 		picDraw(args[0]);
 		break;
@@ -206,6 +221,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x68:
 		gameIdle();
 		break;
+	case 0x69:
+	case 0x97:
+		menuDrawHighlight();
+		break;
+	case 0x6A:
+		result = menuRun(args[0], args[1], args[2], args[3], (int16)args[4]);
+		break;
 	case 0x6D:
 		inputWaitRelease();
 		break;
@@ -229,6 +251,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x75:
 		backbufClear();
+		break;
+	case 0x96:
+		menuSetSelection((int16)args[0]);
 		break;
 	case 0xA3:
 		result = _icpScript.nearAlloc(args[0]);
@@ -280,6 +305,11 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xEF:
 		result = titleDrawStep(args[0], args[1] != 0);
+		break;
+	case 0xF0:
+		// The argument is the exit code. The event is read at once, so that the script stops
+		quitGame();
+		pollEvents();
 		break;
 	case 0xF1:
 		// Fatal error. The original first goes back to the text mode

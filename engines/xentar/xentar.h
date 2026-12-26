@@ -49,6 +49,17 @@ enum Page {
 	kPageBack2 = 3
 };
 
+/** Values of the keys for the scripts, see XentarEngine::inputPollKey(). Escape is 0x60 */
+enum KeyValue {
+	kKeyUp = 0x01,
+	kKeyDown = 0x02,
+	kKeyLeft = 0x04,
+	kKeyRight = 0x08,
+	kKeyArrows = 0x0F,
+	kKeyReturn = 0x10,
+	kKeySpace = 0x20
+};
+
 class MessageFont;
 
 class XentarEngine : public Engine {
@@ -105,6 +116,16 @@ private:
 	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
 	uint _leftClicks;
 	uint _rightClicks;
+	Common::Point _mousePos;
+	Common::Rect _mouseRange;
+	Common::Point _leftClickPos;	///< where the button was pressed
+	Common::Point _rightClickPos;
+	uint16 _mouseStates;	///< a bit for each cursorHide(), set when the cursor was visible
+
+	uint16 _menuItems;		///< list of rectangles in the script memory
+	uint _menuFlags;
+	uint16 _menuEnabled;
+	uint16 _menuHighlighted;
 
 	/** Upload 16 packed colors. */
 	void setPalette16(const byte *palette);
@@ -128,6 +149,25 @@ private:
 	uint takeClicks(uint &clicks);
 	uint inputGet();
 	void inputWaitRelease();
+	void mouseSetPos(const Common::Point &pos);
+	void mouseSetRange(const Common::Rect &range);
+
+	void mouseShow();
+	void mouseHide();
+	void mouseSaveState();
+	void cursorHide();
+	void cursorRestore();
+
+	Common::Rect getScriptRect(uint16 rects, int index) const;
+	int rectFindInList(const Common::Point &pos, uint16 rects) const;
+	void rectCenter(int index, uint16 rects);
+	bool menuIsItemEnabled(uint16 mask, int item) const;
+	int menuGetSelection() const;
+	void menuDrawHighlight();
+	void menuSetSelection(int item);
+	int menuNextEnabled(byte direction, bool aligned) const;
+	int menuMoveSelection(byte direction) const;
+	uint menuRun(uint16 items, uint flags, uint16 enabled, uint16 highlighted, int first);
 
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
 	void animLoad(uint gphVolume, uint animVolume, uint entry);

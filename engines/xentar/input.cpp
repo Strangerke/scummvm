@@ -37,16 +37,16 @@ static const struct {
 	Common::KeyCode keycode;
 	byte value;
 } kKeys[] = {
-	{ Common::KEYCODE_UP, 0x01 }, { Common::KEYCODE_KP8, 0x01 },
-	{ Common::KEYCODE_DOWN, 0x02 }, { Common::KEYCODE_KP2, 0x02 },
-	{ Common::KEYCODE_LEFT, 0x04 }, { Common::KEYCODE_KP4, 0x04 },
-	{ Common::KEYCODE_RIGHT, 0x08 }, { Common::KEYCODE_KP6, 0x08 },
+	{ Common::KEYCODE_UP, kKeyUp }, { Common::KEYCODE_KP8, kKeyUp },
+	{ Common::KEYCODE_DOWN, kKeyDown }, { Common::KEYCODE_KP2, kKeyDown },
+	{ Common::KEYCODE_LEFT, kKeyLeft }, { Common::KEYCODE_KP4, kKeyLeft },
+	{ Common::KEYCODE_RIGHT, kKeyRight }, { Common::KEYCODE_KP6, kKeyRight },
 	{ Common::KEYCODE_HOME, 0x05 }, { Common::KEYCODE_KP7, 0x05 },
 	{ Common::KEYCODE_PAGEUP, 0x09 }, { Common::KEYCODE_KP9, 0x09 },
 	{ Common::KEYCODE_END, 0x06 }, { Common::KEYCODE_KP1, 0x06 },
 	{ Common::KEYCODE_PAGEDOWN, 0x0A }, { Common::KEYCODE_KP3, 0x0A },
-	{ Common::KEYCODE_RETURN, 0x10 }, { Common::KEYCODE_KP_ENTER, 0x10 },
-	{ Common::KEYCODE_SPACE, 0x20 }, { Common::KEYCODE_INSERT, 0x20 }, { Common::KEYCODE_KP0, 0x20 },
+	{ Common::KEYCODE_RETURN, kKeyReturn }, { Common::KEYCODE_KP_ENTER, kKeyReturn },
+	{ Common::KEYCODE_SPACE, kKeySpace }, { Common::KEYCODE_INSERT, kKeySpace }, { Common::KEYCODE_KP0, kKeySpace },
 	{ Common::KEYCODE_ESCAPE, 0x60 }, { Common::KEYCODE_DELETE, 0x60 }, { Common::KEYCODE_KP_PERIOD, 0x60 }
 };
 
@@ -85,6 +85,17 @@ void XentarEngine::handleKey(Common::KeyCode keycode, bool pressed) {
 		_keys.push(key);
 }
 
+// The driver of the original keeps the cursor in the range. Here, only the position is limited
+void XentarEngine::mouseSetPos(const Common::Point &pos) {
+	_mousePos.x = CLIP<int16>(pos.x, _mouseRange.left, _mouseRange.right - 1);
+	_mousePos.y = CLIP<int16>(pos.y, _mouseRange.top, _mouseRange.bottom - 1);
+}
+
+void XentarEngine::mouseSetRange(const Common::Rect &range) {
+	_mouseRange = range;
+	mouseSetPos(_mousePos);
+}
+
 void XentarEngine::pollEvents() {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
@@ -92,6 +103,17 @@ void XentarEngine::pollEvents() {
 		case Common::EVENT_KEYDOWN:
 		case Common::EVENT_KEYUP:
 			handleKey(event.kbd.keycode, event.type == Common::EVENT_KEYDOWN);
+			break;
+		case Common::EVENT_MOUSEMOVE:
+			mouseSetPos(event.mouse);
+			break;
+		case Common::EVENT_LBUTTONDOWN:
+			mouseSetPos(event.mouse);
+			_leftClickPos = _mousePos;
+			break;
+		case Common::EVENT_RBUTTONDOWN:
+			mouseSetPos(event.mouse);
+			_rightClickPos = _mousePos;
 			break;
 		case Common::EVENT_LBUTTONUP:
 			++_leftClicks;

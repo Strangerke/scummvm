@@ -43,12 +43,14 @@ enum CommonOffset {
 	kCommonCdVersion = 0x001A,
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
+	kCommonMenuSelection = 0x132A,	///< item of the menu, or -1
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
 	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
 	kCommonSaveList = 0x1362,		///< near pointer, see XentarEngine::saveListFiles()
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
+	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,
 	kCommonViewWidth = 0x13EA,
