@@ -68,6 +68,13 @@ enum WindowFlag {
 	kWindowMarker = 4	///< the same, but only the position of the line is needed
 };
 
+/** Parts of the screen to draw again */
+enum DirtyFlag {
+	kDirtyView = 0x08,		///< the party is somewhere else
+	kDirtyTiles = 0x10,		///< another map
+	kDirty3dView = 0x100
+};
+
 class MessageFont;
 
 class XentarEngine : public Engine {
@@ -114,6 +121,19 @@ private:
 	AnimPlayer _anims;
 	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
 	uint32 _lastFrame;		///< last frame shown by idle()
+
+	enum {
+		kTrailSize = 11
+	};
+
+	/** Last positions of the hero, for the companions */
+	struct TrailStep {
+		byte direction;
+		uint16 x;
+		uint16 y;
+	};
+
+	TrailStep _partyTrail[kTrailSize];
 
 	Common::Point _textCursor;
 	Common::Rect _textWindow;	///< see txtSetWindow()
@@ -282,6 +302,19 @@ private:
 	 * @return false when the entry is empty
 	 */
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
+
+	uint16 mapGetObject(uint index) const;
+	void mapLoad(uint map);
+	void mapUnpack(Common::SeekableReadStream &stream);
+	void sequenceLoad(uint sequence);
+	void mapInitObjects();
+	uint16 getSequenceTable(uint index) const;
+	void mapHideObject(uint index);
+	void mapRedraw();
+	void mapPlaceParty(uint entrance);
+	void partyResetTrail();
+	void mapUpdateViewEnd();
+	void setDirtyFlags(uint flags);
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);

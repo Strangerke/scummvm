@@ -43,17 +43,35 @@ enum CommonOffset {
 	kCommonCdVersion = 0x001A,
 	kCommonPicturePending = 0x023A,	///< byte, see XentarEngine::picShowPending()
 	kCommonSavedStart = 0x0032,		///< first variable of a saved game
+	kCommonFirstCompanion = 0x010C,	///< byte, set when this companion is in the party
+	kCommonSecondCompanion = 0x0133,
 	kCommonObjectsEnd = 0x07BA,		///< near pointer to the end of the table of the objects of the map
+	kCommonObjectCount = 0x07BC,
+	kCommonMapViewX = 0x07BE,		///< part of the map on the screen, in tiles
+	kCommonMapViewY = 0x07C0,
+	kCommonMapViewEndX = 0x07C2,
+	kCommonMapViewEndY = 0x07C4,
+	kCommonMapWidth = 0x07C6,
+	kCommonMapHeight = 0x07C8,
+	kCommonMapLeft = 0x07CA,		///< limits of the part of the map that can be shown
+	kCommonMapTop = 0x07CC,
+	kCommonMapRight = 0x07CE,
+	kCommonMapBottom = 0x07D0,
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message
 	kCommonWindowRects = 0x0E88,	///< position of each line of the last window
 	kCommonSavedSize = 0x1322,		///< size of the variables of a saved game
 	kCommonMenuSelection = 0x132A,	///< item of the menu, or -1
+	kCommonDirtyFlags = 0x1330,		///< what has to be drawn again, see DirtyFlag
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
 	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
 	kCommonSaveList = 0x1362,		///< near pointer, see XentarEngine::saveListFiles()
+	kCommonMap = 0x136A,
+	kCommonSequence = 0x136E,
+	kCommonEntranceShiftX = 0x1390,	///< added to the position of the entrance, see XentarEngine::mapPlaceParty()
+	kCommonEntranceShiftY = 0x1392,
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
@@ -65,9 +83,11 @@ enum CommonOffset {
 	kCommonViewWidthBytes = 0x13F0,
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
 	kCommonAnimEnabled = 0x1490,	///< byte
+	kCommonGameLoaded = 0x1493,		///< byte, set until the map of a saved game is ready
 	kCommonAnimPaused = 0x1495,		///< byte, set on the map
 	kCommonCodeWheelDone = 0x14A9,	///< byte, set after a right answer
-	kCommonVolQuiet = 0x14AC		///< byte, see VolumeManager::openEntry()
+	kCommonVolQuiet = 0x14AC,		///< byte, see VolumeManager::openEntry()
+	kCommonSequenceTables = 0x14BC	///< 7 near pointers, see XentarEngine::mapInitObjects()
 };
 
 /** Errors of the script interpreter, with the values of the original */
@@ -98,6 +118,14 @@ enum IcpError {
  */
 class IcpScript {
 public:
+	/** Buffers of the engine that the scripts can read, from a near pointer */
+	enum {
+		kMapStart = 0x3000,
+		kMapSize = 0x3000,
+		kSequenceStart = kMapStart + kMapSize,
+		kSequenceSize = 0x129C
+	};
+
 	IcpScript(XentarEngine *engine, VolumeManager &volumes);
 
 	/**
@@ -152,8 +180,6 @@ private:
 		kDataSegment = 0x1000,
 		kDataSegmentSize = 0x10000,
 		kCommonStart = 0x1000,	///< variables shared by the scripts and the engine
-		kMapStart = 0x3000,		///< map buffer, 0x3000 bytes
-		kSequenceStart = 0x6000,	///< sequence buffer, 0x129C bytes
 		kDataStart = 0x8000,	///< static variables, then stack
 		kDataBufferSize = 0xA00,
 		kDataReserve = 0x100,	///< kept free for the stack

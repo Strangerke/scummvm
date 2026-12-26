@@ -10,6 +10,7 @@ MODULE_OBJS = \
 	icphost.o \
 	icpscript.o \
 	input.o \
+	map.o \
 	menu.o \
 	message.o \
 	metaengine.o \

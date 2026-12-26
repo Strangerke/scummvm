@@ -208,6 +208,18 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x09:
 		animLoad(kVolPicA, kVolAsq, _animSet);
 		break;
+	case 0x0B:
+		mapInitObjects();
+		break;
+	case 0x0E:
+		mapHideObject(args[0]);
+		break;
+	case 0x0F:
+		mapPlaceParty(args[0]);
+		break;
+	case 0x10:
+		mapRedraw();
+		break;
 	case 0x15:
 		// TODO: Wait for the end of the voice
 		break;
@@ -287,6 +299,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x4E:
 		rectCenter(args[0], args[1]);
 		break;
+	case 0x4F:
+		sequenceLoad(args[0]);
+		break;
 	case 0x50:
 		picShow((int16)args[0]);
 		break;
@@ -295,6 +310,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x52:
 		picDraw(args[0], kPaletteStore);
+		break;
+	case 0x55:
+		mapLoad(args[0]);
 		break;
 	case 0x58:
 		result = textLoadForScript(args[0]);
@@ -363,6 +381,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x7B:
 		backbufRestoreView(args[0]);
+		break;
+	case 0x87:
+		mapUpdateViewEnd();
 		break;
 	case 0x88:
 		result = msgGetSystem(args[0]);
