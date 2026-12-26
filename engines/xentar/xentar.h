@@ -26,6 +26,7 @@
 #include "common/keyboard.h"
 #include "common/queue.h"
 #include "common/random.h"
+#include "common/stack.h"
 #include "common/str-array.h"
 #include "engines/engine.h"
 #include "graphics/managed_surface.h"
@@ -58,6 +59,13 @@ enum KeyValue {
 	kKeyArrows = 0x0F,
 	kKeyReturn = 0x10,
 	kKeySpace = 0x20
+};
+
+/** What XentarEngine::msgwinLayout() does */
+enum WindowFlag {
+	kWindowAbove = 1,	///< the position is the bottom of the window
+	kWindowInput = 2,	///< a line has a field for a text: [     ]
+	kWindowMarker = 4	///< the same, but only the position of the line is needed
 };
 
 class MessageFont;
@@ -108,9 +116,29 @@ private:
 
 	Common::Point _textCursor;
 	uint _textStyle;		///< TextStyle flags
+	bool _useBiosFont;		///< for the texts with a fixed width, see txtResetStyle()
+	Common::Array<byte> _biosFont;
 	byte _textColor;
 	byte _textBackground;
 	byte _boxColor;
+	enum {
+		kColorStackSize = 8,
+		kMaxWindows = 16
+	};
+
+	Common::FixedStack<byte, kColorStackSize> _textColors;		///< see txtPushColors()
+	Common::FixedStack<byte, kColorStackSize> _textBackgrounds;
+
+	/** What was behind a window */
+	struct SavedArea {
+		Common::Point pos;
+		Graphics::ManagedSurface surface;
+	};
+
+	SavedArea _savedAreas[kMaxWindows];	///< one for each open window
+	uint _openWindows;
+	Common::Point _windowField;	///< where the player types, in the last window
+	uint _windowFieldWidth;
 
 	Common::Queue<byte> _keys;	///< keyboard buffer
 	uint32 _heldKeys;
@@ -180,8 +208,16 @@ private:
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
 	void boxDrawFrameShadow(int left, int top, int right, int bottom, uint shadow);
+	void boxOpenWindow(int x, int y, int width, int height, int color);
+	void boxCloseWindow();
 	void txtSetFgBg(byte color, byte background);
 	void txtSetDefaultColors(byte color, byte background);
+	void txtLoadBiosFont();
+	void txtPushColors();
+	void txtPopColors();
+	void txtResetStyle();
+	void txtSetProportional();
+	void txtSelectWindowFont();
 	void txtPuts(const Common::String &text);
 	uint txtPrintSystem(uint message);
 
@@ -189,6 +225,8 @@ private:
 	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);
 	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
 	uint16 msgGetSystem(uint message);
+	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
+	void msgInputString(int x, int y, uint message);
 	void msgStartSpeaker();
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();

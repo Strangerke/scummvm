@@ -119,8 +119,12 @@ uint SystemFont::getTextWidth(const Common::String &text, uint style) {
 	return width;
 }
 
-uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background) {
+uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
+		const byte *glyphs) {
 	// TODO: The other styles: bold, wide, with a shadow...
+	if (!glyphs)
+		glyphs = kGlyphs;
+
 	const bool proportional = (style & kTextProportional) != 0;
 	const uint width = getCharWidth(c, style);
 	const uint advance = width + (proportional ? kCharSpacing : 0);
@@ -130,7 +134,7 @@ uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::P
 	dst.fillRect(Common::Rect(left, pos.y, left + advance, pos.y + kLineHeight), background);
 
 	for (int row = 0; row < kLineHeight; ++row) {
-		byte bits = kGlyphs[c * kLineHeight + row];
+		byte bits = glyphs[c * kLineHeight + row];
 		if (style & kTextHalftone)
 			bits &= (row & 1) ? 0xAA : 0x55;
 

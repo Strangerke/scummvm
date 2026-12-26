@@ -181,6 +181,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x44:
 		boxDrawFrameShadow(args[0], args[1], args[2], args[3], args[4]);
 		break;
+	case 0x45:
+		_boxColor = args[0];
+		break;
 	case 0x4A:
 		cursorHide();
 		break;
@@ -255,6 +258,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x88:
 		result = msgGetSystem(args[0]);
 		break;
+	case 0x93:
+		msgInputString((int16)args[0], (int16)args[1], args[2]);
+		return false;
 	case 0x96:
 		menuSetSelection((int16)args[0]);
 		break;
@@ -282,12 +288,24 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 			return false;
 		pageSelect(args[0]);
 		break;
+	case 0xB4:
+		txtResetStyle();
+		break;
+	case 0xB5:
+		txtSelectWindowFont();
+		break;
 	case 0xB6:
 	case 0xB7:
 		txtSetDefaultColors(args[0], args[1]);
 		break;
 	case 0xBA:
 		txtSetDefaultColors(args[0] >> 4, args[0] & 15);
+		break;
+	case 0xC4:
+		txtPushColors();
+		break;
+	case 0xC5:
+		txtPopColors();
 		break;
 	case 0xCC:
 		return msgSayRange(args[0], args[0]);
@@ -321,6 +339,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xF3:
 		// The scripts check that they run with the right engine
 		result = 0x1234;
+		break;
+	case 0xF6:
+		boxOpenWindow(args[0], args[1], args[2], args[3], (int16)args[4]);
+		break;
+	case 0xF7:
+		boxCloseWindow();
 		break;
 	case 0x106:
 		result = volOpenEntry(args[0], args[1]);

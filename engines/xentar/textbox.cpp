@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/file.h"
 #include "common/textconsole.h"
 
 #include "xentar/font.h"
@@ -27,7 +28,7 @@
 namespace Xentar {
 
 // The boxes and the texts are always drawn in the VRAM. While a back buffer is selected,
-// they go to the last page of the VRAM that was
+// they go to the last page of the VRAM that was used.
 
 // ICP host function 0x42
 void XentarEngine::boxFillRect(int x, int y, int width, int height, byte color) {
@@ -50,6 +51,44 @@ void XentarEngine::boxDrawFrameShadow(int left, int top, int right, int bottom, 
 	}
 }
 
+/**
+ * Keep a part of the screen, for a window drawn over it.
+ *
+ * ICP host function 0xF6
+ *
+ * @param color fill the area, unless it's -1
+ */
+void XentarEngine::boxOpenWindow(int x, int y, int width, int height, int color) {
+	if (_openWindows == kMaxWindows)
+		return;
+
+	Graphics::ManagedSurface &page = getPage(_vramPage);
+	Common::Rect rect(x, y, x + width, y + height);
+	rect.clip(Common::Rect(page.w, page.h));
+
+	SavedArea &area = _savedAreas[_openWindows++];
+	area.pos = Common::Point(rect.left, rect.top);
+	area.surface.create(rect.width(), rect.height(), page.format);
+	area.surface.blitFrom(page, rect, Common::Point());
+
+	if (color != -1)
+		boxFillRect(x, y, width, height, color);
+}
+
+/**
+ * Remove the last window.
+ *
+ * ICP host function 0xF7
+ */
+void XentarEngine::boxCloseWindow() {
+	if (!_openWindows)
+		return;
+
+	SavedArea &area = _savedAreas[--_openWindows];
+	getPage(_vramPage).blitFrom(area.surface, area.pos);
+	area.surface.free();
+}
+
 // ICP host function 0x2A
 void XentarEngine::txtSetFgBg(byte color, byte background) {
 	_textColor = color;
@@ -63,12 +102,68 @@ void XentarEngine::txtSetDefaultColors(byte color, byte background) {
 	_boxColor = color;
 }
 
+// ICP host function 0xC4
+void XentarEngine::txtPushColors() {
+	if (_textColors.size() == kColorStackSize)
+		return;
+
+	_textColors.push(_textColor);
+	_textBackgrounds.push(_textBackground);
+}
+
+// ICP host function 0xC5
+void XentarEngine::txtPopColors() {
+	if (_textColors.empty())
+		return;
+
+	_textColor = _textColors.pop();
+	_textBackground = _textBackgrounds.pop();
+}
+
+/**
+ * Load the font of the texts with a fixed width.
+ *
+ * The original uses the one of the PC, except with the double-byte languages. As we don't
+ * have it, use the font of these languages, which looks the same. It isn't in the demo.
+ */
+void XentarEngine::txtLoadBiosFont() {
+	Common::File file;
+	if (!file.open("KXASC.VOL"))
+		return;
+
+	_biosFont.resize(SystemFont::kCharCount * SystemFont::kLineHeight);
+	if (file.read(_biosFont.data(), _biosFont.size()) != _biosFont.size())
+		_biosFont.clear();
+}
+
+// Use the font of the game
+void XentarEngine::txtSetProportional() {
+	_textStyle |= kTextProportional;
+	_useBiosFont = false;
+}
+
+// ICP host function 0xB4. Undo txtSetProportional(). The font isn't the one of the game anymore
+void XentarEngine::txtResetStyle() {
+	if (!(_textStyle & kTextProportional))
+		return;
+
+	_textStyle &= ~kTextProportional;
+	_useBiosFont = true;
+}
+
+// ICP host function 0xB5
+void XentarEngine::txtSelectWindowFont() {
+	// TODO: The width stays fixed in the lists of items, and with the double-byte languages
+	txtSetProportional();
+}
+
 // ICP host function 0x39
 void XentarEngine::txtPuts(const Common::String &text) {
 	// TODO: The control characters, the end of the line and the double-byte characters
 	Graphics::ManagedSurface &page = getPage(_vramPage);
+	const byte *glyphs = _useBiosFont && !_biosFont.empty() ? _biosFont.data() : nullptr;
 	for (uint i = 0; i < text.size(); ++i)
-		_textCursor.x += SystemFont::drawChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground);
+		_textCursor.x += SystemFont::drawChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground, glyphs);
 }
 
 /**
@@ -83,6 +178,145 @@ uint XentarEngine::txtPrintSystem(uint message) {
 	txtPuts(text);
 
 	return SystemFont::getTextWidth(text, _textStyle);
+}
+
+/**
+ * Draw a window with a text. It must be closed with boxCloseWindow().
+ *
+ * There is a line for each paragraph. It can start with these characters:
+ * - ^ for a fixed width. It's also the line with the field where the player types
+ * - } for the second color
+ * - ~ for the third color. The line can't be selected
+ *
+ * @param x       position, or -1 to center the window
+ * @param y       the same
+ * @param text    paragraphs in the script memory, with a 0 after each and one more at the end
+ * @param enabled mask of the lines that aren't grayed out
+ * @param rects   where to store the rectangle of each line, for menuRun()
+ * @param flags   see WindowFlag
+ * @return mask of the lines that can be selected
+ */
+uint16 XentarEngine::msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags) {
+	const int kLineHeight = 20;
+	const int kBorder = 8;
+
+	cursorHide();
+	txtPushColors();
+	pageSelect(kPageVram);
+
+	// TODO: A tab in a line, which aligns what follows to the right
+	int width = 0;
+	uint count = 0;
+	uint fieldLine = 0;
+	Common::String fieldText;
+	uint16 cur = text;
+	do {
+		txtSelectWindowFont();
+		for (;; ++cur) {
+			const byte c = _icpScript.getByte(cur);
+			if (c == '^') {
+				txtResetStyle();
+				if (flags & (kWindowInput | kWindowMarker)) {
+					fieldLine = count;
+					fieldText = _icpScript.getString(cur + 1);
+				}
+			} else if (c != '}' && c != '~') {
+				break;
+			}
+		}
+
+		const Common::String line = _icpScript.getString(cur);
+		width = MAX<int>(width, SystemFont::getTextWidth(line, _textStyle));
+		cur += line.size() + 1;
+		++count;
+	} while (_icpScript.getByte(cur));
+
+	width = (width + 15) & ~7;
+	const int height = count * kLineHeight + 2 * kBorder;
+
+	const int maxY = _screen->h - height;
+	if (y < 0)
+		y = maxY / 2;
+	else if (flags & kWindowAbove)
+		y = MAX(y - height, 0);
+	else
+		y = MIN(y, maxY);
+
+	if (x < 0)
+		x = (_screen->w - width) / 2;
+	x &= ~7;
+
+	for (uint i = 0; i < count; ++i) {
+		const uint16 rect = rects + i * 8;
+		_icpScript.setWord(rect, x + kBorder);
+		_icpScript.setWord(rect + 2, y + kBorder + i * kLineHeight);
+		_icpScript.setWord(rect + 4, width);
+		_icpScript.setWord(rect + 6, kLineHeight);
+	}
+	_icpScript.setWord(rects + count * 8, 0xFFFF);
+
+	if (flags & (kWindowInput | kWindowMarker)) {
+		txtResetStyle();
+		_windowField = Common::Point(x + kBorder, y + kBorder + fieldLine * kLineHeight);
+		_windowFieldWidth = 0;
+
+		if (flags & kWindowInput) {
+			// The field is made of the spaces of the line
+			const char *field = fieldText.c_str();
+			for (; *field && *field != ' '; ++field)
+				_windowField.x += 8;
+			for (; *field == ' '; ++field)
+				_windowFieldWidth += 8;
+		}
+	}
+
+	const int boxWidth = width + 2 * kBorder;
+	const int kShadow = 4;
+	boxOpenWindow(x, y, boxWidth + kShadow, height + kShadow, -1);
+	boxFillRect(x, y, boxWidth, height, 7);
+	_boxColor = 0;
+	boxDrawFrameShadow(x, y, x + boxWidth - 1, y + height - 1, kShadow);
+	txtSetFgBg(0, 7);
+
+	uint16 selectable = 0;
+	cur = text;
+	for (uint i = 0; i < count; ++i) {
+		const uint16 bit = 1 << i;
+		selectable |= bit;
+
+		_textCursor = Common::Point(x + kBorder, y + kBorder + i * kLineHeight);
+		_textStyle &= ~kTextHalftone;
+		txtSelectWindowFont();
+		_textColor = 0;
+		if (!(enabled & bit))
+			_textStyle |= kTextHalftone;
+
+		for (;; ++cur) {
+			const byte c = _icpScript.getByte(cur);
+			if (c == '^') {
+				txtResetStyle();
+			} else if (c == '}') {
+				_textColor = 1;
+			} else if (c == '~') {
+				_textColor = 2;
+				_textStyle &= ~kTextHalftone;
+				selectable &= ~bit;
+			} else {
+				break;
+			}
+		}
+
+		const Common::String line = _icpScript.getString(cur);
+		txtPuts(line);
+		cur += line.size() + 1;
+	}
+
+	_textStyle &= ~kTextHalftone;
+	txtSelectWindowFont();
+	txtPopColors();
+	cursorRestore();
+
+	return selectable;
 }
 
 } // End of namespace Xentar

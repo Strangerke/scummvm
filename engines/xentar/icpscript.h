@@ -44,6 +44,7 @@ enum CommonOffset {
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message
+	kCommonWindowRects = 0x0E88,	///< position of each line of the last window
 	kCommonMenuSelection = 0x132A,	///< item of the menu, or -1
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0

@@ -155,7 +155,7 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
  * @return a near pointer
  */
 uint16 XentarEngine::msgGetSystem(uint message) {
-	const uint kBufferSize = 0x200;
+	const uint kBufferSize = 0x100;
 
 	Common::StringArray paragraphs;
 	msgFormat(_systemTexts, message, paragraphs);
@@ -173,6 +173,22 @@ uint16 XentarEngine::msgGetSystem(uint message) {
 	_icpScript.setByte(buffer + pos, 0);
 
 	return buffer;
+}
+
+/**
+ * Open a window with the field where the player types a text.
+ *
+ * ICP host function 0x93
+ *
+ * @param message system message, with a field: ^[     ]
+ */
+void XentarEngine::msgInputString(int x, int y, uint message) {
+	txtPushColors();
+
+	msgwinLayout(x, y, msgGetSystem(message), 0xFFFF, IcpScript::getCommonPointer(kCommonWindowRects), kWindowInput);
+	txtSetFgBg(0, 7);
+
+	// TODO: Edit the text in _windowField, then close the window and restore the colors
 }
 
 /** Show the color of the speaker, and start the animation of its mouth. */
@@ -233,7 +249,7 @@ void XentarEngine::msgEffectClear() {
 void XentarEngine::msgShow(uint message, const MessageFont &font) {
 	txtSetFgBg(kMessageColor, 0);
 	// It stays for the texts drawn after the message, such as the title menu
-	_textStyle |= kTextProportional;
+	txtSetProportional();
 
 	Common::StringArray paragraphs;
 	msgFormat(_scriptTexts, message, paragraphs);

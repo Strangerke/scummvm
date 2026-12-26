@@ -87,13 +87,20 @@ public:
 		kLineHeight = 16
 	};
 
-	/** @return the distance to the next character */
-	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background);
+	/**
+	 * @param glyphs other font to use, with the same size, or nullptr
+	 * @return the distance to the next character
+	 */
+	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
+		const byte *glyphs = nullptr);
 	static uint getTextWidth(const Common::String &text, uint style);
+
+	enum {
+		kCharCount = 256
+	};
 
 private:
 	enum {
-		kCharCount = 256,
 		kSpaceWidth = 4,
 		kCharSpacing = 1	///< only when the text is proportional
 	};
