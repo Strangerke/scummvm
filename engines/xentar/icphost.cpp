@@ -252,6 +252,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x75:
 		backbufClear();
 		break;
+	case 0x88:
+		result = msgGetSystem(args[0]);
+		break;
 	case 0x96:
 		menuSetSelection((int16)args[0]);
 		break;

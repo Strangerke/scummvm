@@ -43,6 +43,7 @@ enum CommonOffset {
 	kCommonCdVersion = 0x001A,
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
+	kCommonSystemText = 0x0A1E,		///< last system message
 	kCommonMenuSelection = 0x132A,	///< item of the menu, or -1
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
@@ -112,6 +113,8 @@ public:
 	/** Set a variable that the scripts share with the engine. */
 	uint16 getWord(uint16 offset) const { return getByte(offset) | (getByte(offset + 1) << 8); }
 	void setWord(uint16 offset, uint16 value) { setByte(offset, value & 0xFF); setByte(offset + 1, value >> 8); }
+	/** Near pointer to a variable shared with the engine. */
+	static uint16 getCommonPointer(uint16 offset) { return kCommonStart + offset; }
 	uint16 getCommonWord(uint16 offset) const { return getWord(kCommonStart + offset); }
 	void setCommonVariable(uint16 offset, uint16 value);
 	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
@@ -230,6 +233,8 @@ private:
 	void stop(IcpError error);
 	void endScript();
 	void setIntResult(int16 result);
+	void setWordResult(uint16 result);
+	void setPointerResult(uint16 segment, uint16 offset);
 
 	// Statements
 	void opExpression();
@@ -254,6 +259,8 @@ private:
 	void enterFunction();
 	bool finishBuiltinCall();
 	bool callBuiltin(byte number, uint16 args, uint argsSize);
+	void callLibrary(byte number, uint16 args);
+	uint16 stringLength(uint16 segment, uint16 offset) const;
 	void callHost(uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);
 	void reduceUntil(byte token);
@@ -303,6 +310,7 @@ private:
 	Value popValue();
 	Value readStackValue() const;
 	void writeStackValue(const Value &value);
+	byte readData8(uint16 segment, uint16 offset) const;
 	uint16 readData16(uint16 segment, uint16 offset) const;
 	void writeData8(uint16 segment, uint16 offset, byte value);
 	void writeData16(uint16 segment, uint16 offset, uint16 value);

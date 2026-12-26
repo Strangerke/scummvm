@@ -19,7 +19,6 @@
  *
  */
 
-#include "common/array.h"
 #include "common/textconsole.h"
 
 #include "xentar/font.h"
@@ -80,12 +79,7 @@ void XentarEngine::txtPuts(const Common::String &text) {
  * @return its width
  */
 uint XentarEngine::txtPrintSystem(uint message) {
-	Common::Array<char> data;
-	_systemTexts.getText(message, data);
-	_icpScript.setCommonVariable(kCommonSpeaker, 0x16);
-
-	Common::String text;
-	msgAddText(text, data.data(), 0);
+	const Common::String text = _icpScript.getString(msgGetSystem(message));
 	txtPuts(text);
 
 	return SystemFont::getTextWidth(text, _textStyle);

@@ -79,10 +79,21 @@ enum {
 	kStatementLine = 0xEC
 };
 
-static const byte kBuiltinCount = 0x59;
-static const byte kBuiltinCallScript = 0x01;
-static const byte kBuiltinChainScript = 0x03;
-static const byte kBuiltinCallHost = 0x19;	///< its first argument is the number of a host function
+/** Functions of the interpreter that the scripts can call */
+enum {
+	kBuiltinCallScript = 0x01,
+	kBuiltinChainScript = 0x03,
+	kBuiltinCallHost = 0x19,	///< its first argument is the number of a host function
+	kBuiltinRandom = 0x50,
+	kBuiltinStrcpy = 0x51,
+	kBuiltinStrcat = 0x52,
+	kBuiltinStrlen = 0x53,
+	kBuiltinStrcmp = 0x54,
+	kBuiltinStrchr = 0x55,
+	kBuiltinMemcpy = 0x56,
+	kBuiltinMemset = 0x57,
+	kBuiltinCount = 0x59
+};
 
 /** Number of binary operators, and of compound assignments */
 static const uint kBinaryCount = 12;
@@ -485,6 +496,20 @@ void IcpScript::setIntResult(int16 result) {
 	_value.flags = kValueConstant | kValueSigned;
 }
 
+void IcpScript::setWordResult(uint16 result) {
+	_value.setLong(result);
+	_value.flags = kValueConstant;
+}
+
+/** The result is a far pointer to bytes. */
+void IcpScript::setPointerResult(uint16 segment, uint16 offset) {
+	_value.low = offset;
+	_value.high = segment;
+	_value.size = 4;
+	_value.elementSize = 1;
+	_value.flags = kValueNear | kValueFar | kValueTemporary;
+}
+
 void IcpScript::opExpression() {
 	pushByte(kTokenStart);
 	exprLoop(true);
@@ -818,12 +843,109 @@ bool IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
 	case kBuiltinCallHost:
 		callHost(args, argsSize);
 		return true;
+	case kBuiltinRandom:
+	case kBuiltinStrcpy:
+	case kBuiltinStrcat:
+	case kBuiltinStrlen:
+	case kBuiltinStrcmp:
+	case kBuiltinStrchr:
+	case kBuiltinMemcpy:
+	case kBuiltinMemset:
+		callLibrary(number, args);
+		return true;
 	default:
 		// TODO: Call the other builtin functions
 		debug(1, "TODO: builtin function %02X, with %u arguments", number, argsSize / 4);
 		stop(kIcpErrorNone);
 		return false;
 	}
+}
+
+/**
+ * Call a function of the C library. The pointers are far pointers.
+ *
+ * Unlike in C, the functions that write give a pointer to the end of what they wrote.
+ */
+void IcpScript::callLibrary(byte number, uint16 args) {
+	const uint16 first = readData16(kDataSegment, args);
+	const uint16 segment = readData16(kDataSegment, args + 2);
+	const uint16 second = readData16(kDataSegment, args + 4);
+	const uint16 secondSegment = readData16(kDataSegment, args + 6);
+	const uint16 count = readData16(kDataSegment, args + 8);
+
+	switch (number) {
+	case kBuiltinRandom:
+		// From 0 to first - 1
+		setWordResult(first ? _engine->getRandomNumber(first - 1) : 0);
+		break;
+	case kBuiltinStrcpy:
+	case kBuiltinStrcat: {
+		uint16 dst = first;
+		if (number == kBuiltinStrcat)
+			dst += stringLength(segment, first);
+
+		uint16 src = second;
+		byte c;
+		while ((c = readData8(secondSegment, src++)) != 0)
+			writeData8(segment, dst++, c);
+		writeData8(segment, dst, 0);
+		setPointerResult(segment, dst);
+		break;
+	}
+	case kBuiltinStrlen:
+		setWordResult(stringLength(segment, first));
+		break;
+	case kBuiltinStrcmp: {
+		uint16 left = first;
+		uint16 right = second;
+		while (readData8(segment, left) && readData8(segment, left) == readData8(secondSegment, right)) {
+			++left;
+			++right;
+		}
+
+		// The sign is the opposite of the one in C
+		const byte a = readData8(segment, left);
+		const byte b = readData8(secondSegment, right);
+		setWordResult(a == b ? 0 : (b < a ? 0xFFFF : 1));
+		break;
+	}
+	case kBuiltinStrchr: {
+		const uint16 length = stringLength(segment, first);
+		uint16 pos = 0;
+		while (pos < length && readData8(segment, first + pos) != (second & 0xFF))
+			++pos;
+
+		// In the original, an empty string gives the address before it
+		if (!length)
+			setPointerResult(segment, first - 1);
+		else if (pos < length)
+			setPointerResult(segment, first + pos);
+		else
+			setPointerResult(0, 0);
+		break;
+	}
+	case kBuiltinMemcpy:
+		// From the first byte to the last one, even when the areas overlap
+		for (uint i = 0; i < count; ++i)
+			writeData8(segment, first + i, readData8(secondSegment, second + i));
+		setPointerResult(segment, first + count);
+		break;
+	case kBuiltinMemset:
+		for (uint i = 0; i < count; ++i)
+			writeData8(segment, first + i, second & 0xFF);
+		setPointerResult(segment, first + count);
+		break;
+	default:
+		break;
+	}
+}
+
+uint16 IcpScript::stringLength(uint16 segment, uint16 offset) const {
+	uint16 length = 0;
+	while (readData8(segment, offset + length))
+		++length;
+
+	return length;
 }
 
 // Call a function of the engine. The first argument is its number
@@ -842,8 +964,7 @@ void IcpScript::callHost(uint16 args, uint argsSize) {
 		return;
 	}
 
-	_value.setLong(result);
-	_value.flags = kValueConstant;
+	setWordResult(result);
 
 	if (_engine->shouldQuit())
 		stop(kIcpErrorNone);
@@ -1493,6 +1614,14 @@ void IcpScript::writeStackValue(const Value &value) {
 	data[9] = value.elementSize;
 	data[10] = value.flags;
 	data[11] = value.op;
+}
+
+byte IcpScript::readData8(uint16 segment, uint16 offset) const {
+	// TODO: Handle the other segments
+	if (segment != kDataSegment)
+		error("IcpScript::readData8: Unknown segment %04X", segment);
+
+	return _data[offset];
 }
 
 uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {

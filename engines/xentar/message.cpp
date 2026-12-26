@@ -22,6 +22,7 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/textconsole.h"
 
 #include "xentar/font.h"
 #include "xentar/xentar.h"
@@ -93,9 +94,9 @@ void XentarEngine::msgAddName(Common::String &dst, const char *code, bool keepPr
  * It can start with [n:name], where n is the number of the speaker. The name is
  * then a paragraph of its own.
  */
-void XentarEngine::msgFormat(uint message, Common::StringArray &paragraphs) {
+void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs) {
 	Common::Array<char> data;
-	_scriptTexts.getText(message, data);
+	texts.getText(message, data);
 	const char *src = data.data();
 
 	_icpScript.setCommonVariable(kCommonSpeaker, 0x16);
@@ -143,6 +144,35 @@ void XentarEngine::msgFormat(uint message, Common::StringArray &paragraphs) {
 			break;	// there is only a name
 		paragraphs.push_back(paragraph);
 	} while (*src);
+}
+
+/**
+ * Get a message of the engine, in a buffer that the scripts can read. Each paragraph
+ * ends with a 0, and there is one more after the last one.
+ *
+ * ICP host function 0x88
+ *
+ * @return a near pointer
+ */
+uint16 XentarEngine::msgGetSystem(uint message) {
+	const uint kBufferSize = 0x200;
+
+	Common::StringArray paragraphs;
+	msgFormat(_systemTexts, message, paragraphs);
+
+	const uint16 buffer = IcpScript::getCommonPointer(kCommonSystemText);
+	uint pos = 0;
+	for (uint i = 0; i < paragraphs.size(); ++i) {
+		// The original doesn't check this
+		if (pos + paragraphs[i].size() + 2 > kBufferSize)
+			error("XentarEngine::msgGetSystem: The message %u is too long", message);
+
+		for (uint j = 0; j <= paragraphs[i].size(); ++j)
+			_icpScript.setByte(buffer + pos++, paragraphs[i].c_str()[j]);
+	}
+	_icpScript.setByte(buffer + pos, 0);
+
+	return buffer;
 }
 
 /** Show the color of the speaker, and start the animation of its mouth. */
@@ -206,7 +236,7 @@ void XentarEngine::msgShow(uint message, const MessageFont &font) {
 	_textStyle |= kTextProportional;
 
 	Common::StringArray paragraphs;
-	msgFormat(message, paragraphs);
+	msgFormat(_scriptTexts, message, paragraphs);
 	if (paragraphs.size() == 1 && paragraphs[0].empty())
 		return;
 

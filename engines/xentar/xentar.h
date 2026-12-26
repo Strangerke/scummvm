@@ -77,6 +77,8 @@ public:
 	uint16 getAnimInterval() const { return _icpScript.getCommonWord(kCommonAnimInterval); }
 	bool isAnimEnabled() const { return _icpScript.getCommonByte(kCommonAnimEnabled) != 0; }
 	bool isAnimPaused() const { return _icpScript.getCommonByte(kCommonAnimPaused) != 0; }
+	/** @return a number from 0 to max */
+	uint getRandomNumber(uint max) { return _random.getRandomNumber(max); }
 	void gameIdle();
 	/** Change a color, given as two bytes like in the pictures. */
 	void setColor(uint index, uint16 color);
@@ -185,7 +187,8 @@ private:
 
 	const char *msgAddText(Common::String &dst, const char *src, char last);
 	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);
-	void msgFormat(uint message, Common::StringArray &paragraphs);
+	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
+	uint16 msgGetSystem(uint message);
 	void msgStartSpeaker();
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();
