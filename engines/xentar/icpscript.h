@@ -41,6 +41,7 @@ class XentarEngine;
 enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonCdVersion = 0x001A,
+	kCommonPicturePending = 0x023A,	///< byte, see XentarEngine::picShowPending()
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message

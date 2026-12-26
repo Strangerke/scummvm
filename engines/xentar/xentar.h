@@ -90,7 +90,7 @@ public:
 	void gameIdle();
 	/** Change a color, given as two bytes like in the pictures. */
 	void setColor(uint index, uint16 color);
-	void copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src);
+	void copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src, bool masked = false);
 
 private:
 	const XentarGameDescription *_gameDescription;
@@ -109,6 +109,7 @@ private:
 
 	uint _drawPage;
 	uint _vramPage;			///< last one of the VRAM pages that was used
+	Common::Stack<byte> _pages;	///< see pagePush()
 	uint _animSet;			///< animations of the last picture from kVolPic1 to kVolPic4
 	AnimPlayer _anims;
 	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
@@ -123,7 +124,8 @@ private:
 	byte _boxColor;
 	enum {
 		kColorStackSize = 8,
-		kMaxWindows = 16
+		kMaxWindows = 16,
+		kMaxSavedViews = 4
 	};
 
 	Common::FixedStack<byte, kColorStackSize> _textColors;		///< see txtPushColors()
@@ -137,6 +139,7 @@ private:
 
 	SavedArea _savedAreas[kMaxWindows];	///< one for each open window
 	uint _openWindows;
+	Graphics::ManagedSurface _savedViews[kMaxSavedViews];	///< see backbufSaveView()
 	Common::Point _windowField;	///< where the player types, in the last window
 	uint _windowFieldWidth;
 	bool _insertMode;		///< in the edited texts, see txtInputLine()
@@ -203,11 +206,18 @@ private:
 	uint menuRun(uint16 items, uint flags, uint16 enabled, uint16 highlighted, int first);
 
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
+	void picShow(int picture);
+	void picShowPending();
 	void animLoad(uint gphVolume, uint animVolume, uint entry);
 	void pageSelect(uint page);
+	void pagePush(uint page);
+	void pagePop();
 	Graphics::ManagedSurface &getPage(uint page);
 	void screenClear();
 	void backbufClear();
+	uint16 backbufSaveView();
+	void backbufRestoreView(uint16 view);
+	void farFree(uint16 segment);
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
 	void boxInvert(Common::Rect rect, byte color);

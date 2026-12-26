@@ -22,6 +22,7 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/textconsole.h"
 
 #include "xentar/xentar.h"
 
@@ -170,6 +171,36 @@ void XentarEngine::picDraw(uint picture, PaletteMode paletteMode) {
 	}
 }
 
+/**
+ * Draw a picture in the back buffer, without its palette.
+ *
+ * ICP host function 0x50
+ *
+ * @param picture does nothing when it's negative
+ */
+void XentarEngine::picShow(int picture) {
+	if (picture < 0)
+		return;
+
+	const bool usePage = _drawPage < kPageBack;
+	if (usePage)
+		pagePush(kPageBack);
+
+	picDraw(picture, kPaletteIgnore);
+
+	if (usePage)
+		pagePop();
+}
+
+// ICP host function 0x5F. Draw the frame of the screen again, when a script asked for it
+void XentarEngine::picShowPending() {
+	if (!_icpScript.getCommonByte(kCommonPicturePending))
+		return;
+
+	picShow(0x71);
+	_icpScript.setByte(IcpScript::getCommonPointer(kCommonPicturePending), 0);
+}
+
 // ICP host function 0x71. It makes the screen black, before drawing the next picture
 void XentarEngine::palSetCurrent() {
 	setPalette16(kBlackPalette);
@@ -259,6 +290,18 @@ void XentarEngine::pageSelect(uint page) {
 	_drawPage = page;
 }
 
+// ICP host function 0xAA. Select a page until the next pagePop()
+void XentarEngine::pagePush(uint page) {
+	_pages.push(_drawPage);
+	pageSelect(page);
+}
+
+// ICP host function 0xAB
+void XentarEngine::pagePop() {
+	if (!_pages.empty())
+		pageSelect(_pages.pop());
+}
+
 Graphics::ManagedSurface &XentarEngine::getPage(uint page) {
 	if (page == kPageVram)
 		return *_screen;
@@ -266,8 +309,14 @@ Graphics::ManagedSurface &XentarEngine::getPage(uint page) {
 	return page == kPageHidden ? _hiddenPage : _backBuffers[_backBuffer];
 }
 
-void XentarEngine::copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src) {
-	getPage(dstPage).blitFrom(getPage(srcPage), src, dst);
+/** @param masked don't copy the pixels with the transparent color */
+void XentarEngine::copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src, bool masked) {
+	const uint kTransparentColor = 8;
+
+	if (masked)
+		getPage(dstPage).transBlitFrom(getPage(srcPage), src, dst, kTransparentColor);
+	else
+		getPage(dstPage).blitFrom(getPage(srcPage), src, dst);
 }
 
 /**
@@ -299,6 +348,48 @@ void XentarEngine::screenClear() {
 // ICP host function 0x75
 void XentarEngine::backbufClear() {
 	_backBuffers[_backBuffer].clear(0);
+}
+
+/**
+ * Keep the part of the back buffer where the last picture is.
+ *
+ * ICP host function 0x7A
+ *
+ * @return its number, for backbufRestoreView() or farFree()
+ */
+uint16 XentarEngine::backbufSaveView() {
+	const Common::Point pos(_icpScript.getCommonWord(kCommonViewXBytes) * 8, _icpScript.getCommonWord(kCommonViewY));
+	const uint width = _icpScript.getCommonWord(kCommonViewWidthBytes) * 8;
+	const uint height = _icpScript.getCommonWord(kCommonViewHeight);
+
+	for (uint i = 0; i < kMaxSavedViews; ++i) {
+		Graphics::ManagedSurface &view = _savedViews[i];
+		if (!view.empty())
+			continue;
+
+		const Graphics::ManagedSurface &buffer = _backBuffers[_backBuffer];
+		view.create(width, height, buffer.format);
+		view.blitFrom(buffer, Common::Rect(pos.x, pos.y, pos.x + width, pos.y + height), Common::Point());
+		return i + 1;
+	}
+
+	error("XentarEngine::backbufSaveView: Too many saved views");
+}
+
+// ICP host function 0x7B
+void XentarEngine::backbufRestoreView(uint16 view) {
+	const Common::Point pos(_icpScript.getCommonWord(kCommonViewXBytes) * 8, _icpScript.getCommonWord(kCommonViewY));
+
+	if (view && view <= kMaxSavedViews)
+		_backBuffers[_backBuffer].blitFrom(_savedViews[view - 1], pos);
+	farFree(view);
+}
+
+// ICP host function 0xA6. In the original, the views are in memory allocated for them
+void XentarEngine::farFree(uint16 segment) {
+	// TODO: The other uses of this memory
+	if (segment && segment <= kMaxSavedViews)
+		_savedViews[segment - 1].free();
 }
 
 /**

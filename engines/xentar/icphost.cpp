@@ -161,7 +161,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1D:
 	case 0x1F:
 	case 0x20:
-		// TODO: Play a music, play it with a fade in, and fade it out
+	case 0x23:
+		// TODO: Play a music, play it with a fade in, fade it out, and play the one of the map
 		break;
 	case 0x29:
 		_textCursor = Common::Point(args[0], args[1]);
@@ -199,6 +200,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x4E:
 		rectCenter(args[0], args[1]);
 		break;
+	case 0x50:
+		picShow((int16)args[0]);
+		break;
 	case 0x51:
 		picDraw(args[0]);
 		break;
@@ -214,6 +218,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x5C:
 	case 0x61:
 		result = fileExists(_icpScript.getString(args[0]));
+		break;
+	case 0x5F:
+		picShowPending();
 		break;
 	case 0x63:
 		result = loadFile(_icpScript.getString(args[0]), args[1], args[2], args[3], (args[4] << 16) | args[5]);
@@ -255,6 +262,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x75:
 		backbufClear();
 		break;
+	case 0x7A:
+		result = backbufSaveView();
+		break;
+	case 0x7B:
+		backbufRestoreView(args[0]);
+		break;
 	case 0x88:
 		result = msgGetSystem(args[0]);
 		break;
@@ -269,6 +282,15 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xA5:
 		_icpScript.nearFree(args[0]);
+		break;
+	case 0xA6:
+		farFree(args[0]);
+		break;
+	case 0xAA:
+		pagePush(args[0]);
+		break;
+	case 0xAB:
+		pagePop();
 		break;
 	case 0xAD:
 		pageSelect(kPageVram);
@@ -355,11 +377,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x107:
 		// Close a file. Nothing to do, see volOpenEntry()
 		break;
-	case 0x1000: {
-		// Copy a part of a page: offset in the VRAM and page, width in bytes, height, offset and page
+	case 0x1000:
+	case 0x1001: {
+		// Copy a part of a page, all of it or without the transparent pixels: offset in the VRAM and page, width in bytes, height, offset and page
 		const Common::Point src(args[0] % 80 * 8, args[0] / 80);
 		const Common::Point dst(args[4] % 80 * 8, args[4] / 80);
-		copyArea(args[5], dst, args[1], Common::Rect(src.x, src.y, src.x + args[2] * 8, src.y + args[3]));
+		copyArea(args[5], dst, args[1], Common::Rect(src.x, src.y, src.x + args[2] * 8, src.y + args[3]),
+			function == 0x1001);
 		break;
 	}
 	case 0x1007:
