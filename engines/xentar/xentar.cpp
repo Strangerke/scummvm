@@ -128,6 +128,9 @@ Common::Error XentarEngine::run() {
 		// The CD version checks that a file of the CD is there
 		_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);
 
+		// CHECKME: The original floppy is using a code wheel protection
+		_icpScript.setCommonVariable(kCommonCodeWheelDone, 1);
+
 		_systemTexts.open(_volumes, 0x88);
 		icpRunScript(0x8A, 0);
 	}

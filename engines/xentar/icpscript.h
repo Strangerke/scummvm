@@ -58,6 +58,7 @@ enum CommonOffset {
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
 	kCommonAnimEnabled = 0x1490,	///< byte
 	kCommonAnimPaused = 0x1495,		///< byte, set on the map
+	kCommonCodeWheelDone = 0x14A9,	///< byte, set after a right answer
 	kCommonVolQuiet = 0x14AC		///< byte, see VolumeManager::openEntry()
 };
 
