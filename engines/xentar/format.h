@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
 namespace Xentar {
 
@@ -42,7 +43,7 @@ public:
 	 * @param firstArg	first argument after the format
 	 */
 	TextFormatter(IcpScript &script, const Common::Array<uint16> &args, uint firstArg) :
-		_script(script), _args(args), _nextArg(firstArg), _dest(0), _count(0), _flags(0),
+		_script(script), _args(args), _nextArg(firstArg), _dest(0), _text(nullptr), _count(0), _flags(0),
 		_pad(' '), _width(0), _isLong(false), _type(0) {}
 
 	/**
@@ -51,6 +52,8 @@ public:
 	 * @return the number of characters, without the final 0
 	 */
 	uint16 format(uint16 dest, uint16 format);
+	/** The same, but the text isn't written in the memory of the scripts */
+	Common::String toString(uint16 format);
 
 private:
 	enum {
@@ -60,6 +63,7 @@ private:
 		kFormatPlus = 0x40
 	};
 
+	void formatText(uint16 format);
 	uint16 nextArg();
 	uint16 parseNumber(uint16 &format);
 	uint16 parseSpec(uint16 format);
@@ -77,6 +81,7 @@ private:
 	const Common::Array<uint16> &_args;
 	uint _nextArg;
 	uint16 _dest;
+	Common::String *_text;	///< used instead of _dest, unless it's nullptr
 	uint16 _count;
 	byte _flags;
 	char _pad;

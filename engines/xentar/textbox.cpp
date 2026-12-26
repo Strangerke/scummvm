@@ -28,6 +28,13 @@
 
 namespace Xentar {
 
+/** For XentarEngine::txtPutsAligned(). The text is on the left when it's 0 */
+enum TextAlign {
+	kAlignCenter = 1,
+	kAlignRight = 2,
+	kAlignClear = 4		///< also draw the background on both sides
+};
+
 // The boxes and the texts are always drawn in the VRAM. While a back buffer is selected,
 // they go to the last page of the VRAM that was used.
 
@@ -48,6 +55,19 @@ void XentarEngine::boxInvert(Common::Rect rect, byte color) {
 	}
 
 	page.addDirtyRect(rect);
+}
+
+/**
+ * Draw a frame. The corners are included, and the thickness goes inside.
+ *
+ * ICP host function 0x46
+ */
+void XentarEngine::boxDrawFrame(int left, int top, int right, int bottom, uint thickness) {
+	Common::Rect rect(left, top, right + 1, bottom + 1);
+	do {
+		getPage(_vramPage).frameRect(rect, _boxColor);
+		rect.grow(-1);
+	} while (thickness-- > 1);
 }
 
 /**
@@ -172,6 +192,43 @@ void XentarEngine::txtSelectWindowFont() {
 	txtSetProportional();
 }
 
+// ICP host function 0x36. The cursor goes to the top left corner
+void XentarEngine::txtSetWindow(int x, int y, int width, int height) {
+	const Graphics::ManagedSurface &page = getPage(_vramPage);
+	if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > page.w || y + height > page.h)
+		return;
+
+	x &= ~7;
+	_textWindow = Common::Rect(x, y, x + (width & ~7), y + height);
+	_textCursor = Common::Point(x, y);
+}
+
+// ICP host function 0x2D. Clear the window
+void XentarEngine::txtFormFeed() {
+	_textCursor = Common::Point(_textWindow.left, _textWindow.top);
+	boxFillRect(_textWindow.left, _textWindow.top, _textWindow.width(), _textWindow.height(), _textBackground);
+}
+
+/** Draw the background on a part of the line, from the cursor. */
+void XentarEngine::txtClearRun(int width) {
+	int x = _textCursor.x;
+	// With a fixed width, the original draws whole bytes of the VRAM
+	if (!(_textStyle & kTextProportional)) {
+		x &= ~7;
+		width &= ~7;
+	}
+
+	if (width > 0)
+		boxFillRect(x, _textCursor.y, width, SystemFont::kLineHeight, _textBackground);
+}
+
+// ICP host function 0x3C
+void XentarEngine::txtClearSpan(int width, bool keepCursor) {
+	txtClearRun(width);
+	if (!keepCursor)
+		_textCursor.x += width;
+}
+
 // ICP host function 0x39
 void XentarEngine::txtPuts(const Common::String &text) {
 	// TODO: The control characters, the end of the line and the double-byte characters
@@ -179,6 +236,45 @@ void XentarEngine::txtPuts(const Common::String &text) {
 	const byte *glyphs = _useBiosFont && !_biosFont.empty() ? _biosFont.data() : nullptr;
 	for (uint i = 0; i < text.size(); ++i)
 		_textCursor.x += SystemFont::drawChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground, glyphs);
+}
+
+/**
+ * Draw a text in a part of the line. The cursor goes to the end of this part.
+ *
+ * ICP host function 0x3A
+ *
+ * @param align see TextAlign
+ */
+void XentarEngine::txtPutsAligned(const Common::String &text, int width, uint align) {
+	const int textWidth = SystemFont::getTextWidth(text, _textStyle);
+	const int space = width - textWidth;
+
+	int before = 0;
+	if (align & kAlignCenter)
+		before = space >> 1;
+	else if (align & kAlignRight)
+		before = space;
+
+	if (align & kAlignClear)
+		txtClearRun(before);
+	_textCursor.x += before;
+
+	const int left = _textCursor.x;
+	txtPuts(text);
+	// The space after the last character doesn't count
+	_textCursor.x = left + textWidth;
+
+	if (align & kAlignClear)
+		txtClearRun(space - before);
+	_textCursor.x += space - before;
+}
+
+// ICP host function 0xB8. The symbols are double-byte characters
+void XentarEngine::txtPutsSymbols(const Common::String &text) {
+	for (uint i = 0; i + 1 < text.size(); i += 2) {
+		const uint16 code = ((byte)text[i] << 8) | (byte)text[i + 1];
+		_textCursor.x += SystemFont::drawSymbol(code, getPage(_vramPage), _textCursor, _textColor, _textBackground);
+	}
 }
 
 /**

@@ -151,4 +151,26 @@ uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::P
 	return advance;
 }
 
+uint SystemFont::drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background) {
+	const uint symbol = code - kFirstSymbol;
+	if (symbol >= kSymbolCount) {
+		warning("SystemFont::drawSymbol: Unknown symbol %04X", code);
+		return kSymbolWidth;
+	}
+
+	// TODO: The styles. Only the texts with a fixed width have symbols for now
+	const int left = pos.x & ~7;
+	dst.fillRect(Common::Rect(left, pos.y, left + kSymbolWidth, pos.y + kLineHeight), background);
+
+	for (int row = 0; row < kLineHeight; ++row) {
+		const uint16 bits = kSymbols[symbol * kLineHeight + row];
+		for (uint i = 0; i < kSymbolWidth; ++i) {
+			if (bits & (0x8000 >> i))
+				dst.setPixel(left + i, pos.y + row, color);
+		}
+	}
+
+	return kSymbolWidth;
+}
+
 } // End of namespace Xentar

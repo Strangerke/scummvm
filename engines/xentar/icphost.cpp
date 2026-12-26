@@ -170,11 +170,30 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x2A:
 		txtSetFgBg(args[0], args[1]);
 		break;
+	case 0x2D:
+		txtFormFeed();
+		break;
+	case 0x34:
+		_textCursor.x = args[0];
+		break;
+	case 0x36:
+		txtSetWindow((int16)args[0], (int16)args[1], (int16)args[2], (int16)args[3]);
+		break;
 	case 0x37:
 		_textStyle |= args[0];
 		break;
 	case 0x38:
 		_textStyle &= ~args[0];
+		break;
+	case 0x3A:
+		txtPutsAligned(_icpScript.getString(args[0]), (int16)args[1], args[2]);
+		break;
+	case 0x3B:
+		// TODO: args[2], the color of the shadow of the text
+		txtSetFgBg(args[0], args[1]);
+		break;
+	case 0x3C:
+		txtClearSpan((int16)args[0], args[1] != 0);
 		break;
 	case 0x42:
 		boxFillRect(args[0], args[1], args[2], args[3], args[4]);
@@ -184,6 +203,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x45:
 		_boxColor = args[0];
+		break;
+	case 0x46:
+		boxDrawFrame(args[0], args[1], args[2], args[3], args[4]);
 		break;
 	case 0x4A:
 		cursorHide();
@@ -320,6 +342,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xB7:
 		txtSetDefaultColors(args[0], args[1]);
 		break;
+	case 0xB8:
+		txtPutsSymbols(_icpScript.getString(args[0]));
+		break;
 	case 0xBA:
 		txtSetDefaultColors(args[0] >> 4, args[0] & 15);
 		break;
@@ -386,6 +411,10 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 			function == 0x1001);
 		break;
 	}
+	case 0x1005:
+		// printf(format, ...)
+		txtPuts(TextFormatter(_icpScript, args, 1).toString(args[0]));
+		break;
 	case 0x1007:
 		// sprintf(destination, format, ...)
 		result = TextFormatter(_icpScript, args, 2).format(args[0], args[1]);

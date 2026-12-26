@@ -30,6 +30,22 @@ namespace Xentar {
 
 uint16 TextFormatter::format(uint16 dest, uint16 format) {
 	_dest = dest;
+	_text = nullptr;
+	formatText(format);
+
+	_script.setByte(_dest, 0);
+	return _count;
+}
+
+Common::String TextFormatter::toString(uint16 format) {
+	Common::String text;
+	_text = &text;
+	formatText(format);
+
+	return text;
+}
+
+void TextFormatter::formatText(uint16 format) {
 	_count = 0;
 
 	while (byte c = _script.getByte(format++)) {
@@ -38,9 +54,6 @@ uint16 TextFormatter::format(uint16 dest, uint16 format) {
 		else
 			putChar(c);
 	}
-
-	_script.setByte(_dest, 0);
-	return _count;
 }
 
 uint16 TextFormatter::nextArg() {
@@ -165,7 +178,10 @@ void TextFormatter::putChar(byte c) {
 }
 
 void TextFormatter::putRaw(byte c) {
-	_script.setByte(_dest++, c);
+	if (_text)
+		*_text += (char)c;
+	else
+		_script.setByte(_dest++, c);
 	++_count;
 }
 

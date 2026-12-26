@@ -116,6 +116,7 @@ private:
 	uint32 _lastFrame;		///< last frame shown by idle()
 
 	Common::Point _textCursor;
+	Common::Rect _textWindow;	///< see txtSetWindow()
 	uint _textStyle;		///< TextStyle flags
 	bool _useBiosFont;		///< for the texts with a fixed width, see txtResetStyle()
 	Common::Array<byte> _biosFont;
@@ -221,6 +222,7 @@ private:
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
 	void boxInvert(Common::Rect rect, byte color);
+	void boxDrawFrame(int left, int top, int right, int bottom, uint thickness);
 	void boxDrawFrameShadow(int left, int top, int right, int bottom, uint shadow);
 	void boxOpenWindow(int x, int y, int width, int height, int color);
 	void boxCloseWindow();
@@ -232,7 +234,13 @@ private:
 	void txtResetStyle();
 	void txtSetProportional();
 	void txtSelectWindowFont();
+	void txtSetWindow(int x, int y, int width, int height);
+	void txtFormFeed();
+	void txtClearRun(int width);
+	void txtClearSpan(int width, bool keepCursor);
 	void txtPuts(const Common::String &text);
+	void txtPutsAligned(const Common::String &text, int width, uint align);
+	void txtPutsSymbols(const Common::String &text);
 	uint txtPrintSystem(uint message);
 	int txtInputLine(const Common::Point &pos, uint16 text, uint maxLength, uint width);
 

@@ -93,6 +93,13 @@ public:
 	 */
 	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
 		const byte *glyphs = nullptr);
+	/**
+	 * Draw a character of the engine, which is twice as wide as the others.
+	 *
+	 * @param code double-byte character, from kFirstSymbol
+	 * @return the distance to the next character
+	 */
+	static uint drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background);
 	static uint getTextWidth(const Common::String &text, uint style);
 	/** @return the distance from a character to the next one */
 	static uint getCharAdvance(byte c, uint style);
@@ -103,6 +110,9 @@ public:
 
 private:
 	enum {
+		kFirstSymbol = 0xEB9F,
+		kSymbolCount = 14,
+		kSymbolWidth = 16,
 		kSpaceWidth = 4,
 		kCharSpacing = 1	///< only when the text is proportional
 	};
@@ -112,6 +122,7 @@ private:
 	// In the executable of the original
 	static const byte kWidths[kCharCount];
 	static const byte kGlyphs[kCharCount * kLineHeight];
+	static const uint16 kSymbols[kSymbolCount * kLineHeight];
 };
 
 } // End of namespace Xentar
