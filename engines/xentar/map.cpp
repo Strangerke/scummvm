@@ -31,6 +31,7 @@ enum {
 	kTileSize = 16,
 	kTilesPerRow = 40,		///< in the picture that has the tiles
 	kTileMax = 1000,
+	kTileMask = 0x0FFF,		///< the other bits aren't part of the number
 
 	kMapViewX = 32,			///< position of the view on the screen
 	kMapViewY = 40
@@ -47,10 +48,20 @@ enum {
 	kObjectWidth = 4,
 	kObjectHeight = 6,
 	kObjectDirection = 8,
-	kObjectFlags = 9,		///< 0x80 when it is hidden
+	kObjectFlags = 9,		///< see ObjectFlag
 	kObjectSequence = 10,
-	kObjectState = 16
+	kObjectState = 16,		///< 1 when it is between two tiles
+	kObjectKeys = 17		///< arrows that move it, with kObjectUseKeys
 };
+
+enum ObjectFlag {
+	kObjectVisible = 0x02,
+	kObjectUseKeys = 0x04,
+	kObjectHidden = 0x80
+};
+
+/** The offsets in the data of a sequence start before the data */
+static const uint16 kSequenceBase = IcpScript::kSequenceStart - 0x28;
 
 /** Objects in the data of a sequence. The list ends with 0xFF. */
 enum {
@@ -76,6 +87,17 @@ static const struct {
 	{ 11, 4 }, { 12, 6 }, { 10, 8 }, { 0, 9 }, { 6, 10 }, { 7, 11 },
 	{ 8, 12 }, { 9, 13 }, { 13, 14 }, { 14, 15 }, { 15, 16 }, { 5, 17 }
 };
+
+/** Half a tile in each direction: down, up, right, left, then the diagonals */
+static const struct {
+	int8 x;
+	int8 y;
+} kDirectionOffsets[] = {
+	{ 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, 1 }
+};
+
+/** Entry of kDirectionOffsets for each combination of the arrows */
+static const byte kKeyDirections[] = { 1, 0, 1, 1, 2, 7, 6, 2, 3, 4, 5, 3, 1, 0, 1, 1 };
 
 /** @return a near pointer to an object of the map */
 uint16 XentarEngine::mapGetObject(uint index) const {
@@ -158,14 +180,12 @@ void XentarEngine::sequenceLoad(uint sequence) {
 
 // ICP host function 0x0B. Prepare the table of the objects, from the data of the sequence
 void XentarEngine::mapInitObjects() {
-	// The offsets in the data start before the data
-	const uint16 base = IcpScript::kSequenceStart - 0x28;
 	const uint kTableCount = 7;
 
 	for (uint i = 0; i < kTableCount; ++i)
-		_icpScript.setCommonVariable(kCommonSequenceTables + i * 2, base + _icpScript.getWord(IcpScript::kSequenceStart + i * 2));
+		_icpScript.setCommonVariable(kCommonSequenceTables + i * 2, kSequenceBase + _icpScript.getWord(IcpScript::kSequenceStart + i * 2));
 
-	const uint16 first = base + _icpScript.getWord(getSequenceTable(2));
+	const uint16 first = kSequenceBase + _icpScript.getWord(getSequenceTable(2));
 	_icpScript.setByte(first + 2, 0xC1);
 	_icpScript.setByte(first + 4, 0xC3);
 
@@ -198,9 +218,7 @@ void XentarEngine::mapInitObjects() {
 	// The size of an object depends on its sequence
 	for (uint i = 0; i < count; ++i) {
 		const uint16 object = mapGetObject(i);
-		const uint16 index = _icpScript.getByte(object + kObjectSequence) * 8 + _icpScript.getByte(object + kObjectDirection);
-		const byte number = _icpScript.getByte(getSequenceTable(1) + index);
-		const uint16 data = base + _icpScript.getWord(getSequenceTable(0) + number * 2);
+		const uint16 data = mapGetObjectSequence(object);
 		_icpScript.setWord(object + kObjectWidth, _icpScript.getWord(data));
 		_icpScript.setWord(object + kObjectHeight, _icpScript.getWord(data + 2));
 	}
@@ -214,10 +232,17 @@ uint16 XentarEngine::getSequenceTable(uint index) const {
 	return _icpScript.getCommonWord(kCommonSequenceTables + index * 2);
 }
 
+/** @return a near pointer to the images of an object: the width, the height, then the tiles */
+uint16 XentarEngine::mapGetObjectSequence(uint16 object) const {
+	const uint16 index = _icpScript.getByte(object + kObjectSequence) * 8 + _icpScript.getByte(object + kObjectDirection);
+	const byte number = _icpScript.getByte(getSequenceTable(1) + index);
+	return kSequenceBase + _icpScript.getWord(getSequenceTable(0) + number * 2);
+}
+
 // ICP host function 0x0E
 void XentarEngine::mapHideObject(uint index) {
 	const uint16 flags = mapGetObject(index) + kObjectFlags;
-	_icpScript.setByte(flags, _icpScript.getByte(flags) | 0x80);
+	_icpScript.setByte(flags, _icpScript.getByte(flags) | kObjectHidden);
 }
 
 // ICP host function 0x10
@@ -286,8 +311,6 @@ void XentarEngine::mapResetView() {
 
 // Draw the tiles of the view that have changed. They come from the back buffer
 void XentarEngine::mapDrawTiles() {
-	const uint16 kTileMask = 0x0FFF;
-
 	const int left = _icpScript.getCommonWord(kCommonMapViewX);
 	const int top = _icpScript.getCommonWord(kCommonMapViewY);
 	const int mapWidth = _icpScript.getCommonWord(kCommonMapWidth);
@@ -326,6 +349,74 @@ void XentarEngine::mapPrepareView() {
 		byte *dst = (byte *)_mapView.getBasePtr(0, y);
 		for (int x = 0; x < _mapTiles.w; ++x)
 			dst[x] = src[x] & kColorMask;
+	}
+}
+
+/** @return the position of an object in the view, in pixels */
+Common::Point XentarEngine::mapGetObjectPosition(uint16 object) const {
+	const int kHalfTile = kTileSize / 2;
+
+	int x = (int16)(_icpScript.getWord(object + kObjectX) - _icpScript.getCommonWord(kCommonMapViewX)) * kTileSize;
+	int y = (int16)(_icpScript.getWord(object + kObjectY) - _icpScript.getCommonWord(kCommonMapViewY)) * kTileSize;
+
+	if (_icpScript.getByte(object + kObjectState) & 1) {
+		uint direction = (_icpScript.getByte(object + kObjectDirection) & 6) / 2;
+		const uint keys = _icpScript.getByte(object + kObjectKeys) & 15;
+		if (keys && (_icpScript.getByte(object + kObjectFlags) & kObjectUseKeys))
+			direction = kKeyDirections[keys];
+
+		x += kDirectionOffsets[direction].x * kHalfTile;
+		y += kDirectionOffsets[direction].y * kHalfTile;
+	}
+
+	return Common::Point(x, y);
+}
+
+// Draw the characters and the objects. The first ones are drawn last, in front of the others
+void XentarEngine::mapDrawObjects() {
+	for (int i = _icpScript.getCommonWord(kCommonObjectCount) - 1; i >= 0; --i) {
+		const uint16 object = mapGetObject(i);
+		const byte flags = _icpScript.getByte(object + kObjectFlags);
+		if (!(flags & kObjectHidden) && (flags & kObjectVisible))
+			mapDrawObject(object);
+	}
+}
+
+void XentarEngine::mapDrawObject(uint16 object) {
+	const byte kTransparentColor = 8;
+	const byte kInFront = 8;	// bit of the tiles that hide the characters
+
+	// TODO: Move the object horizontally in the 3D view
+	const Common::Point pos = mapGetObjectPosition(object);
+	const uint16 data = mapGetObjectSequence(object);
+	const uint rowSize = _icpScript.getWord(data);
+	const Common::Rect view(_mapView.w, _mapView.h);
+
+	const int width = _icpScript.getWord(object + kObjectWidth);
+	const int height = _icpScript.getWord(object + kObjectHeight);
+	for (int row = 0; row < height; ++row) {
+		for (int column = 0; column < width; ++column) {
+			const Common::Rect tileRect(Common::Point(pos.x + column * kTileSize, pos.y + row * kTileSize), kTileSize, kTileSize);
+			const Common::Rect rect = tileRect.findIntersectingRect(view);
+			if (rect.isEmpty())
+				continue;
+
+			const uint tile = _icpScript.getWord(data + 4 + (row * rowSize + column) * 2) & kTileMask;
+			if (tile >= kTileMax)
+				error("XentarEngine::mapDrawObject: Wrong tile %u", tile);
+
+			const int srcX = tile % kTilesPerRow * kTileSize + rect.left - tileRect.left;
+			const int srcY = tile / kTilesPerRow * kTileSize + rect.top - tileRect.top;
+			for (int y = 0; y < rect.height(); ++y) {
+				const byte *src = (const byte *)_backBuffers[_backBuffer].getBasePtr(srcX, srcY + y);
+				const byte *mask = (const byte *)_mapTiles.getBasePtr(rect.left, rect.top + y);
+				byte *dst = (byte *)_mapView.getBasePtr(rect.left, rect.top + y);
+				for (int x = 0; x < rect.width(); ++x) {
+					if (src[x] != kTransparentColor && !(mask[x] & kInFront))
+						dst[x] = src[x];
+				}
+			}
+		}
 	}
 }
 
@@ -392,7 +483,7 @@ void XentarEngine::screenUpdateParts(uint flags) {
 	}
 
 	mapPrepareView();
-	// TODO: Draw the characters and the objects
+	mapDrawObjects();
 
 	cursorHide();
 	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles))) {

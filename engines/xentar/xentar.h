@@ -313,6 +313,7 @@ private:
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
 	uint16 mapGetObject(uint index) const;
+	uint16 mapGetObjectSequence(uint16 object) const;
 	void mapLoad(uint map);
 	void mapUnpack(Common::SeekableReadStream &stream);
 	void sequenceLoad(uint sequence);
@@ -326,6 +327,9 @@ private:
 	void mapResetView();
 	void mapDrawTiles();
 	void mapPrepareView();
+	void mapDrawObjects();
+	void mapDrawObject(uint16 object);
+	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
 	void mapDissolveView();
 	void screenUpdate();
