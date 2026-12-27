@@ -192,6 +192,30 @@ void XentarEngine::picShow(int picture) {
 		pagePop();
 }
 
+/**
+ * Start a scene outside of the map: show a picture, and load its animations. The scripts choose the ones to play.
+ *
+ * ICP host function 0x90
+ */
+void XentarEngine::sceneSetBackground(uint picture) {
+	cursorHide();
+	palFadeOut();
+	pageSelect(kPageVram);
+	screenClear();
+
+	// The map has to be drawn again after the scene
+	setDirtyFlags(0xFF);
+	_icpScript.setCommonByte(kCommonMessageFlags, 0);
+	_icpScript.setCommonByte(kCommonAnimPaused, 0);
+	_anims.stopAll();
+	_anims.free();
+
+	picDraw(picture, kPaletteStore);
+	palFadeIn();
+	animLoad(kVolPicA, kVolAsq, _animSet);
+	cursorRestore();
+}
+
 // ICP host function 0x5F. Draw the frame of the screen again, when a script asked for it
 void XentarEngine::picShowPending() {
 	if (!_icpScript.getCommonByte(kCommonPicturePending))

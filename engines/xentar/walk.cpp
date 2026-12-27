@@ -104,7 +104,8 @@ uint16 XentarEngine::mainLoop() {
 
 	mouseShow();
 
-	uint stepDuration = _icpScript.getCommonWord(kCommonFrameDelay);
+	// The drawing is included in the duration of a step
+	uint stepDuration = MAX<uint>(_icpScript.getCommonWord(kCommonFrameDelay), kViewDuration);
 	while (!shouldQuit()) {
 		gameIdle();
 		if (_icpScript.getCommonWord(kCommonDirtyFlags)) {
@@ -112,10 +113,10 @@ uint16 XentarEngine::mainLoop() {
 			const uint16 viewY = _icpScript.getCommonWord(kCommonMapViewY);
 			screenUpdate();
 
-			// The hero walks a whole tile when the view scrolls, instead of a half. The original isn't faster then
-			// at the default speed of DOSBox, because it has more to draw
+			// The hero walks a whole tile when the view scrolls, instead of a half. The original isn't faster then,
+			// because it has more to draw
 			if (viewX != _icpScript.getCommonWord(kCommonMapViewX) || viewY != _icpScript.getCommonWord(kCommonMapViewY))
-				stepDuration = _icpScript.getCommonWord(kCommonFrameDelay) * 2;
+				stepDuration = MAX<uint>(_icpScript.getCommonWord(kCommonFrameDelay), kViewDuration) * 2;
 		}
 
 		mainLoopInput();
@@ -128,7 +129,7 @@ uint16 XentarEngine::mainLoop() {
 		if (_system->getMillis() - _lastStepTime < stepDuration)
 			continue;
 		_lastStepTime = _system->getMillis();
-		stepDuration = _icpScript.getCommonWord(kCommonFrameDelay);
+		stepDuration = MAX<uint>(_icpScript.getCommonWord(kCommonFrameDelay), kViewDuration);
 
 		if (mainLoopStep())
 			return kFightEvent;
@@ -165,6 +166,8 @@ bool XentarEngine::mainLoopStep() {
 		_icpScript.setCommonByte(kCommonStunnedHalf, half ^ 1);
 		mapStopWalk();
 	}
+
+	_isNewView = false;
 
 	// The hero ends its step first
 	if (_icpScript.getByte(mapGetObject(0) + kObjectState) & kStateHalfTile) {

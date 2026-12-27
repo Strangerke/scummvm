@@ -61,6 +61,15 @@ enum ObjectState {
 	kStateAnimated = 0x10	///< its picture changes, even when it doesn't move
 };
 
+/**
+ * Time that the original needs to draw the view, in ms. It limits the speed of the characters on the computers
+ * of the time. Measured on a video of the original.
+ */
+enum {
+	kViewDuration = 60,
+	kWholeViewDuration = 125	///< when all the tiles are copied to the screen
+};
+
 /** The offsets in the data of a sequence start before the data */
 static const uint16 kSequenceBase = IcpScript::kSequenceStart - 0x28;
 

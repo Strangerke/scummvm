@@ -471,11 +471,10 @@ void XentarEngine::screenUpdateMoves() {
 		_icpScript.setByte(state, _icpScript.getByte(state) & ~1);
 	}
 
-	// The original waits after the drawing, which takes about that long at the default speed of DOSBox
-	const uint kDrawingDuration = 25;
-
 	screenUpdate();
-	delay(_icpScript.getCommonWord(kCommonFrameDelay) + kDrawingDuration);
+
+	// The original waits after the drawing. Until the main loop runs, it copies all the tiles of a new view each time
+	delay(_icpScript.getCommonWord(kCommonFrameDelay) + (_isNewView ? kWholeViewDuration : kViewDuration));
 }
 
 // ICP host function 0x7E. Draw the parts of the screen that have changed
@@ -524,6 +523,7 @@ void XentarEngine::screenUpdateParts(uint flags) {
 	if (flags & kNewView) {
 		mapUpdateViewEnd();
 		mapDrawTiles();
+		_isNewView = true;
 	}
 
 	mapPrepareView();

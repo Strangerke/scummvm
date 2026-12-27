@@ -158,6 +158,7 @@ private:
 	};
 
 	TrailStep _partyTrail[kTrailSize];
+	bool _isNewView;		///< the tiles of the view were drawn since the last step of mainLoop()
 	uint32 _lastStepTime;	///< see mainLoop()
 	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];	///< tiles in _mapTiles
 	Graphics::ManagedSurface _mapTiles;	///< tiles of the view, with the bit that hides the characters
@@ -261,6 +262,7 @@ private:
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
 	void picShow(int picture);
 	void picShowPending();
+	void sceneSetBackground(uint picture);
 	void animLoad(uint gphVolume, uint animVolume, uint entry);
 	void pageSelect(uint page);
 	void pagePush(uint page);

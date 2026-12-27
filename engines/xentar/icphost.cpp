@@ -227,7 +227,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		mapSetObjectMode(args[0], args[1]);
 		break;
 	case 0x15:
-		// TODO: Wait for the end of the voice
+	case 0x17:
+		// TODO: Wait for the end of the voice, or of the sound effect
 		break;
 	case 0x18:
 		// TODO: Play a voice
@@ -245,6 +246,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1F:
 	case 0x20:
 	case 0x23:
+	case 0x27:
 		// TODO: Play a music, play it with a fade in, fade it out, and play the one of the map
 		break;
 	case 0x29:
@@ -427,6 +429,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x88:
 		result = msgGetSystem(args[0]);
 		break;
+	case 0x90:
+		sceneSetBackground(args[0]);
+		break;
 	case 0x93:
 		result = msgInputString((int16)args[0], (int16)args[1], args[2], args[3], args[4]);
 		break;
@@ -512,6 +517,10 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
+		break;
+	case 0xEA:
+	case 0xF4:
+		// TODO: Play a sound effect, and wait for its end
 		break;
 	case 0xEC:
 		logoShow(args[0]);
