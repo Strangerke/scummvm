@@ -201,6 +201,35 @@ void XentarEngine::picShowPending() {
 	_icpScript.setByte(IcpScript::getCommonPointer(kCommonPicturePending), 0);
 }
 
+/**
+ * Copy a part of the hidden page to the screen, in 16 frames. Each one has
+ * one line out of 8, and one group of 8 pixels out of 2.
+ */
+void XentarEngine::screenDissolve(const Common::Rect &rect) {
+	for (uint frame = 0; frame < 16 && !shouldQuit(); ++frame) {
+		waitVRetrace();
+
+		const int firstLine = (frame / 2) % 4 + (frame & 1) * 4;
+		const int firstColumn = ((frame & 1) ^ (frame / 8)) * 8;
+		for (int y = rect.top + firstLine; y < rect.bottom; y += 8) {
+			for (int x = rect.left + firstColumn; x < rect.right; x += 16)
+				copyArea(kPageVram, Common::Point(x, y), kPageHidden, Common::Rect(x, y, x + 8, y + 1));
+		}
+	}
+}
+
+/**
+ * The same, for the part of the screen used by the last picture.
+ *
+ * ICP host function 0x98
+ */
+void XentarEngine::screenDissolveView() {
+	const int x = _icpScript.getCommonWord(kCommonViewXBytes) * 8;
+	const int y = _icpScript.getCommonWord(kCommonViewY);
+	screenDissolve(Common::Rect(x, y, x + _icpScript.getCommonWord(kCommonViewWidthBytes) * 8,
+		y + _icpScript.getCommonWord(kCommonViewHeight)));
+}
+
 // ICP host function 0x71. It makes the screen black, before drawing the next picture
 void XentarEngine::palSetCurrent() {
 	setPalette16(kBlackPalette);

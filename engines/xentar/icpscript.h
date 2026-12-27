@@ -80,6 +80,7 @@ enum CommonOffset {
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
 	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
+	kCommonPortrait = 0x1356,		///< of the next messages, 0 when there is none
 	kCommonSaveList = 0x1362,		///< near pointer, see XentarEngine::saveListFiles()
 	kCommonMap = 0x136A,
 	kCommonSequence = 0x136E,
@@ -95,6 +96,7 @@ enum CommonOffset {
 	kCommonViewXBytes = 0x13EE,		///< in groups of 8 pixels
 	kCommonViewWidthBytes = 0x13F0,
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
+	kCommonMessagePortrait = 0x1466,	///< given by the last message: 0 when it has none, or -1 to hide it
 	kCommonAnimEnabled = 0x1490,	///< byte
 	kCommonGameLoaded = 0x1493,		///< byte, set until the map of a saved game is ready
 	kCommonAnimPaused = 0x1495,		///< byte, set on the map
@@ -308,6 +310,7 @@ private:
 	bool finishBuiltinCall();
 	bool callBuiltin(byte number, uint16 args, uint argsSize);
 	void callLibrary(byte number, uint16 args);
+	uint16 nextRandom();
 	uint16 stringLength(uint16 segment, uint16 offset) const;
 	void callHost(uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);
@@ -384,6 +387,7 @@ private:
 	bool _linePending;
 	IcpError _error;
 	uint16 _errorPos;
+	uint16 _randomSeed;
 	byte _code[kCodeBufferSize];
 	byte _data[kDataSegmentSize];
 };

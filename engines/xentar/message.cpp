@@ -39,6 +39,20 @@ static const uint16 kSpeakerColors[] = {
 
 /** Where the messages are shown, when there is no map: 4 lines below the picture */
 static const Common::Rect kMessageRect(40, 312, 600, 392);
+/** The same on the map, in the frame with a portrait and in the one without */
+static const Common::Rect kPortraitTextRect(216, 72, 552, 172);
+static const Common::Rect kPlainTextRect(152, 72, 488, 172);
+
+/** Arrows to scroll a long message: x, y, width and height of each one */
+static const uint16 kMessageArrows[] = { 608, 312, 16, 16, 608, 376, 16, 16, 0xFFFF };
+static const uint16 kPortraitArrows[] = { 562, 62, 8, 16, 562, 168, 8, 16, 0xFFFF };
+static const uint16 kPlainArrows[] = { 500, 62, 8, 16, 500, 168, 8, 16, 0xFFFF };
+
+/** Which arrows can be used */
+enum {
+	kArrowUp = 1,
+	kArrowDown = 2
+};
 
 /** Added after the name of the speaker */
 static const char *const kSpeakerSuffix = " . . . .";
@@ -62,30 +76,42 @@ const char *XentarEngine::msgAddText(Common::String &dst, const char *src, char 
 	return *src ? src + 1 : src;
 }
 
-/** Add the name of a character of the game, from its 2-letter code. */
-void XentarEngine::msgAddName(Common::String &dst, const char *code, bool keepPrefix) {
+/**
+ * Add the name of a character of the game, from its 2-letter code.
+ *
+ * @return its portrait, or 0
+ */
+uint XentarEngine::msgAddName(Common::String &dst, const char *code, bool keepPrefix) {
 	static const struct {
 		char code[3];
 		uint16 name;
+		byte portrait;
 	} kNames[] = {
-		{ "DM", 0x046A },
-		{ "RF", 0x04A2 },
-		{ "LN", 0x04DA },
-		{ "SS", 0x0D7E }
+		{ "DM", 0x046A, 0x24 },
+		{ "RF", 0x04A2, 0x11 },
+		{ "LN", 0x04DA, 0x0A },
+		{ "SS", 0x0D7E, 0 }
 	};
 
 	for (uint i = 0; i < ARRAYSIZE(kNames); ++i) {
 		if (code[0] == kNames[i].code[0] && code[1] == kNames[i].code[1]) {
 			dst += _icpScript.getCommonString(kNames[i].name);
-			return;
+			return kNames[i].portrait;
 		}
 	}
 
-	// TODO: The codes R1 and L1
+	// The first two letters of the names of Rolf and Luna
+	if ((code[0] == 'R' || code[0] == 'L') && code[1] == '1') {
+		const Common::String name = _icpScript.getCommonString(code[0] == 'R' ? 0x04A2 : 0x04DA);
+		dst += name.substr(0, 2);
+		return 0;
+	}
+
 	if (keepPrefix)
 		dst += '@';
 	dst += code[0];
 	dst += code[1];
+	return 0;
 }
 
 /**
@@ -100,6 +126,7 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 	const char *src = data.data();
 
 	_icpScript.setCommonVariable(kCommonSpeaker, 0x16);
+	_icpScript.setCommonVariable(kCommonMessagePortrait, 0xFFFF);
 
 	if (*src == '[') {
 		++src;
@@ -119,17 +146,21 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 		if (*src == ']') {
 			++src;
 		} else {
-			// TODO: The portrait of the speaker, only shown on the map. A + before the name hides it
-			if (*src == '+')
+			// A + before the name hides the portrait, except for the characters with a code
+			uint portrait = 0;
+			if (*src == '+') {
+				portrait = 0xFFFF;
 				++src;
+			}
 
 			Common::String name;
 			if (*src && src[1] && src[2] == ']') {
-				msgAddName(name, src, false);
+				portrait = msgAddName(name, src, false);
 				src += 3;
 			} else {
 				src = msgAddText(name, src, ']');
 			}
+			_icpScript.setCommonVariable(kCommonMessagePortrait, portrait);
 			paragraphs.push_back(name + kSpeakerSuffix);
 
 			while (*src == ' ' || *src == '\t')
@@ -234,7 +265,7 @@ void XentarEngine::msgStartSpeaker() {
 	_gph.setShownColor(kMessageColor, color);
 	setColor(kMessageColor, color);
 
-	if (speaker < 8)
+	if (!isAnimPaused() && speaker < 8)
 		_anims.start(slot);
 }
 
@@ -275,8 +306,193 @@ void XentarEngine::msgEffectClear() {
 	}
 }
 
-/** Show a message, for the duration in kCommonMessageDuration. */
-void XentarEngine::msgShow(uint message, const MessageFont &font) {
+/**
+ * Draw the frame of the messages of the map in the hidden page, when it isn't already there.
+ *
+ * @param portrait 0 when there is none
+ */
+void XentarEngine::msgDrawFrame(int portrait) {
+	const uint kFirstPortrait = 0x14D;
+	const uint kPortraitFrame = 0x17C;
+	const uint kPlainFrame = 0x17D;
+	const byte kPlainShown = 1;
+	const byte kPortraitShown = 2;
+
+	if (portrait) {
+		if (!(_icpScript.getCommonByte(kCommonMessageFlags) & kPortraitShown) || portrait != _shownPortrait) {
+			_shownPortrait = portrait;
+			picDraw(kPortraitFrame, kPaletteIgnore);
+
+			// The part of the screen to show later is the whole frame
+			const uint16 xBytes = _icpScript.getCommonWord(kCommonViewXBytes);
+			const uint16 y = _icpScript.getCommonWord(kCommonViewY);
+			const uint16 widthBytes = _icpScript.getCommonWord(kCommonViewWidthBytes);
+			const uint16 height = _icpScript.getCommonWord(kCommonViewHeight);
+			picDraw(kFirstPortrait + portrait, kPaletteIgnore);
+			_icpScript.setCommonVariable(kCommonViewXBytes, xBytes);
+			_icpScript.setCommonVariable(kCommonViewY, y);
+			_icpScript.setCommonVariable(kCommonViewWidthBytes, widthBytes);
+			_icpScript.setCommonVariable(kCommonViewHeight, height);
+		}
+		_icpScript.setCommonByte(kCommonMessageFlags, _icpScript.getCommonByte(kCommonMessageFlags) | kPortraitShown);
+	} else {
+		if (_icpScript.getCommonByte(kCommonMessageFlags) & kPortraitShown) {
+			// This frame is smaller: remove the other one first
+			screenUpdate();
+			pageSelect(kPageHidden);
+		}
+		if (!(_icpScript.getCommonByte(kCommonMessageFlags) & kPlainShown))
+			picDraw(kPlainFrame, kPaletteIgnore);
+		_icpScript.setCommonByte(kCommonMessageFlags, _icpScript.getCommonByte(kCommonMessageFlags) | kPlainShown);
+	}
+
+	setDirtyFlags(kDirtyObjects);
+}
+
+/**
+ * Draw or erase the arrows of a message.
+ *
+ * @param arrows  near pointer to their rectangles
+ * @param enabled see kArrowUp
+ */
+void XentarEngine::msgDrawArrows(uint16 arrows, uint enabled, bool window) {
+	if (!window) {
+		statusSetTextColors();
+		_textCursor = getScriptRect(arrows, 0).origin();
+		txtPutsSymbols((enabled & kArrowUp) ? "\xEB\xA9" : "\xEB\xAB");
+		_textCursor = getScriptRect(arrows, 1).origin();
+		txtPutsSymbols((enabled & kArrowDown) ? "\xEB\xAA" : "\xEB\xAB");
+		return;
+	}
+
+	txtSetFgBg(7, 1);
+	txtSetProportional();
+	for (int i = 0; i < 2; ++i) {
+		_textCursor = getScriptRect(arrows, i).origin();
+		if (enabled & (kArrowUp << i))
+			txtPuts(i ? "\x1F" : "\x1E");
+		else
+			txtClearSpan(8, true);
+	}
+	statusSetTextColors();
+}
+
+/** Scroll a message by one line, down or up. */
+void XentarEngine::msgScroll(const Graphics::ManagedSurface &text, const Common::Rect &rect, uint &line, int step) {
+	const int top = line * MessageFont::kLineHeight;
+	for (int i = 1; i <= MessageFont::kLineHeight; ++i) {
+		// The original waits for two frames
+		waitVRetrace();
+		waitVRetrace();
+
+		const int y = top + i * step;
+		_screen->blitFrom(text, Common::Rect(0, y, rect.width(), y + rect.height()), rect.origin());
+	}
+
+	line += step;
+}
+
+/**
+ * Show the text of a message, and wait for the player or for the duration in kCommonMessageDuration.
+ *
+ * @param arrows near pointer to the rectangles of the arrows
+ * @param window whether it's in the frame that msgDrawFrame() has drawn
+ */
+void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCount, const Common::Rect &rect, uint16 arrows, bool window) {
+	const uint shownLines = rect.height() / MessageFont::kLineHeight;
+
+	// TODO: Play the voice. The message then stays until its end
+	if (window) {
+		pageSelect(kPageHidden);
+		_hiddenPage.blitFrom(text, Common::Rect(rect.width(), rect.height()), rect.origin());
+		msgStartSpeaker();
+		screenDissolveView();
+		pageSelect(kPageVram);
+	} else {
+		pageSelect(kPageVram);
+		msgStartSpeaker();
+		msgEffectWipe(text);
+	}
+
+	inputWaitRelease();
+	_icpScript.setCommonVariable(kCommonMenuSelection, 0xFFFF);
+	mouseShow();
+
+	const uint32 start = _system->getMillis();
+	const uint duration = _icpScript.getCommonWord(kCommonMessageDuration);
+	uint line = 0;
+	bool drawArrows = true;
+	while (!shouldQuit()) {
+		uint enabled = 0;
+		if (line)
+			enabled |= kArrowUp;
+		if (line + shownLines < lineCount)
+			enabled |= kArrowDown;
+
+		if (drawArrows) {
+			cursorHide();
+			msgDrawArrows(arrows, enabled, window);
+			cursorRestore();
+			drawArrows = false;
+		}
+
+		int step = 0;
+		if (duration) {
+			if (_system->getMillis() - start >= duration)
+				break;
+		} else {
+			const uint kFlags = kMenuCancel | kMenuCancelSelects | kMenuOtherArrows | kMenuNoSelection | kMenuPollOnce;
+			const uint key = menuRun(arrows, kFlags, enabled, 0xFFFF, menuGetSelection());
+
+			if (key & kKeyUp) {
+				step = -1;
+			} else if (key & kKeyDown) {
+				step = 1;
+			} else if (key & kMenuLeftClick) {
+				menuDrawHighlight();
+				if (menuGetSelection() == 0)
+					step = -1;
+				else if (menuGetSelection() == 1)
+					step = 1;
+				else
+					break;
+			} else if (key & ~(uint)kKeyArrows) {
+				break;
+			}
+		}
+
+		if ((step < 0 && (enabled & kArrowUp)) || (step > 0 && (enabled & kArrowDown))) {
+			msgDrawArrows(arrows, 0, window);
+			cursorHide();
+			menuDrawHighlight();
+			_icpScript.setCommonVariable(kCommonMenuSelection, 0xFFFF);
+			msgScroll(text, rect, line, step);
+			cursorRestore();
+			drawArrows = true;
+		}
+
+		gameIdle();
+		_anims.update();
+	}
+
+	mouseHide();
+	_anims.playWait(_icpScript.getCommonWord(kCommonSpeakerSlot));
+	if (!window)
+		msgEffectClear();
+	pageSelect(kPageVram);
+	gameIdle();
+}
+
+/**
+ * Show a message. On the map, it stays on the screen until the next screenUpdate().
+ *
+ * @param portrait number of the portrait on the map, unless the message gives one. 0 when there is none
+ */
+void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) {
+	// Size of the buffer of the original, with 8 pixels in a byte
+	const uint kBufferSize = 16000;
+	const int kLastPortrait = 0x25;
+
 	txtSetFgBg(kMessageColor, 0);
 	// It stays for the texts drawn after the message, such as the title menu
 	txtSetProportional();
@@ -286,47 +502,57 @@ void XentarEngine::msgShow(uint message, const MessageFont &font) {
 	if (paragraphs.size() == 1 && paragraphs[0].empty())
 		return;
 
-	// TODO: The messages with more than 4 lines. The original can scroll up to 11
-	Graphics::ManagedSurface text(kMessageRect.width(), 11 * MessageFont::kLineHeight,
-		Graphics::PixelFormat::createFormatCLUT8());
-	int y = 0;
+	const bool window = isAnimPaused();
+	Common::Rect rect = kMessageRect;
+	const uint16 *arrowRects = kMessageArrows;
+	if (window) {
+		const int16 messagePortrait = _icpScript.getCommonWord(kCommonMessagePortrait);
+		if (messagePortrait)
+			portrait = messagePortrait;
+		if (portrait < 0 || portrait > kLastPortrait)
+			portrait = 0;
+
+		pageSelect(kPageHidden);
+		msgDrawFrame(portrait);
+		rect = portrait ? kPortraitTextRect : kPlainTextRect;
+		arrowRects = portrait ? kPortraitArrows : kPlainArrows;
+	}
+
+	Graphics::ManagedSurface text(rect.width(), kBufferSize / (rect.width() / 8), Graphics::PixelFormat::createFormatCLUT8());
+	const uint maxLines = text.h / MessageFont::kLineHeight;
+	uint lineCount = 0;
 	for (uint i = 0; i < paragraphs.size(); ++i) {
 		const char *cur = paragraphs[i].c_str();
 		do {
-			if (y < text.h)
-				font.drawLine(cur, *text.surfacePtr(), y, kMessageColor);
-			else
-				break;
-			y += MessageFont::kLineHeight;
+			// The original doesn't check this
+			if (lineCount == maxLines)
+				error("XentarEngine::msgShow: The message %u is too long", message);
+
+			font.drawLine(cur, *text.surfacePtr(), lineCount * MessageFont::kLineHeight, kMessageColor);
+			++lineCount;
 		} while (*cur);
 	}
 
-	// TODO: Play the voice. The message then stays until its end
-	pageSelect(kPageVram);
-	msgStartSpeaker();
-	msgEffectWipe(text);
-	inputWaitRelease();
+	// The menu functions need the rectangles in the memory of the scripts
+	const uint16 arrows = _icpScript.nearAlloc(sizeof(kMessageArrows));
+	for (uint i = 0; i < ARRAYSIZE(kMessageArrows); ++i)
+		_icpScript.setWord(arrows + i * 2, arrowRects[i]);
 
-	const uint32 start = _system->getMillis();
-	const uint duration = _icpScript.getCommonWord(kCommonMessageDuration);
-	while (_system->getMillis() - start < duration && !shouldQuit()) {
-		gameIdle();
-		_anims.update();
-	}
-
-	_anims.playWait(_icpScript.getCommonWord(kCommonSpeakerSlot));
-	msgEffectClear();
-	gameIdle();
+	msgShowText(text, lineCount, rect, arrows, window);
+	_icpScript.nearFree(arrows);
 }
 
 /**
  * Show messages, one after the other.
  *
+ * ICP host functions 0xC8 to 0xCC
+ *
+ * @param portrait see msgShow(), or -1 for a window at another place on the map
  * @return false when they can't be shown yet
  */
-bool XentarEngine::msgSayRange(uint first, uint last) {
-	// TODO: The messages of the map, and the ones that wait for the player instead of having a duration
-	if (isAnimPaused() || !_icpScript.getCommonWord(kCommonMessageDuration))
+bool XentarEngine::msgSayRange(uint first, uint last, int portrait) {
+	// TODO: The messages at another place on the map
+	if (isAnimPaused() && portrait < 0)
 		return false;
 
 	Common::ScopedPtr<Common::SeekableReadStream> stream(_volumes.load(kVolDat, _icpScript.getCommonWord(kCommonMessageFont) + 2));
@@ -338,7 +564,7 @@ bool XentarEngine::msgSayRange(uint first, uint last) {
 
 	inputWaitRelease();
 	for (uint i = first; i <= last && !shouldQuit(); i += _icpScript.getCommonWord(kCommonMessageStep))
-		msgShow(i, font);
+		msgShow(i, font, portrait);
 
 	return true;
 }

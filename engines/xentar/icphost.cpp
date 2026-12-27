@@ -479,8 +479,16 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xC5:
 		txtPopColors();
 		break;
+	case 0xC8:
+		return msgSayRange(args[0], args[0], 0);
+	case 0xC9:
+		return msgSayRange(args[0], args[1], 0);
+	case 0xCA:
+		return msgSayRange(args[0], args[0], (int16)_icpScript.getCommonWord(kCommonPortrait));
+	case 0xCB:
+		return msgSayRange(args[0], args[1], (int16)_icpScript.getCommonWord(kCommonPortrait));
 	case 0xCC:
-		return msgSayRange(args[0], args[0]);
+		return msgSayRange(args[0], args[0], -1);
 	case 0xCE:
 		result = txtPrintSystem(args[0]);
 		break;

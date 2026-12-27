@@ -68,6 +68,25 @@ enum WindowFlag {
 	kWindowMarker = 4	///< the same, but only the position of the line is needed
 };
 
+/** What XentarEngine::menuRun() does */
+enum MenuFlag {
+	kMenuHorizontal = 0x01,		///< the left and right arrows move the selection
+	kMenuVertical = 0x02,		///< the same for the up and down ones
+	kMenuCancel = 0x04,			///< Escape, Space and the right button leave the menu
+	kMenuCancelSelects = 0x08,	///< they select like Return
+	kMenuOtherArrows = 0x10,	///< the arrows that don't move the selection leave the menu
+	kMenuNoSelection = 0x20,	///< there can be no item selected
+	kMenuPollOnce = 0x40,		///< don't wait
+	kMenuLeaveOnChange = 0x80,
+	kMenuNoFirstHighlight = 0x100
+};
+
+/** Values returned by menuRun() when a mouse button was used */
+enum MenuClick {
+	kMenuLeftClick = 0x100,
+	kMenuRightClick = 0x200
+};
+
 /** Parts of the screen to draw again */
 enum DirtyFlag {
 	kDirtyObjects = 0x02,
@@ -96,8 +115,6 @@ public:
 	uint16 getAnimInterval() const { return _icpScript.getCommonWord(kCommonAnimInterval); }
 	bool isAnimEnabled() const { return _icpScript.getCommonByte(kCommonAnimEnabled) != 0; }
 	bool isAnimPaused() const { return _icpScript.getCommonByte(kCommonAnimPaused) != 0; }
-	/** @return a number from 0 to max */
-	uint getRandomNumber(uint max) { return _random.getRandomNumber(max); }
 	void gameIdle();
 	/** Change a color, given as two bytes like in the pictures. */
 	void setColor(uint index, uint16 color);
@@ -174,6 +191,7 @@ private:
 	Common::Array<byte> _farBlocks[kMaxFarBlocks];	///< see farAlloc()
 	Common::Point _windowField;	///< where the player types, in the last window
 	uint _windowFieldWidth;
+	int _shownPortrait;		///< in the frame of the messages, see msgDrawFrame()
 	bool _insertMode;		///< in the edited texts, see txtInputLine()
 
 	Common::Queue<Common::KeyState> _keys;	///< keyboard buffer
@@ -247,6 +265,8 @@ private:
 	void pagePop();
 	Graphics::ManagedSurface &getPage(uint page);
 	void screenClear();
+	void screenDissolve(const Common::Rect &rect);
+	void screenDissolveView();
 	void backbufClear();
 	uint16 backbufSaveView();
 	void backbufRestoreView(uint16 view);
@@ -279,7 +299,7 @@ private:
 	int txtInputLine(const Common::Point &pos, uint16 text, uint maxLength, uint width);
 
 	const char *msgAddText(Common::String &dst, const char *src, char last);
-	void msgAddName(Common::String &dst, const char *code, bool keepPrefix);
+	uint msgAddName(Common::String &dst, const char *code, bool keepPrefix);
 	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
 	uint16 msgGetSystem(uint message);
 	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
@@ -289,8 +309,12 @@ private:
 	void msgStartSpeaker();
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();
-	void msgShow(uint message, const MessageFont &font);
-	bool msgSayRange(uint first, uint last);
+	void msgDrawFrame(int portrait);
+	void msgDrawArrows(uint16 arrows, uint enabled, bool window);
+	void msgScroll(const Graphics::ManagedSurface &text, const Common::Rect &rect, uint &line, int step);
+	void msgShowText(const Graphics::ManagedSurface &text, uint lineCount, const Common::Rect &rect, uint16 arrows, bool window);
+	void msgShow(uint message, const MessageFont &font, int portrait);
+	bool msgSayRange(uint first, uint last, int portrait);
 
 	struct Sparkle;
 	bool plotPixel(int x, int y, byte color);
@@ -331,7 +355,6 @@ private:
 	void mapDrawObject(uint16 object);
 	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
-	void mapDissolveView();
 	void screenUpdate();
 	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);

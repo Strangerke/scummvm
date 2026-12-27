@@ -120,7 +120,7 @@ static const byte kPriorities[0x50] = {
 };
 
 IcpScript::IcpScript(XentarEngine *engine, VolumeManager &volumes) : _engine(engine), _volumes(volumes), _context(), _pc(0), _sp(0), _value(),
-	_result(0), _running(false), _linePending(false), _error(kIcpErrorNone), _errorPos(0) {
+	_result(0), _running(false), _linePending(false), _error(kIcpErrorNone), _errorPos(0), _randomSeed(0) {
 	memset(_code, 0, sizeof(_code));
 	memset(_data, 0, sizeof(_data));
 	initCommonVariables();
@@ -862,6 +862,25 @@ bool IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
 }
 
 /**
+ * Get the next number of the random generator of the scripts.
+ *
+ * As in the original, it isn't the generator of the engine, and its first seed is always 0:
+ * the first new game always starts with the same statistics.
+ */
+uint16 IcpScript::nextRandom() {
+	const byte low = _randomSeed & 0xFF;
+	const byte high = _randomSeed >> 8;
+
+	const byte sum = low * 4 + high;
+	const uint16 value = ((sum << 8) | low) * 4 + low;
+	const byte newLow = (value & 0xFF) + 0x19;
+	const byte newHigh = (value >> 8) + high + 0x36;
+
+	_randomSeed = (newHigh << 8) | newLow;
+	return _randomSeed;
+}
+
+/**
  * Call a function of the C library. The pointers are far pointers.
  *
  * Unlike in C, the functions that write give a pointer to the end of what they wrote.
@@ -876,7 +895,7 @@ void IcpScript::callLibrary(byte number, uint16 args) {
 	switch (number) {
 	case kBuiltinRandom:
 		// From 0 to first - 1
-		setWordResult(first ? _engine->getRandomNumber(first - 1) : 0);
+		setWordResult(((uint32)nextRandom() * first) >> 16);
 		break;
 	case kBuiltinStrcpy:
 	case kBuiltinStrcat: {

@@ -37,24 +37,6 @@ static const uint16 kCursorImage[] = {
 	0x8040, 0x83C0, 0xB200, 0xC900, 0x0900, 0x0780, 0x0000, 0x0000
 };
 
-enum MenuFlag {
-	kMenuHorizontal = 0x01,		///< the left and right arrows move the selection
-	kMenuVertical = 0x02,		///< the same for the up and down ones
-	kMenuCancel = 0x04,			///< Escape, Space and the right button leave the menu
-	kMenuCancelSelects = 0x08,	///< they select like Return
-	kMenuOtherArrows = 0x10,	///< the arrows that don't move the selection leave the menu
-	kMenuNoSelection = 0x20,	///< there can be no item selected
-	kMenuPollOnce = 0x40,		///< don't wait
-	kMenuLeaveOnChange = 0x80,
-	kMenuNoFirstHighlight = 0x100
-};
-
-/** Values returned by menuRun() when a mouse button was used */
-enum MenuClick {
-	kMenuLeftClick = 0x100,
-	kMenuRightClick = 0x200
-};
-
 // ICP host function 0x4D
 void XentarEngine::mouseShow() {
 	if (CursorMan.isVisible())

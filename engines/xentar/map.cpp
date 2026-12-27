@@ -424,23 +424,6 @@ void XentarEngine::mapCopyView(uint page) {
 	getPage(page).blitFrom(_mapView, Common::Point(kMapViewX, kMapViewY));
 }
 
-/**
- * Copy the view from the hidden page to the screen, in 16 frames. Each one has
- * one line out of 8, and one group of 8 pixels out of 2.
- */
-void XentarEngine::mapDissolveView() {
-	for (uint frame = 0; frame < 16 && !shouldQuit(); ++frame) {
-		waitVRetrace();
-
-		const int firstLine = (frame / 2) % 4 + (frame & 1) * 4;
-		const int firstColumn = ((frame & 1) ^ (frame / 8)) * 8;
-		for (int y = kMapViewY + firstLine; y < kMapViewY + _mapView.h; y += 8) {
-			for (int x = kMapViewX + firstColumn; x < kMapViewX + _mapView.w; x += 16)
-				copyArea(kPageVram, Common::Point(x, y), kPageHidden, Common::Rect(x, y, x + 8, y + 1));
-		}
-	}
-}
-
 // ICP host function 0x7E. Draw the parts of the screen that have changed
 void XentarEngine::screenUpdate() {
 	const uint flags = _icpScript.getCommonWord(kCommonDirtyFlags);
@@ -489,7 +472,7 @@ void XentarEngine::screenUpdateParts(uint flags) {
 	cursorHide();
 	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles))) {
 		mapCopyView(kPageHidden);
-		mapDissolveView();
+		screenDissolve(Common::Rect(kMapViewX, kMapViewY, kMapViewX + _mapView.w, kMapViewY + _mapView.h));
 	} else {
 		// TODO: Without kDirtyScreen, only copy the tiles that have changed
 		mapCopyView(kPageVram);
