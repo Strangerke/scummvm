@@ -158,6 +158,7 @@ private:
 	};
 
 	TrailStep _partyTrail[kTrailSize];
+	uint32 _lastStepTime;	///< see mainLoop()
 	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];	///< tiles in _mapTiles
 	Graphics::ManagedSurface _mapTiles;	///< tiles of the view, with the bit that hides the characters
 	Graphics::ManagedSurface _mapView;	///< the same without that bit, and with the characters
@@ -357,10 +358,33 @@ private:
 	void mapDrawObject(uint16 object);
 	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
+	void mapScrollView();
 	void screenUpdate();
 	void screenUpdateMoves();
 	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);
+
+	uint16 mainLoop();
+	bool mainLoopHasEvent() const;
+	bool mainLoopStep();
+	void mainLoopInput();
+	void mapStopWalk();
+	void mapForgetEvents();
+	uint16 mapUpdateObjects();
+	bool mapEndMove(uint16 object);
+	void mapMoveObject(uint16 object);
+	void mapMoveHero(uint16 object);
+	bool mapIsInLimits(uint16 object, uint direction) const;
+	bool mapIsBlocked(uint16 object) const;
+	int mapFindTouched(uint16 object) const;
+	bool mapTryMove(uint16 object, int dx, int dy);
+	void mapEndStep(uint16 object, byte keys);
+	bool mapMoveStraight(uint16 object, uint direction);
+	bool mapMoveDiagonal(uint16 object, uint vertical, uint horizontal);
+	bool mapMoveKeys(uint16 object, byte keys);
+	uint16 mapGetPlaceEvent(uint16 object) const;
+	void mapCheckPlace(uint16 object);
+	void mapCheckEvents(uint16 object);
 
 	void statusSetTextColors();
 	void statusDrawPanel();

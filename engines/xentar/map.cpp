@@ -23,6 +23,7 @@
 #include "common/stream.h"
 #include "common/textconsole.h"
 
+#include "xentar/map.h"
 #include "xentar/xentar.h"
 
 namespace Xentar {
@@ -36,34 +37,6 @@ enum {
 	kMapViewX = 32,			///< position of the view on the screen
 	kMapViewY = 40
 };
-
-/** Characters and objects of the map, in the memory of the scripts. The first three are the hero and the companions. */
-enum {
-	kObjectTable = 0x057A,
-	kObjectSize = 18,
-	kObjectMax = 32,
-
-	kObjectX = 0,
-	kObjectY = 2,
-	kObjectWidth = 4,
-	kObjectHeight = 6,
-	kObjectDirection = 8,
-	kObjectFlags = 9,		///< see ObjectFlag
-	kObjectSequence = 10,
-	kObjectMode = 11,		///< how it moves
-	kObjectCounters = 12,	///< 4 bytes, for the movement
-	kObjectState = 16,		///< 1 when it is between two tiles
-	kObjectKeys = 17		///< arrows that move it, with kObjectUseKeys
-};
-
-enum ObjectFlag {
-	kObjectVisible = 0x02,
-	kObjectUseKeys = 0x04,
-	kObjectHidden = 0x80
-};
-
-/** The offsets in the data of a sequence start before the data */
-static const uint16 kSequenceBase = IcpScript::kSequenceStart - 0x28;
 
 /** Objects in the data of a sequence. The list ends with 0xFF. */
 enum {
@@ -440,6 +413,51 @@ void XentarEngine::mapCopyView(uint page) {
 }
 
 /**
+ * Move the view by one tile when the hero is near its border.
+ *
+ * ICP host function 0x7D
+ */
+void XentarEngine::mapScrollView() {
+	// TODO: The view turns in the 3D dungeons
+	const int kMarginX = 8;
+	const int kMarginY = 4;
+
+	const uint16 hero = _icpScript.getCommonWord(kCommonHero);
+	const byte keys = _icpScript.getCommonByte(kCommonHeroKeys);
+	const int heroX = (int16)_icpScript.getWord(hero + kObjectX);
+	const int heroY = (int16)_icpScript.getWord(hero + kObjectY);
+	const int endX = (int16)_icpScript.getCommonWord(kCommonMapViewEndX);
+	const int endY = (int16)_icpScript.getCommonWord(kCommonMapViewEndY);
+	const int oldX = (int16)_icpScript.getCommonWord(kCommonMapViewX);
+	const int oldY = (int16)_icpScript.getCommonWord(kCommonMapViewY);
+	int x = oldX;
+	int y = oldY;
+
+	if ((keys & kKeyRight) && endX <= (int16)_icpScript.getCommonWord(kCommonMapRight) && endX - heroX <= kMarginX)
+		++x;
+	if ((keys & kKeyLeft) && x > (int16)_icpScript.getCommonWord(kCommonMapLeft) && heroX - x <= kMarginX)
+		--x;
+	if ((keys & kKeyDown) && endY <= (int16)_icpScript.getCommonWord(kCommonMapBottom) && endY - heroY <= kMarginY)
+		++y;
+	if ((keys & kKeyUp) && y > (int16)_icpScript.getCommonWord(kCommonMapTop) && heroY - y <= kMarginY)
+		--y;
+
+	if (x == oldX && y == oldY)
+		return;
+
+	_icpScript.setCommonVariable(kCommonMapViewX, x);
+	_icpScript.setCommonVariable(kCommonMapViewY, y);
+
+	// The view moves by a whole tile, so the party does too
+	for (uint i = 0; i < 3; ++i) {
+		const uint16 object = hero + i * kObjectSize;
+		_icpScript.setByte(object + kObjectState, _icpScript.getByte(object + kObjectState) & ~kStateHalfTile);
+		_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+	}
+	setDirtyFlags(kDirtyScroll);
+}
+
+/**
  * Show the objects at their new position, and wait until the next step.
  *
  * ICP host function 0x7F
@@ -453,8 +471,11 @@ void XentarEngine::screenUpdateMoves() {
 		_icpScript.setByte(state, _icpScript.getByte(state) & ~1);
 	}
 
+	// The original waits after the drawing, which takes about that long at the default speed of DOSBox
+	const uint kDrawingDuration = 25;
+
 	screenUpdate();
-	delay(_icpScript.getCommonWord(kCommonFrameDelay));
+	delay(_icpScript.getCommonWord(kCommonFrameDelay) + kDrawingDuration);
 }
 
 // ICP host function 0x7E. Draw the parts of the screen that have changed
@@ -492,7 +513,13 @@ void XentarEngine::screenUpdateParts(uint flags) {
 		cursorRestore();
 	}
 
-	// TODO: Scroll the view when the hero moves, and draw the 3D view of the dungeons
+	// TODO: Draw the 3D view of the dungeons
+
+	if (!_icpScript.getCommonByte(kCommonNoMapView) && !_icpScript.getCommonByte(kCommonNoFrame) &&
+			((flags & kDirtyScroll) || _icpScript.getCommonByte(kCommonHeroKeys))) {
+		mapScrollView();
+		flags = _icpScript.getCommonWord(kCommonDirtyFlags);
+	}
 
 	if (flags & kNewView) {
 		mapUpdateViewEnd();

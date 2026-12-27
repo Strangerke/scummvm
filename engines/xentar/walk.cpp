@@ -1,0 +1,621 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/system.h"
+#include "common/textconsole.h"
+
+#include "xentar/map.h"
+#include "xentar/xentar.h"
+
+namespace Xentar {
+
+/** How an object moves, in the lists of moves of a sequence */
+enum ObjectMove {
+	kMoveRestart = 0,
+	kMoveIdle = 5,
+	kMoveHero = 6,			///< it follows the arrows of the player
+	kMoveWait = 7,
+
+	// In the lists only
+	kMoveCompanion = 12,	///< it follows the hero
+	kMoveRandom = 14,		///< up, down, left or right
+	kMoveCommand = 15,
+	kMoveListEnd = 0xFF
+};
+
+/** Parameter of kMoveCommand. The lower ones are directions */
+enum {
+	kCommandShow = 8,
+	kCommandHide = 9
+};
+
+/** Arrows for each ObjectMove, 0 when it isn't a direction */
+static const byte kMoveKeys[] = { 0, 1, 2, 4, 8, 0, 0, 0, 5, 9, 6, 10, 0, 0, 0, 0 };
+
+/** Bit of the arrow = 1 << direction. kObjectDirection is twice the direction, plus the step of the picture. */
+enum {
+	kDirectionUp = 0,
+	kDirectionDown = 1,
+	kDirectionLeft = 2,
+	kDirectionRight = 3
+};
+
+static const struct {
+	int8 x;
+	int8 y;
+} kSteps[] = {
+	{ 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }
+};
+
+enum {
+	kNoEvent = 0xFFFF,
+	kPlaceEvents = 100,		///< first event of the places of a sequence
+	kCommandEvents = 200,	///< first event of the commands of the player
+	kFightEvent = 0xF0
+};
+
+// ICP host function 0xFE
+void XentarEngine::mapStopWalk() {
+	// TODO: Forget the way to the place clicked by the player
+	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
+}
+
+// The next object or place gives its event, even if it is the same as before
+void XentarEngine::mapForgetEvents() {
+	_icpScript.setCommonVariable(kCommonLastTouched, kNoEvent);
+	_icpScript.setCommonVariable(kCommonLastPlace, kNoEvent);
+}
+
+/**
+ * Let the player walk until something happens.
+ *
+ * ICP host function 0x8C
+ *
+ * @return the number of an object, a place (from kPlaceEvents), a command (from kCommandEvents), or kFightEvent
+ */
+uint16 XentarEngine::mainLoop() {
+	if (!_lastStepTime)
+		_lastStepTime = _system->getMillis();
+
+	if (_icpScript.getCommonByte(kCommonWaitRelease)) {
+		inputWaitRelease();
+		_icpScript.setCommonVariable(kCommonEvent, kNoEvent);
+		mapStopWalk();
+		_icpScript.setCommonByte(kCommonWaitRelease, 0);
+	}
+
+	mouseShow();
+
+	uint stepDuration = _icpScript.getCommonWord(kCommonFrameDelay);
+	while (!shouldQuit()) {
+		gameIdle();
+		if (_icpScript.getCommonWord(kCommonDirtyFlags)) {
+			const uint16 viewX = _icpScript.getCommonWord(kCommonMapViewX);
+			const uint16 viewY = _icpScript.getCommonWord(kCommonMapViewY);
+			screenUpdate();
+
+			// The hero walks a whole tile when the view scrolls, instead of a half. The original isn't faster then
+			// at the default speed of DOSBox, because it has more to draw
+			if (viewX != _icpScript.getCommonWord(kCommonMapViewX) || viewY != _icpScript.getCommonWord(kCommonMapViewY))
+				stepDuration = _icpScript.getCommonWord(kCommonFrameDelay) * 2;
+		}
+
+		mainLoopInput();
+		if (mainLoopHasEvent())
+			break;
+
+		while (_icpScript.getCommonWord(kCommonWalkKeys) && _system->getMillis() - _lastStepTime < stepDuration && !shouldQuit())
+			idle();
+
+		if (_system->getMillis() - _lastStepTime < stepDuration)
+			continue;
+		_lastStepTime = _system->getMillis();
+		stepDuration = _icpScript.getCommonWord(kCommonFrameDelay);
+
+		if (mainLoopStep())
+			return kFightEvent;
+		if (mainLoopHasEvent())
+			break;
+	}
+
+	mouseHide();
+	return _icpScript.getCommonWord(kCommonEvent);
+}
+
+bool XentarEngine::mainLoopHasEvent() const {
+	const int16 event = _icpScript.getCommonWord(kCommonEvent);
+	if (event >= kCommandEvents)
+		return !_icpScript.getCommonByte(kCommonHeroLocked) && !_icpScript.getCommonByte(kCommonStunnedSteps);
+
+	return event >= 0;
+}
+
+/**
+ * Move all the objects.
+ *
+ * @return true when a fight starts
+ */
+bool XentarEngine::mainLoopStep() {
+	const uint kFightStep = 8;
+	const uint kFightStepSlow = 5;
+
+	const byte stunned = _icpScript.getCommonByte(kCommonStunnedSteps);
+	if (stunned) {
+		const byte half = _icpScript.getCommonByte(kCommonStunnedHalf);
+		if (half)
+			_icpScript.setCommonByte(kCommonStunnedSteps, stunned - 1);
+		_icpScript.setCommonByte(kCommonStunnedHalf, half ^ 1);
+		mapStopWalk();
+	}
+
+	// The hero ends its step first
+	if (_icpScript.getByte(mapGetObject(0) + kObjectState) & kStateHalfTile) {
+		mapUpdateObjects();
+		return false;
+	}
+
+	// TODO: Without arrows, continue to the place clicked by the player
+	mapUpdateObjects();
+	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
+
+	if (!_icpScript.getCommonByte(kCommonHeroMoved) || _icpScript.getCommonByte(kCommonNoFights) ||
+			_icpScript.getCommonByte(kCommonNoFightsItem) || _icpScript.getCommonByte(kCommonNoFightsSpell))
+		return false;
+
+	const uint placeType = _icpScript.getCommonWord(kCommonPlaceType);
+	const uint repelSteps = _icpScript.getCommonWord(kCommonRepelSteps);
+	if (placeType == 1 && repelSteps) {
+		_icpScript.setCommonVariable(kCommonRepelSteps, repelSteps - 1);
+		if (repelSteps > 1)
+			return false;
+		msgShowWait(IcpScript::getCommonPointer(kCommonRepelText));
+	}
+
+	const uint16 counter = _icpScript.getCommonWord(kCommonFightCounter) + (placeType == 2 ? kFightStepSlow : kFightStep);
+	_icpScript.setCommonVariable(kCommonFightCounter, counter);
+	return counter >= _icpScript.getCommonWord(kCommonFightLimit);
+}
+
+/** Read the arrows, and let the player choose a command of the panel */
+void XentarEngine::mainLoopInput() {
+	_icpScript.setCommonByte(kCommonHeroSearch, 0);
+
+	// The arrows move the hero when the selected area is the map, or else the selection
+	uint flags = kMenuPollOnce | kMenuCancel;
+	if (menuGetSelection() > 0)
+		flags |= kMenuHorizontal | kMenuVertical;
+
+	const uint key = menuRun(IcpScript::getCommonPointer(kCommonAreaRects), flags, _icpScript.getCommonWord(kCommonEnabledCommands),
+		0xFFFE, (int16)_icpScript.getCommonWord(kCommonPanelSelection));
+	const int area = menuGetSelection();
+	_icpScript.setCommonVariable(kCommonPanelSelection, area);
+	if (area >= 8)
+		_icpScript.setCommonVariable(kCommonLastCommand, area);
+
+	const byte kKeyCancel = 0x60;	// Space or Escape
+	const uint kClicks = kMenuLeftClick | kMenuRightClick;
+	if (key & (kClicks | kKeyReturn | kKeyArrows)) {
+		_icpScript.setCommonByte(kCommonNoPlaceEvent, 0);
+		mapForgetEvents();
+	}
+
+	if (key & kKeyCancel) {
+		// Switch between the map and the commands
+		int selection = 0;
+		if (area <= 0) {
+			selection = (int16)_icpScript.getCommonWord(kCommonLastCommand);
+			if (selection <= 0)
+				selection = 1;
+		}
+		_icpScript.setCommonVariable(kCommonPanelSelection, selection);
+		menuSetSelection(selection);
+	} else if (key & (kKeyReturn | kClicks)) {
+		if (area > 0) {
+			_icpScript.setCommonVariable(kCommonEvent, area + kCommandEvents);
+		} else if (!area) {
+			// TODO: Walk to the place clicked by the player
+			if (key & kKeyReturn)
+				_icpScript.setCommonByte(kCommonHeroSearch, 1);
+			mapForgetEvents();
+		}
+	} else if ((key & kKeyArrows) && area <= 0) {
+		mapStopWalk();
+		_icpScript.setCommonVariable(kCommonWalkKeys, key);
+	}
+}
+
+/**
+ * Do one step of all the objects.
+ *
+ * ICP host function 0x0C
+ */
+uint16 XentarEngine::mapUpdateObjects() {
+	const uint kAnimSteps = 8;
+
+	const byte steps = (_icpScript.getCommonByte(kCommonAnimSteps) + 1) % kAnimSteps;
+	_icpScript.setCommonByte(kCommonAnimSteps, steps);
+	_icpScript.setCommonByte(kCommonAnimStep, steps ? 0 : 1);
+
+	for (uint16 object = mapGetObject(0); object < _icpScript.getCommonWord(kCommonObjectsEnd); object += kObjectSize) {
+		const byte flags = _icpScript.getByte(object + kObjectFlags);
+		if ((flags & kObjectHidden) || !(flags & kObjectActive))
+			continue;
+
+		if (flags & kObjectUseKeys) {
+			_icpScript.setCommonVariable(kCommonHero, object);
+			const uint16 x = _icpScript.getWord(object + kObjectX);
+			const uint16 y = _icpScript.getWord(object + kObjectY);
+			const byte state = _icpScript.getByte(object + kObjectState);
+
+			mapMoveObject(object);
+
+			const bool moved = x != _icpScript.getWord(object + kObjectX) || y != _icpScript.getWord(object + kObjectY) ||
+				((state ^ _icpScript.getByte(object + kObjectState)) & kStateHalfTile);
+			_icpScript.setCommonByte(kCommonHeroMoved, moved);
+			if (_icpScript.getCommonByte(kCommonHeroLocked))
+				mapCheckEvents(object);
+		} else {
+			mapMoveObject(object);
+		}
+
+		setDirtyFlags(kDirtyMoves);
+	}
+
+	return _icpScript.getCommonWord(kCommonEvent);
+}
+
+/**
+ * Do the second half of a step.
+ *
+ * @return true when the object can start another one
+ */
+bool XentarEngine::mapEndMove(uint16 object) {
+	const byte state = _icpScript.getByte(object + kObjectState);
+	if (!(state & (kStateHalfTile | kStateHalfStep)))
+		return true;
+
+	_icpScript.setByte(object + kObjectState, state & ~(kStateHalfTile | kStateHalfStep));
+	_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+	return _icpScript.getCommonByte(kCommonNoFrame) != 0;
+}
+
+/** Do the current move of an object, or the next one of its list */
+void XentarEngine::mapMoveObject(uint16 object) {
+	if (!mapEndMove(object))
+		return;
+
+	if (!_icpScript.getByte(object + kObjectMoveCount)) {
+		const uint16 list = kSequenceBase + _icpScript.getWord(getSequenceTable(2) + _icpScript.getByte(object + kObjectMode) * 2);
+		byte pos = _icpScript.getByte(object + kObjectScriptPos);
+		byte value = _icpScript.getByte(list + pos);
+		if (value == kMoveListEnd && pos) {
+			pos = 0;
+			value = _icpScript.getByte(list);
+		}
+		if (value == kMoveListEnd) {
+			_icpScript.setByte(object + kObjectScriptPos, 0);
+			return;
+		}
+		_icpScript.setByte(object + kObjectScriptPos, pos + 1);
+
+		const byte param = value & 15;
+		byte move = value >> 4;
+		if (move == kMoveCommand) {
+			const byte flags = _icpScript.getByte(object + kObjectFlags);
+			if (param < kCommandShow)
+				_icpScript.setByte(object + kObjectDirection, param);
+			else if (param == kCommandShow)
+				_icpScript.setByte(object + kObjectFlags, flags | kObjectVisible);
+			else if (param == kCommandHide)
+				_icpScript.setByte(object + kObjectFlags, flags & ~kObjectVisible);
+			return;
+		}
+
+		if (move == kMoveCompanion) {
+			if (param + 1 >= kTrailSize)
+				error("XentarEngine::mapMoveObject: Wrong distance %u", param);
+
+			const TrailStep &step = _partyTrail[param + 1];
+			_icpScript.setByte(object + kObjectDirection, step.direction);
+			_icpScript.setWord(object + kObjectX, step.x);
+			_icpScript.setWord(object + kObjectY, step.y);
+			_icpScript.setByte(object + kObjectState, _icpScript.getByte(_icpScript.getCommonWord(kCommonHero) + kObjectState));
+			return;
+		}
+
+		if (move == kMoveRandom)
+			move = _random.getRandomNumber(3) + 1;
+
+		_icpScript.setByte(object + kObjectMove, move);
+		_icpScript.setByte(object + kObjectMoveCount, param ? param : 1);
+	}
+
+	if (object == _icpScript.getCommonWord(kCommonHero))
+		_icpScript.setCommonByte(kCommonHeroStep, 1);
+
+	const byte count = _icpScript.getByte(object + kObjectMoveCount);
+	if (count != 15)
+		_icpScript.setByte(object + kObjectMoveCount, count - 1);
+
+	const byte move = _icpScript.getByte(object + kObjectMove) & 15;
+	const uint16 state = object + kObjectState;
+	if (kMoveKeys[move]) {
+		mapMoveKeys(object, kMoveKeys[move]);
+	} else if (move == kMoveHero) {
+		mapMoveHero(object);
+	} else if (move == kMoveIdle || move == kMoveWait) {
+		if (move == kMoveIdle && (_icpScript.getCommonByte(kCommonFastAnim) ||
+				(_icpScript.getCommonByte(kCommonAnimStep) && (_icpScript.getByte(state) & kStateAnimated))))
+			_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+		_icpScript.setByte(state, _icpScript.getByte(state) ^ kStateHalfStep);
+	} else {
+		_icpScript.setByte(object + kObjectScriptPos, 0);
+		_icpScript.setByte(object + kObjectMoveCount, 0);
+	}
+}
+
+void XentarEngine::mapMoveHero(uint16 object) {
+	_partyTrail[0].direction = _icpScript.getByte(object + kObjectDirection);
+	_partyTrail[0].x = _icpScript.getWord(object + kObjectX);
+	_partyTrail[0].y = _icpScript.getWord(object + kObjectY);
+
+	bool moved = false;
+	if (!_icpScript.getCommonByte(kCommonHeroLocked)) {
+		const bool checkPlace = !_icpScript.getCommonByte(kCommonNoPlaceEvent);
+		const byte keys = _icpScript.getCommonWord(kCommonWalkKeys) & kKeyArrows;
+		if (keys) {
+			_icpScript.setByte(object + kObjectKeys, 0);
+			_icpScript.setByte(object + kObjectState, _icpScript.getByte(object + kObjectState) & ~kStateHalfTile);
+			moved = mapMoveKeys(object, keys);
+			_icpScript.setCommonByte(kCommonHeroKeys, _icpScript.getByte(object + kObjectKeys));
+			if (moved || checkPlace)
+				mapCheckEvents(object);
+		} else if (checkPlace) {
+			mapCheckPlace(object);
+		}
+	}
+
+	if (moved || _icpScript.getCommonByte(kCommonFastAnim))
+		_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+
+	for (uint i = kTrailSize - 1; i > 0; --i)
+		_partyTrail[i] = _partyTrail[i - 1];
+	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
+}
+
+bool XentarEngine::mapIsInLimits(uint16 object, uint direction) const {
+	const int x = (int16)_icpScript.getWord(object + kObjectX);
+	const int y = (int16)_icpScript.getWord(object + kObjectY);
+
+	switch (direction) {
+	case kDirectionUp:
+		return y > (int16)_icpScript.getCommonWord(kCommonMapTop);
+	case kDirectionDown:
+		return y < (int16)_icpScript.getCommonWord(kCommonMapBottom) - 1;
+	case kDirectionLeft:
+		return x > (int16)_icpScript.getCommonWord(kCommonMapLeft);
+	default:
+		return x < (int16)_icpScript.getCommonWord(kCommonMapRight) - 1;
+	}
+}
+
+/** @return the number of the first object at the same place, or -1 */
+int XentarEngine::mapFindTouched(uint16 object) const {
+	// The hero and the companions don't stop each other
+	const uint kPartySize = 3;
+
+	const uint x = _icpScript.getWord(object + kObjectX);
+	const uint y = _icpScript.getWord(object + kObjectY);
+	const uint right = x + _icpScript.getWord(object + kObjectWidth);
+	const uint bottom = y + _icpScript.getWord(object + kObjectHeight);
+
+	uint number = (object < mapGetObject(kPartySize)) ? kPartySize : 0;
+	for (; mapGetObject(number) < _icpScript.getCommonWord(kCommonObjectsEnd); ++number) {
+		const uint16 other = mapGetObject(number);
+		const byte flags = _icpScript.getByte(other + kObjectFlags);
+		if (other == object || (flags & kObjectHidden) || !(flags & kObjectVisible))
+			continue;
+
+		const uint otherX = _icpScript.getWord(other + kObjectX);
+		const uint otherY = _icpScript.getWord(other + kObjectY);
+		if (otherX < right && otherX + _icpScript.getWord(other + kObjectWidth) > x &&
+				otherY < bottom && otherY + _icpScript.getWord(other + kObjectHeight) > y)
+			return number;
+	}
+
+	return -1;
+}
+
+bool XentarEngine::mapIsBlocked(uint16 object) const {
+	const uint16 kTileSolid = 0x8000;
+	const uint kFirstFreeObject = 12;	// without the frame of the screen
+
+	// Only the feet of the characters are stopped by the tiles
+	const uint row = _icpScript.getWord(object + kObjectY) + _icpScript.getWord(object + kObjectHeight) - 1;
+	const uint first = row * _icpScript.getCommonWord(kCommonMapWidth) + _icpScript.getWord(object + kObjectX);
+	const uint width = _icpScript.getWord(object + kObjectWidth);
+	for (uint i = 0; i < width; ++i) {
+		if (_icpScript.getWord(IcpScript::kMapStart + (first + i) * 2) & kTileSolid)
+			return true;
+	}
+
+	if (mapFindTouched(object) < 0)
+		return false;
+
+	return !_icpScript.getCommonByte(kCommonNoFrame) || object < mapGetObject(kFirstFreeObject);
+}
+
+/** Move an object if the place is free */
+bool XentarEngine::mapTryMove(uint16 object, int dx, int dy) {
+	const uint16 x = _icpScript.getWord(object + kObjectX);
+	const uint16 y = _icpScript.getWord(object + kObjectY);
+	_icpScript.setWord(object + kObjectX, x + dx);
+	_icpScript.setWord(object + kObjectY, y + dy);
+	if (!mapIsBlocked(object))
+		return true;
+
+	_icpScript.setWord(object + kObjectX, x);
+	_icpScript.setWord(object + kObjectY, y);
+	return false;
+}
+
+void XentarEngine::mapEndStep(uint16 object, byte keys) {
+	_icpScript.setByte(object + kObjectKeys, keys);
+	_icpScript.setByte(object + kObjectState, _icpScript.getByte(object + kObjectState) | kStateAnimated | kStateHalfTile);
+}
+
+bool XentarEngine::mapMoveStraight(uint16 object, uint direction) {
+	_icpScript.setByte(object + kObjectDirection, (_icpScript.getByte(object + kObjectDirection) & 1) | (direction * 2));
+	if (!mapIsInLimits(object, direction))
+		return false;
+
+	const int dx = kSteps[direction].x;
+	const int dy = kSteps[direction].y;
+	if (mapTryMove(object, dx, dy)) {
+		mapEndStep(object, 1 << direction);
+		return true;
+	}
+
+	// The hero goes around the corners, except where something happens
+	if ((_icpScript.getByte(object + kObjectFlags) & kObjectUseKeys) && mapGetPlaceEvent(object) == kNoEvent) {
+		const uint firstSide = (direction < kDirectionLeft) ? kDirectionLeft : kDirectionUp;
+		for (uint side = firstSide; side < firstSide + 2; ++side) {
+			if (!mapIsInLimits(object, side) || !mapTryMove(object, kSteps[side].x, kSteps[side].y))
+				continue;
+
+			if (mapTryMove(object, dx, dy)) {
+				mapEndStep(object, (1 << direction) | (1 << side));
+				return true;
+			}
+
+			_icpScript.setWord(object + kObjectX, _icpScript.getWord(object + kObjectX) - kSteps[side].x);
+			_icpScript.setWord(object + kObjectY, _icpScript.getWord(object + kObjectY) - kSteps[side].y);
+		}
+	}
+
+	_icpScript.setByte(object + kObjectKeys, 0);
+	return false;
+}
+
+bool XentarEngine::mapMoveDiagonal(uint16 object, uint vertical, uint horizontal) {
+	// The object only turns when it looks at the opposite side
+	const byte oldDirection = _icpScript.getByte(object + kObjectDirection);
+	const uint direction = (oldDirection & 6) / 2;
+	if (direction != vertical && direction != horizontal)
+		_icpScript.setByte(object + kObjectDirection, (oldDirection & 1) | (vertical * 2));
+	else
+		_icpScript.setByte(object + kObjectDirection, oldDirection & 7);
+
+	if (!mapIsInLimits(object, vertical) || !mapIsInLimits(object, horizontal) ||
+			!mapTryMove(object, kSteps[horizontal].x, kSteps[vertical].y))
+		return false;
+
+	mapEndStep(object, (1 << vertical) | (1 << horizontal));
+	return true;
+}
+
+/** Move an object by one tile. Two opposite arrows do nothing. */
+bool XentarEngine::mapMoveKeys(uint16 object, byte keys) {
+	const byte kVertical = kKeyUp | kKeyDown;
+	const byte kHorizontal = kKeyLeft | kKeyRight;
+
+	if ((keys & kVertical) == kVertical)
+		keys &= ~kVertical;
+	if ((keys & kHorizontal) == kHorizontal)
+		keys &= ~kHorizontal;
+	if (!keys)
+		return false;
+
+	const uint vertical = (keys & kKeyUp) ? kDirectionUp : kDirectionDown;
+	const uint horizontal = (keys & kKeyLeft) ? kDirectionLeft : kDirectionRight;
+
+	bool moved;
+	if ((keys & kVertical) && (keys & kHorizontal))
+		moved = mapMoveDiagonal(object, vertical, horizontal);
+	else
+		moved = mapMoveStraight(object, (keys & kVertical) ? vertical : horizontal);
+
+	if (moved || _icpScript.getCommonByte(kCommonFastAnim))
+		_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+
+	return moved;
+}
+
+/** @return the event of the place where an object is, or kNoEvent */
+uint16 XentarEngine::mapGetPlaceEvent(uint16 object) const {
+	const uint kSequencePlaceSize = 10;
+	const uint kScriptPlaceSize = 6;
+
+	const uint x = _icpScript.getWord(object + kObjectX);
+	const uint y = _icpScript.getWord(object + kObjectY);
+
+	// Places of the sequence: left, top, right, bottom, then the number
+	for (uint16 place = getSequenceTable(4); _icpScript.getWord(place) != 0xFFFF; place += kSequencePlaceSize) {
+		if (x >= _icpScript.getWord(place) && x <= _icpScript.getWord(place + 4) &&
+				y >= _icpScript.getWord(place + 2) && y <= _icpScript.getWord(place + 6))
+			return _icpScript.getWord(place + 8) + kPlaceEvents;
+	}
+
+	// Places of the script: the same in bytes, with a bit for each direction before the event
+	uint16 place = _icpScript.getCommonWord(kCommonPlaces);
+	if (!place)
+		return kNoEvent;
+
+	const byte direction = 1 << ((_icpScript.getByte(object + kObjectDirection) & 6) / 2);
+	for (; _icpScript.getByte(place) != 0xFF; place += kScriptPlaceSize) {
+		if ((x & 0xFF) >= _icpScript.getByte(place) && (x & 0xFF) <= _icpScript.getByte(place + 2) &&
+				(y & 0xFF) >= _icpScript.getByte(place + 1) && (y & 0xFF) <= _icpScript.getByte(place + 3) &&
+				(_icpScript.getByte(place + 4) & direction))
+			return _icpScript.getByte(place + 5);
+	}
+
+	return kNoEvent;
+}
+
+/** Set the event of the place where the hero is, unless it was already there */
+void XentarEngine::mapCheckPlace(uint16 object) {
+	const uint16 event = mapGetPlaceEvent(object);
+	const bool isNew = event != _icpScript.getCommonWord(kCommonLastPlace);
+	_icpScript.setCommonVariable(kCommonLastPlace, event);
+	_icpScript.setCommonVariable(kCommonEvent, isNew ? event : (uint16)kNoEvent);
+}
+
+/** The same, but first for the object in front of the hero */
+void XentarEngine::mapCheckEvents(uint16 object) {
+	const uint direction = (_icpScript.getByte(object + kObjectDirection) & 6) / 2;
+	const uint16 x = _icpScript.getWord(object + kObjectX);
+	const uint16 y = _icpScript.getWord(object + kObjectY);
+
+	_icpScript.setWord(object + kObjectX, x + kSteps[direction].x);
+	_icpScript.setWord(object + kObjectY, y + kSteps[direction].y);
+	const uint16 touched = mapFindTouched(object);
+	_icpScript.setWord(object + kObjectX, x);
+	_icpScript.setWord(object + kObjectY, y);
+
+	const bool isNew = touched != _icpScript.getCommonWord(kCommonLastTouched);
+	_icpScript.setCommonVariable(kCommonLastTouched, touched);
+	if (isNew && touched != kNoEvent)
+		_icpScript.setCommonVariable(kCommonEvent, touched);
+	else
+		mapCheckPlace(object);
+}
+
+} // End of namespace Xentar

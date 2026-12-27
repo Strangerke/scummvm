@@ -20,6 +20,7 @@ MODULE_OBJS = \
 	text.o \
 	textbox.o \
 	vol.o \
+	walk.o \
 	xentar.o
 
 # This module can be built as a plugin

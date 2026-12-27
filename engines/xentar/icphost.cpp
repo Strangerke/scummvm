@@ -211,6 +211,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x0B:
 		mapInitObjects();
 		break;
+	case 0x0C:
+		result = mapUpdateObjects();
+		break;
 	case 0x0E:
 		mapHideObject(args[0]);
 		break;
@@ -346,6 +349,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		gameIdle();
 		break;
 	case 0x69:
+	case 0x7D:
+		mapScrollView();
+		break;
+	case 0x8C:
+		result = mainLoop();
+		break;
 	case 0x97:
 		menuDrawHighlight();
 		break;
@@ -560,6 +569,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1007:
 		// sprintf(destination, format, ...)
 		result = TextFormatter(_icpScript, args, 2).format(args[0], args[1]);
+		break;
+	case 0xFE:
+		mapStopWalk();
 		break;
 	default:
 		return false;
