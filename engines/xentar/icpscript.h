@@ -63,6 +63,7 @@ enum CommonOffset {
 	kCommonMapRight = 0x07CE,
 	kCommonMapBottom = 0x07D0,
 	kCommonGold = 0x07D2,			///< 32 bits
+	kCommonFrameDelay = 0x0800,		///< in ms, when the characters move
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message

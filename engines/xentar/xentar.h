@@ -89,6 +89,7 @@ enum MenuClick {
 
 /** Parts of the screen to draw again */
 enum DirtyFlag {
+	kDirtyMoves = 0x01,		///< objects that moved
 	kDirtyObjects = 0x02,
 	kDirtyScroll = 0x04,	///< the hero moved
 	kDirtyView = 0x08,		///< the party is somewhere else
@@ -344,6 +345,7 @@ private:
 	void mapInitObjects();
 	uint16 getSequenceTable(uint index) const;
 	void mapHideObject(uint index);
+	void mapSetObjectMode(uint index, byte mode);
 	void mapRedraw();
 	void mapPlaceParty(uint entrance);
 	void partyResetTrail();
@@ -356,6 +358,7 @@ private:
 	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
 	void screenUpdate();
+	void screenUpdateMoves();
 	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);
 

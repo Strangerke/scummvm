@@ -220,6 +220,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x10:
 		mapRedraw();
 		break;
+	case 0x11:
+		mapSetObjectMode(args[0], args[1]);
+		break;
 	case 0x15:
 		// TODO: Wait for the end of the voice
 		break;
@@ -384,6 +387,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x7E:
 		screenUpdate();
+		break;
+	case 0x7F:
+		screenUpdateMoves();
 		break;
 	case 0x80:
 		statusDrawPanel();

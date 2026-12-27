@@ -50,6 +50,8 @@ enum {
 	kObjectDirection = 8,
 	kObjectFlags = 9,		///< see ObjectFlag
 	kObjectSequence = 10,
+	kObjectMode = 11,		///< how it moves
+	kObjectCounters = 12,	///< 4 bytes, for the movement
 	kObjectState = 16,		///< 1 when it is between two tiles
 	kObjectKeys = 17		///< arrows that move it, with kObjectUseKeys
 };
@@ -245,6 +247,19 @@ void XentarEngine::mapHideObject(uint index) {
 	_icpScript.setByte(flags, _icpScript.getByte(flags) | kObjectHidden);
 }
 
+/**
+ * Change the way an object moves.
+ *
+ * ICP host function 0x11
+ */
+void XentarEngine::mapSetObjectMode(uint index, byte mode) {
+	const uint16 object = mapGetObject(index);
+	_icpScript.setByte(object + kObjectMode, mode);
+	_icpScript.setByte(object + kObjectCounters, 0);
+	_icpScript.setByte(object + kObjectCounters + 2, 0);
+	_icpScript.setByte(object + kObjectCounters + 3, 0);
+}
+
 // ICP host function 0x10
 void XentarEngine::mapRedraw() {
 	partyResetTrail();
@@ -422,6 +437,24 @@ void XentarEngine::mapDrawObject(uint16 object) {
 
 void XentarEngine::mapCopyView(uint page) {
 	getPage(page).blitFrom(_mapView, Common::Point(kMapViewX, kMapViewY));
+}
+
+/**
+ * Show the objects at their new position, and wait until the next step.
+ *
+ * ICP host function 0x7F
+ */
+void XentarEngine::screenUpdateMoves() {
+	setDirtyFlags(kDirtyMoves);
+
+	// The party is exactly on its tile
+	for (uint i = 0; i < 3; ++i) {
+		const uint16 state = mapGetObject(i) + kObjectState;
+		_icpScript.setByte(state, _icpScript.getByte(state) & ~1);
+	}
+
+	screenUpdate();
+	delay(_icpScript.getCommonWord(kCommonFrameDelay));
 }
 
 // ICP host function 0x7E. Draw the parts of the screen that have changed
