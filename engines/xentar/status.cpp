@@ -20,6 +20,7 @@
  */
 
 #include "common/str.h"
+#include "common/system.h"
 
 #include "xentar/font.h"
 #include "xentar/xentar.h"
@@ -287,6 +288,45 @@ void XentarEngine::statusDrawGold() {
 	const Common::String label = _icpScript.getString(msgGetSystem(kGoldMessage));
 	txtPutsAligned(Common::String::format("%s %10s", label.c_str(), number.c_str()), 176, 6);
 	cursorRestore();
+}
+
+/**
+ * Give gold to the player. The number on the screen goes up in several steps.
+ *
+ * ICP host function 0xD3
+ */
+void XentarEngine::goldAdd(uint amount) {
+	const uint32 kMaxGold = 99999999;
+	const uint kStepDuration = 8;
+
+	pageSelect(kPageVram);
+	uint32 start = _system->getMillis();
+	while (amount && !shouldQuit()) {
+		uint step = 1;
+		if (amount >= 10000)
+			step = 1000;
+		else if (amount >= 1000)
+			step = 100;
+		else if (amount >= 100)
+			step = 10;
+
+		uint32 gold = _icpScript.getCommonWord(kCommonGold) | ((uint32)_icpScript.getCommonWord(kCommonGold + 2) << 16);
+		gold = MIN<uint32>(gold + step, kMaxGold);
+		_icpScript.setCommonVariable(kCommonGold, gold & 0xFFFF);
+		_icpScript.setCommonVariable(kCommonGold + 2, gold >> 16);
+		statusDrawGold();
+		if (gold == kMaxGold)
+			break;
+
+		amount -= step;
+		while (_system->getMillis() - start < kStepDuration && !shouldQuit())
+			idle();
+		start = _system->getMillis();
+	}
+
+	pageSelect(kPageHidden);
+	statusDrawGold();
+	pageSelect(kPageVram);
 }
 
 /**

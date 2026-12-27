@@ -27,6 +27,7 @@
 #include "common/textconsole.h"
 
 #include "xentar/format.h"
+#include "xentar/map.h"
 #include "xentar/xentar.h"
 
 namespace Xentar {
@@ -246,6 +247,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1F:
 	case 0x20:
 	case 0x23:
+	case 0x24:
+	case 0x25:
 	case 0x27:
 		// TODO: Play a music, play it with a fade in, fade it out, and play the one of the map
 		break;
@@ -512,6 +515,18 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xCE:
 		result = txtPrintSystem(args[0]);
 		break;
+	case 0xCF:
+		result = heroIsFacing(kDirectionUp, kKeyUp);
+		break;
+	case 0xD0:
+		result = heroIsFacing(kDirectionDown, kKeyDown);
+		break;
+	case 0xD1:
+		heroStepBack();
+		break;
+	case 0xD3:
+		goldAdd(args[0]);
+		break;
 	case 0xDC:
 		strCapitalize(args[0]);
 		break;
@@ -555,6 +570,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xFF:
 		result = isDosDeviceName(args[0]);
+		break;
+	case 0x102:
+		result = heroIsFacing(kDirectionLeft);
+		break;
+	case 0x103:
+		result = heroIsFacing(kDirectionRight);
 		break;
 	case 0x106:
 		result = volOpenEntry(args[0], args[1]);

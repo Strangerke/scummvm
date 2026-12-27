@@ -50,14 +50,6 @@ enum {
 /** Arrows for each ObjectMove, 0 when it isn't a direction */
 static const byte kMoveKeys[] = { 0, 1, 2, 4, 8, 0, 0, 0, 5, 9, 6, 10, 0, 0, 0, 0 };
 
-/** Bit of the arrow = 1 << direction. kObjectDirection is twice the direction, plus the step of the picture. */
-enum {
-	kDirectionUp = 0,
-	kDirectionDown = 1,
-	kDirectionLeft = 2,
-	kDirectionRight = 3
-};
-
 static const struct {
 	int8 x;
 	int8 y;

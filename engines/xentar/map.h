@@ -61,6 +61,14 @@ enum ObjectState {
 	kStateAnimated = 0x10	///< its picture changes, even when it doesn't move
 };
 
+/** Bit of the arrow = 1 << direction. kObjectDirection is twice the direction, plus the step of the picture. */
+enum {
+	kDirectionUp = 0,
+	kDirectionDown = 1,
+	kDirectionLeft = 2,
+	kDirectionRight = 3
+};
+
 /**
  * Time that the original needs to draw the view, in ms. It limits the speed of the characters on the computers
  * of the time. Measured on a video of the original.

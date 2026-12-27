@@ -363,6 +363,8 @@ private:
 	void mapScrollView();
 	void screenUpdate();
 	void screenUpdateMoves();
+	bool heroIsFacing(byte direction, byte key = 0) const;
+	void heroStepBack();
 	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);
 
@@ -399,6 +401,7 @@ private:
 	void statusDrawBar(int x, int y, int width, int height, int length, int maxLength, byte color);
 	void statusDrawMp(uint16 member);
 	void statusDrawGold();
+	void goldAdd(uint amount);
 	void statusDrawCommands();
 	void statusDrawCommandLine(uint firstMessage, uint count);
 	bool itemHaveWithFlags(uint first, uint last, uint16 flags) const;

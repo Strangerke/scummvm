@@ -477,6 +477,23 @@ void XentarEngine::screenUpdateMoves() {
 	delay(_icpScript.getCommonWord(kCommonFrameDelay) + (_isNewView ? kWholeViewDuration : kViewDuration));
 }
 
+/**
+ * ICP host functions 0xCF, 0xD0, 0x102 and 0x103
+ *
+ * @param key arrow that is enough when the hero has just used it, or 0
+ */
+bool XentarEngine::heroIsFacing(byte direction, byte key) const {
+	const uint16 hero = mapGetObject(0);
+	return (_icpScript.getByte(hero + kObjectDirection) >> 1) == direction || (_icpScript.getByte(hero + kObjectKeys) & key);
+}
+
+// ICP host function 0xD1. The scripts use it to move the hero down, away from a place
+void XentarEngine::heroStepBack() {
+	const uint16 y = mapGetObject(0) + kObjectY;
+	_icpScript.setWord(y, _icpScript.getWord(y) + 1);
+	screenUpdateMoves();
+}
+
 // ICP host function 0x7E. Draw the parts of the screen that have changed
 void XentarEngine::screenUpdate() {
 	const uint flags = _icpScript.getCommonWord(kCommonDirtyFlags);
