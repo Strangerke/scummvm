@@ -40,6 +40,7 @@ class XentarEngine;
 /** Variables that the scripts share with the engine */
 enum CommonOffset {
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
+	kCommonLanguage = 0x0016,		///< 'E', 'J'...
 	kCommonCdVersion = 0x001A,
 	kCommonPicturePending = 0x023A,	///< byte, see XentarEngine::picShowPending()
 	kCommonSavedStart = 0x0032,		///< first variable of a saved game
@@ -85,6 +86,9 @@ enum CommonOffset {
 	kCommonAnimEnabled = 0x1490,	///< byte
 	kCommonGameLoaded = 0x1493,		///< byte, set until the map of a saved game is ready
 	kCommonAnimPaused = 0x1495,		///< byte, set on the map
+	kCommonNoFadeIn = 0x1496,		///< byte
+	kCommonMessageFlags = 0x1497,	///< byte, frames of messages already on the screen
+	kCommonNoFrame = 0x14A6,		///< byte, the frame of the screen isn't drawn
 	kCommonCodeWheelDone = 0x14A9,	///< byte, set after a right answer
 	kCommonVolQuiet = 0x14AC,		///< byte, see VolumeManager::openEntry()
 	kCommonSequenceTables = 0x14BC	///< 7 near pointers, see XentarEngine::mapInitObjects()

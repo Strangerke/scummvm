@@ -32,7 +32,7 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
 	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
-	_animSet(0), _anims(this), _lastFrame(0), _partyTrail(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _boxColor(7),
+	_animSet(0), _anims(this), _lastFrame(0), _partyTrail(), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _boxColor(7),
 	_openWindows(0), _windowFieldWidth(0), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
 	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0) {
@@ -125,6 +125,8 @@ Common::Error XentarEngine::run() {
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();
 	_hiddenPage.create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
+	_mapTiles.create(kMapViewWidth * 16, kMapViewHeight * 16, Graphics::PixelFormat::createFormatCLUT8());
+	_mapView.create(_mapTiles.w, _mapTiles.h, Graphics::PixelFormat::createFormatCLUT8());
 	for (uint i = 0; i < ARRAYSIZE(_backBuffers); ++i)
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 

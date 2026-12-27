@@ -27,10 +27,13 @@
 
 namespace Xentar {
 
-/** Part of the map on the screen, in tiles */
 enum {
-	kViewWidth = 36,
-	kViewHeight = 15
+	kTileSize = 16,
+	kTilesPerRow = 40,		///< in the picture that has the tiles
+	kTileMax = 1000,
+
+	kMapViewX = 32,			///< position of the view on the screen
+	kMapViewY = 40
 };
 
 /** Characters and objects of the map, in the memory of the scripts. The first three are the hero and the companions. */
@@ -87,7 +90,7 @@ void XentarEngine::mapLoad(uint map) {
 		mapUnpack(*stream);
 
 	_icpScript.setCommonVariable(kCommonMap, map);
-	// TODO: Forget the tiles already on the screen
+	mapResetView();
 	setDirtyFlags(kDirtyTiles | kDirty3dView);
 }
 
@@ -272,8 +275,134 @@ void XentarEngine::partyResetTrail() {
 
 // ICP host function 0x87
 void XentarEngine::mapUpdateViewEnd() {
-	_icpScript.setCommonVariable(kCommonMapViewEndX, _icpScript.getCommonWord(kCommonMapViewX) + kViewWidth);
-	_icpScript.setCommonVariable(kCommonMapViewEndY, _icpScript.getCommonWord(kCommonMapViewY) + kViewHeight);
+	_icpScript.setCommonVariable(kCommonMapViewEndX, _icpScript.getCommonWord(kCommonMapViewX) + kMapViewWidth);
+	_icpScript.setCommonVariable(kCommonMapViewEndY, _icpScript.getCommonWord(kCommonMapViewY) + kMapViewHeight);
+}
+
+// Forget the tiles already drawn, so that they all are drawn again
+void XentarEngine::mapResetView() {
+	memset(_shownTiles, 0xFF, sizeof(_shownTiles));
+}
+
+// Draw the tiles of the view that have changed. They come from the back buffer
+void XentarEngine::mapDrawTiles() {
+	const uint16 kTileMask = 0x0FFF;
+
+	const int left = _icpScript.getCommonWord(kCommonMapViewX);
+	const int top = _icpScript.getCommonWord(kCommonMapViewY);
+	const int mapWidth = _icpScript.getCommonWord(kCommonMapWidth);
+	const int width = MIN<int>(MIN<int>(kMapViewWidth, mapWidth), _icpScript.getCommonWord(kCommonMapRight) + 1 - left);
+	const int height = MIN<int>(MIN<int>(kMapViewHeight, _icpScript.getCommonWord(kCommonMapHeight)), _icpScript.getCommonWord(kCommonMapBottom) + 1 - top);
+
+	for (int y = 0; y < kMapViewHeight; ++y) {
+		for (int x = 0; x < kMapViewWidth; ++x) {
+			// Outside of the map, the first tile is used
+			uint16 tile = 0;
+			if (x < width && y < height)
+				tile = _icpScript.getWord(IcpScript::kMapStart + ((top + y) * mapWidth + left + x) * 2) & kTileMask;
+
+			if (tile == _shownTiles[y][x])
+				continue;
+			if (tile >= kTileMax)
+				error("XentarEngine::mapDrawTiles: Wrong tile %u", tile);
+
+			_shownTiles[y][x] = tile;
+			const Common::Point src(tile % kTilesPerRow * kTileSize, tile / kTilesPerRow * kTileSize);
+			_mapTiles.blitFrom(_backBuffers[_backBuffer], Common::Rect(src.x, src.y, src.x + kTileSize, src.y + kTileSize),
+				Common::Point(x * kTileSize, y * kTileSize));
+		}
+	}
+}
+
+/**
+ * Copy the tiles to the picture where the characters are drawn. The fourth bit of the colors
+ * isn't shown: it marks the pixels that are in front of the characters.
+ */
+void XentarEngine::mapPrepareView() {
+	const byte kColorMask = 7;
+
+	for (int y = 0; y < _mapTiles.h; ++y) {
+		const byte *src = (const byte *)_mapTiles.getBasePtr(0, y);
+		byte *dst = (byte *)_mapView.getBasePtr(0, y);
+		for (int x = 0; x < _mapTiles.w; ++x)
+			dst[x] = src[x] & kColorMask;
+	}
+}
+
+void XentarEngine::mapCopyView(uint page) {
+	getPage(page).blitFrom(_mapView, Common::Point(kMapViewX, kMapViewY));
+}
+
+/**
+ * Copy the view from the hidden page to the screen, in 16 frames. Each one has
+ * one line out of 8, and one group of 8 pixels out of 2.
+ */
+void XentarEngine::mapDissolveView() {
+	for (uint frame = 0; frame < 16 && !shouldQuit(); ++frame) {
+		waitVRetrace();
+
+		const int firstLine = (frame / 2) % 4 + (frame & 1) * 4;
+		const int firstColumn = ((frame & 1) ^ (frame / 8)) * 8;
+		for (int y = kMapViewY + firstLine; y < kMapViewY + _mapView.h; y += 8) {
+			for (int x = kMapViewX + firstColumn; x < kMapViewX + _mapView.w; x += 16)
+				copyArea(kPageVram, Common::Point(x, y), kPageHidden, Common::Rect(x, y, x + 8, y + 1));
+		}
+	}
+}
+
+// ICP host function 0x7E. Draw the parts of the screen that have changed
+void XentarEngine::screenUpdate() {
+	const uint flags = _icpScript.getCommonWord(kCommonDirtyFlags);
+
+	_icpScript.setCommonByte(kCommonAnimPaused, 1);
+	_anims.free();
+
+	if (flags & (0xFF & ~kDirtyStatus))
+		screenUpdateParts(flags);
+
+	// TODO: Draw the status panel, with kDirtyStatus or kDirtyScreen
+
+	if ((flags & kDirtyScreen) && !_icpScript.getCommonByte(kCommonNoFadeIn))
+		palFadeIn();
+
+	_icpScript.setCommonVariable(kCommonDirtyFlags, 0);
+	_icpScript.setCommonByte(kCommonMessageFlags, 0);
+}
+
+void XentarEngine::screenUpdateParts(uint flags) {
+	const uint kNewView = kDirtyScroll | kDirtyView | kDirtyTiles;
+
+	if (flags & kDirtyScreen) {
+		palFadeOut();
+		palSetCurrent();
+		cursorHide();
+		pageSelect(kPageVram);
+		if (!_icpScript.getCommonByte(kCommonNoFrame)) {
+			picDraw(_icpScript.getCommonWord(kCommonLanguage) == 'J' ? 0x187 : 0x182, kPaletteStore);
+			copyArea(kPageHidden, Common::Point(), kPageVram, Common::Rect(_screen->w, _screen->h));
+		}
+		cursorRestore();
+	}
+
+	// TODO: Scroll the view when the hero moves, and draw the 3D view of the dungeons
+
+	if (flags & kNewView) {
+		mapUpdateViewEnd();
+		mapDrawTiles();
+	}
+
+	mapPrepareView();
+	// TODO: Draw the characters and the objects
+
+	cursorHide();
+	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles))) {
+		mapCopyView(kPageHidden);
+		mapDissolveView();
+	} else {
+		// TODO: Without kDirtyScreen, only copy the tiles that have changed
+		mapCopyView(kPageVram);
+	}
+	cursorRestore();
 }
 
 void XentarEngine::setDirtyFlags(uint flags) {

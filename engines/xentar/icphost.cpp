@@ -382,6 +382,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x7B:
 		backbufRestoreView(args[0]);
 		break;
+	case 0x7E:
+		screenUpdate();
+		break;
 	case 0x87:
 		mapUpdateViewEnd();
 		break;

@@ -70,8 +70,12 @@ enum WindowFlag {
 
 /** Parts of the screen to draw again */
 enum DirtyFlag {
+	kDirtyObjects = 0x02,
+	kDirtyScroll = 0x04,	///< the hero moved
 	kDirtyView = 0x08,		///< the party is somewhere else
 	kDirtyTiles = 0x10,		///< another map
+	kDirtyScreen = 0x20,	///< everything, with the frame and the palette
+	kDirtyStatus = 0x40,	///< status panel
 	kDirty3dView = 0x100
 };
 
@@ -123,7 +127,9 @@ private:
 	uint32 _lastFrame;		///< last frame shown by idle()
 
 	enum {
-		kTrailSize = 11
+		kTrailSize = 11,
+		kMapViewWidth = 36,		///< part of the map on the screen, in tiles
+		kMapViewHeight = 15
 	};
 
 	/** Last positions of the hero, for the companions */
@@ -134,6 +140,9 @@ private:
 	};
 
 	TrailStep _partyTrail[kTrailSize];
+	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];	///< tiles in _mapTiles
+	Graphics::ManagedSurface _mapTiles;	///< tiles of the view, with the bit that hides the characters
+	Graphics::ManagedSurface _mapView;	///< the same without that bit, and with the characters
 
 	Common::Point _textCursor;
 	Common::Rect _textWindow;	///< see txtSetWindow()
@@ -314,6 +323,13 @@ private:
 	void mapPlaceParty(uint entrance);
 	void partyResetTrail();
 	void mapUpdateViewEnd();
+	void mapResetView();
+	void mapDrawTiles();
+	void mapPrepareView();
+	void mapCopyView(uint page);
+	void mapDissolveView();
+	void screenUpdate();
+	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);
 
 	uint saveListFiles();
