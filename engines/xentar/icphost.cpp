@@ -385,6 +385,27 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x7E:
 		screenUpdate();
 		break;
+	case 0x80:
+		statusDrawPanel();
+		break;
+	case 0x81:
+		statusDrawAttackGauge(args[0]);
+		break;
+	case 0x82:
+		statusDrawTarget(args[0]);
+		break;
+	case 0x83:
+		statusDrawTactic(args[0]);
+		break;
+	case 0x84:
+		statusDrawHp(args[0]);
+		break;
+	case 0x85:
+		statusDrawMp(args[0]);
+		break;
+	case 0x86:
+		statusDrawGold();
+		break;
 	case 0x87:
 		mapUpdateViewEnd();
 		break;

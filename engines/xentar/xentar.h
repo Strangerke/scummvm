@@ -336,6 +336,22 @@ private:
 	void screenUpdateParts(uint flags);
 	void setDirtyFlags(uint flags);
 
+	void statusSetTextColors();
+	void statusDrawPanel();
+	void statusDrawMember(uint16 member);
+	void statusDrawGaugeSize(uint16 member);
+	void statusDrawAttackGauge(uint16 member);
+	void statusDrawTarget(uint16 member);
+	void statusDrawTactic(uint16 member);
+	void statusDrawHp(uint16 member);
+	void statusDrawBar(int x, int y, int width, int height, int length, int maxLength, byte color);
+	void statusDrawMp(uint16 member);
+	void statusDrawGold();
+	void statusDrawCommands();
+	void statusDrawCommandLine(uint firstMessage, uint count);
+	bool itemHaveWithFlags(uint first, uint last, uint16 flags) const;
+	uint magicGetMenuMask() const;
+
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);
 	bool saveIsBefore(uint16 entry, bool byDate) const;

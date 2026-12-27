@@ -451,7 +451,8 @@ void XentarEngine::screenUpdate() {
 	if (flags & (0xFF & ~kDirtyStatus))
 		screenUpdateParts(flags);
 
-	// TODO: Draw the status panel, with kDirtyStatus or kDirtyScreen
+	if (flags & (kDirtyStatus | kDirtyScreen))
+		statusDrawPanel();
 
 	if ((flags & kDirtyScreen) && !_icpScript.getCommonByte(kCommonNoFadeIn))
 		palFadeIn();
