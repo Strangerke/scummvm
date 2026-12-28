@@ -28,16 +28,6 @@
 
 namespace Xentar {
 
-enum {
-	kTileSize = 16,
-	kTilesPerRow = 40,
-	kTileMax = 1000,
-	kTileMask = 0x0FFF,
-
-	kMapViewX = 32,			///< position of the view on the screen
-	kMapViewY = 40
-};
-
 /** Objects in the data of a sequence. The list ends with 0xFF. */
 enum {
 	kSequenceObjectSize = 16,

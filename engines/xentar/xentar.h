@@ -437,6 +437,9 @@ private:
 	void partySyncFighters(bool toParty);
 
 	void fightDrawEnemyBars(uint16 mask);
+	void fightHideEffects();
+	byte *fightGetTiles(uint16 variable);
+	void fightAddFighter(byte *tiles, uint16 fighter);
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);

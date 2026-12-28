@@ -713,6 +713,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		// About the value, and up to 1/8 more or 1/16 less
 		result = args[0] - args[0] / 16 + _icpScript.getRandom(args[0] / 8);
 		break;
+	case 0xE2:
+		fightHideEffects();
+		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
 		break;

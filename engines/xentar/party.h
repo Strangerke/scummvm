@@ -48,13 +48,24 @@ enum {
 /** Units of a fight: 6 enemies, the 3 members of the party, then 9 pictures drawn over them */
 enum {
 	kEnemyCount = 6,
+	kEffectCount = 9,
+	kFighterCount = kEnemyCount + kMemberCount + kEffectCount,
 	kFighterSize = 48,
 
 	kFighterFlags = 0,
+	kFighterX = 2,			///< in tiles
+	kFighterY = 3,
+	kFighterPicture = 4,
+	kFighterFirstPicture = 5,
 	kFighterIndex = 7,
 	kFighterHp = 24,
 	kFighterMp = 26,
 	kFighterMaxHp = 28
+};
+
+/** Parts of the screen to draw again during a fight */
+enum FightDirtyFlag {
+	kFightDirtyPalette = 0x8000
 };
 
 enum FighterFlag {

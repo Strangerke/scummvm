@@ -26,6 +26,17 @@
 
 namespace Xentar {
 
+/** Pictures of the map, in the back buffer */
+enum {
+	kTileSize = 16,
+	kTilesPerRow = 40,
+	kTileMax = 1000,
+	kTileMask = 0x0FFF,
+
+	kMapViewX = 32,			///< position of the view on the screen
+	kMapViewY = 40
+};
+
 /** Characters and objects of the map, in the memory of the scripts. The first three are the hero and the companions. */
 enum {
 	kObjectTable = 0x057A,
@@ -78,7 +89,8 @@ enum {
 };
 
 /** The offsets in the data of a sequence start before the data */
-static const uint16 kSequenceBase = IcpScript::kSequenceStart - 0x28;
+static const uint16 kSequenceHeaderSize = 0x28;
+static const uint16 kSequenceBase = IcpScript::kSequenceStart - kSequenceHeaderSize;
 
 } // End of namespace Xentar
 
