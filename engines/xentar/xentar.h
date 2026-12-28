@@ -277,6 +277,7 @@ private:
 	void picShowPending();
 	void sceneSetBackground(uint picture);
 	void picShowOver(uint picture);
+	void uiSetFrame(uint frame);
 	void animLoad(uint gphVolume, uint animVolume, uint entry);
 	void pageSelect(uint page);
 	void pagePush(uint page);
@@ -371,7 +372,8 @@ private:
 	void mapHideObject(uint index);
 	void mapSetObjectMode(uint index, byte mode);
 	void mapRedraw();
-	void mapPlaceParty(uint entrance);
+	void mapPlaceParty(uint entrance, bool keepPosition = false);
+	void mapCopyTiles(const Common::Rect &src, uint x, uint y);
 	void partyResetTrail();
 	void mapUpdateViewEnd();
 	void mapResetView();

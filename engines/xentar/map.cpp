@@ -243,17 +243,21 @@ void XentarEngine::mapRedraw() {
 /**
  * Put the party on an entrance of the map.
  *
- * ICP host function 0x0F
+ * ICP host functions 0x0F, and 0x13 when the script has already set the position
+ *
+ * @param keepPosition only use the limits of the entrance
  */
-void XentarEngine::mapPlaceParty(uint entrance) {
+void XentarEngine::mapPlaceParty(uint entrance, bool keepPosition) {
 	const uint16 src = getSequenceTable(5) + entrance * kEntranceSize;
 	const uint16 hero = mapGetObject(0);
 
-	_icpScript.setCommonVariable(kCommonMapViewX, _icpScript.getWord(src));
-	_icpScript.setCommonVariable(kCommonMapViewY, _icpScript.getWord(src + 2));
-	_icpScript.setWord(hero + kObjectX, _icpScript.getWord(src + kEntranceX) + _icpScript.getCommonWord(kCommonEntranceShiftX));
-	_icpScript.setWord(hero + kObjectY, _icpScript.getWord(src + kEntranceY) + _icpScript.getCommonWord(kCommonEntranceShiftY));
-	_icpScript.setByte(hero + kObjectDirection, _icpScript.getByte(src + kEntranceDirection));
+	if (!keepPosition) {
+		_icpScript.setCommonVariable(kCommonMapViewX, _icpScript.getWord(src));
+		_icpScript.setCommonVariable(kCommonMapViewY, _icpScript.getWord(src + 2));
+		_icpScript.setWord(hero + kObjectX, _icpScript.getWord(src + kEntranceX) + _icpScript.getCommonWord(kCommonEntranceShiftX));
+		_icpScript.setWord(hero + kObjectY, _icpScript.getWord(src + kEntranceY) + _icpScript.getCommonWord(kCommonEntranceShiftY));
+		_icpScript.setByte(hero + kObjectDirection, _icpScript.getByte(src + kEntranceDirection));
+	}
 
 	for (uint i = 0; i < 3; ++i) {
 		const uint16 object = mapGetObject(i);
@@ -568,6 +572,24 @@ void XentarEngine::screenUpdateParts(uint flags) {
 
 void XentarEngine::setDirtyFlags(uint flags) {
 	_icpScript.setCommonVariable(kCommonDirtyFlags, _icpScript.getCommonWord(kCommonDirtyFlags) | flags);
+}
+
+/**
+ * Copy a part of the map to another place, for example to open a door.
+ *
+ * ICP host function 0x14
+ */
+void XentarEngine::mapCopyTiles(const Common::Rect &src, uint x, uint y) {
+	const uint mapWidth = _icpScript.getCommonWord(kCommonMapWidth);
+
+	for (int row = 0; row < src.height(); ++row) {
+		const uint16 from = IcpScript::kMapStart + ((src.top + row) * mapWidth + src.left) * 2;
+		const uint16 to = IcpScript::kMapStart + ((y + row) * mapWidth + x) * 2;
+		for (int i = 0; i < src.width(); ++i)
+			_icpScript.setWord(to + i * 2, _icpScript.getWord(from + i * 2));
+	}
+
+	setDirtyFlags(kDirtyMoves);
 }
 
 } // End of namespace Xentar

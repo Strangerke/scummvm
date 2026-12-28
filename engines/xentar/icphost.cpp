@@ -228,6 +228,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x11:
 		mapSetObjectMode(args[0], args[1]);
 		break;
+	case 0x13:
+		mapPlaceParty(args[0], true);
+		break;
+	case 0x14:
+		mapCopyTiles(Common::Rect(args[0], args[1], args[2] + 1, args[3] + 1), args[4], args[5]);
+		break;
 	case 0x15:
 	case 0x17:
 		// TODO: Wait for the end of the voice, or of the sound effect
@@ -346,6 +352,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x55:
 		mapLoad(args[0]);
+		break;
+	case 0x57:
+		uiSetFrame(args[0]);
 		break;
 	case 0x58:
 		result = textLoadForScript(args[0]);

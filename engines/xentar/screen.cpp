@@ -844,4 +844,25 @@ void XentarEngine::logoShow(uint duration) {
 	// TODO: Fade the music out
 }
 
+/**
+ * Prepare the frame of the fights, in the second back buffer. It depends on the place.
+ *
+ * ICP host function 0x57
+ *
+ * @param frame	from 1 to 6
+ */
+void XentarEngine::uiSetFrame(uint frame) {
+	const uint kFrameCount = 6;
+	const uint kFirstPicture = 0x175;
+
+	const uint index = (frame >= 1 && frame <= kFrameCount) ? frame - 1 : 0;
+	if (_icpScript.getCommonWord(kCommonFrame) == index)
+		return;
+
+	_icpScript.setCommonVariable(kCommonFrame, index);
+	pagePush(kPageBack2);
+	picDraw(kFirstPicture + index, kPaletteStore);
+	pagePop();
+}
+
 } // End of namespace Xentar

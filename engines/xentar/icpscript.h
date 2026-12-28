@@ -103,6 +103,7 @@ enum CommonOffset {
 	kCommonPortrait = 0x1356,		///< of the next messages, 0 when there is none
 	kCommonSaveList = 0x1362,		///< near pointer, see XentarEngine::saveListFiles()
 	kCommonMap = 0x136A,
+	kCommonFrame = 0x136C,			///< see XentarEngine::uiSetFrame()
 	kCommonSequence = 0x136E,
 	kCommonEntranceShiftX = 0x1390,	///< added to the position of the entrance, see XentarEngine::mapPlaceParty()
 	kCommonEntranceShiftY = 0x1392,
