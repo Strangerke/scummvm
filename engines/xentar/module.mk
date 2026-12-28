@@ -3,6 +3,7 @@ MODULE := engines/xentar
 MODULE_OBJS = \
 	anim.o \
 	commonvars.o \
+	fight.o \
 	font.o \
 	fontdata.o \
 	format.o \

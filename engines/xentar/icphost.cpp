@@ -565,6 +565,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		// TODO: The other languages have another format
 		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), Common::String::format("%u", args[0]));
 		break;
+	case 0x9F:
+		fightDrawEnemyBars(args[0]);
+		break;
 	case 0xA2:
 		itemUseOne(args[0]);
 		break;
@@ -690,6 +693,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xD9:
 		result = partyChooseMember(args[0]);
+		break;
+	case 0xDA:
+		partySyncFighters(args[0] != 0);
 		break;
 	case 0xDC:
 		strCapitalize(args[0]);

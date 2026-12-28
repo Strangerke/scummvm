@@ -1,0 +1,80 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef XENTAR_PARTY_H
+#define XENTAR_PARTY_H
+
+#include "xentar/icpscript.h"
+
+namespace Xentar {
+
+/** Members of the party, in the memory of the scripts */
+enum {
+	kPartyTable = 0x0442,
+	kMemberSize = 56,
+	kMemberCount = 3,
+
+	kMemberMaxHp = 4,
+	kMemberHp = 6,
+	kMemberMaxMp = 8,
+	kMemberMp = 10,
+	kMemberY = 12,
+	kMemberFlags = 14,
+	kMemberGaugeLevel = 17,
+	kMemberGauge = 18,		///< size of the attack gauge, from 1 to 8
+	kMemberTactic = 19,
+	kMemberTarget = 20,		///< which enemy is attacked
+	kMemberName = 40
+};
+
+/** Units of a fight: 6 enemies, the 3 members of the party, then 9 pictures drawn over them */
+enum {
+	kEnemyCount = 6,
+	kFighterSize = 48,
+
+	kFighterFlags = 0,
+	kFighterIndex = 7,
+	kFighterHp = 24,
+	kFighterMp = 26,
+	kFighterMaxHp = 28
+};
+
+enum FighterFlag {
+	kFighterDying = 0x1000,
+	kFighterAbsent = 0x2000,
+	kFighterDead = 0x4000,
+	kFighterUnused = 0x8000,
+	kFighterGone = kFighterAbsent | kFighterDead | kFighterUnused
+};
+
+enum MemberFlag {
+	kMemberMagic = 0x04,	///< fights with magic only
+	kMemberPresent = 0x80
+};
+
+/** @return a near pointer to a member of the party */
+static inline uint16 getMember(uint index) {
+	return IcpScript::getCommonPointer(kPartyTable) + index * kMemberSize;
+}
+
+} // End of namespace Xentar
+
+#endif

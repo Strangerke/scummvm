@@ -416,6 +416,7 @@ private:
 	void statusDrawTactic(uint16 member);
 	void statusDrawHp(uint16 member);
 	void statusDrawBar(int x, int y, int width, int height, int length, int maxLength, byte color);
+	void statusDrawScaledBar(int x, int y, int width, int length, int maxLength, byte color, byte halfColor, byte noneColor, int height);
 	void statusDrawMp(uint16 member);
 	void statusDrawGold();
 	void goldAdd(uint amount);
@@ -433,6 +434,9 @@ private:
 	bool itemHaveSpecial() const;
 	void itemUseOne(uint item);
 	uint partyGetMembers(bool hurtOnly) const;
+	void partySyncFighters(bool toParty);
+
+	void fightDrawEnemyBars(uint16 mask);
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);

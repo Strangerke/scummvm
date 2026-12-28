@@ -23,33 +23,10 @@
 #include "common/system.h"
 
 #include "xentar/font.h"
+#include "xentar/party.h"
 #include "xentar/xentar.h"
 
 namespace Xentar {
-
-/** Members of the party, in the memory of the scripts */
-enum {
-	kPartyTable = 0x0442,
-	kMemberSize = 56,
-	kMemberCount = 3,
-
-	kMemberMaxHp = 4,
-	kMemberHp = 6,
-	kMemberMaxMp = 8,
-	kMemberMp = 10,
-	kMemberY = 12,
-	kMemberFlags = 14,
-	kMemberGaugeLevel = 17,
-	kMemberGauge = 18,		///< size of the attack gauge, from 1 to 8
-	kMemberTactic = 19,
-	kMemberTarget = 20,		///< which enemy is attacked
-	kMemberName = 40
-};
-
-enum MemberFlag {
-	kMemberMagic = 0x04,	///< fights with magic only
-	kMemberPresent = 0x80
-};
 
 /** Commands under the map. In the mask of the enabled ones, the areas of kCommonAreaRects come first. */
 enum StatusCommand {
@@ -68,11 +45,6 @@ enum {
 	kGaugeColor = 6,
 	kEmptyColor = 2	
 };
-
-/** @return a near pointer to a member of the party */
-static uint16 getMember(uint index) {
-	return IcpScript::getCommonPointer(kPartyTable) + index * kMemberSize;
-}
 
 /** @return the last 3 digits of a number, as the original doesn't show the others */
 static Common::String formatPoints(uint16 value) {
@@ -237,6 +209,19 @@ void XentarEngine::statusDrawBar(int x, int y, int width, int height, int length
 	boxFillRect(x + maxLength, y, width - maxLength, height, 0);
 }
 
+// A bar that is too long is drawn at half its size, with another color
+void XentarEngine::statusDrawScaledBar(int x, int y, int width, int length, int maxLength, byte color, byte halfColor, byte noneColor, int height) {
+	if (maxLength > width) {
+		length = (length + 1) >> 1;
+		maxLength = MIN((maxLength + 1) >> 1, width);
+		color = halfColor;
+	}
+	length = MIN(length, maxLength);
+
+	boxFillRect(x, y, length, height, color);
+	boxFillRect(x + length, y, maxLength - length, height, length ? (byte)kEmptyColor : noneColor);
+}
+
 // ICP host function 0x85.
 // Only the member who fights with magic has MP
 void XentarEngine::statusDrawMp(uint16 member) {
@@ -255,19 +240,7 @@ void XentarEngine::statusDrawMp(uint16 member) {
 	_textCursor = Common::Point(112, _icpScript.getWord(member + kMemberY));
 	txtPuts("MP:" + formatPoints(mp) + "/" + formatPoints(maxMp));
 
-	// A bar that is too long is drawn at half its size, with another color
-	int length = mp >> 2;
-	int maxLength = maxMp >> 2;
-	byte color = 15;
-	if (maxLength > kBarWidth) {
-		length = (length + 1) >> 1;
-		maxLength = MIN((maxLength + 1) >> 1, kBarWidth);
-		color = 7;
-	}
-	length = MIN(length, maxLength);
-
-	boxFillRect(200, 340, length, 14, color);
-	boxFillRect(200 + length, 340, maxLength - length, 14, kEmptyColor);
+	statusDrawScaledBar(200, 340, kBarWidth, mp >> 2, maxMp >> 2, 15, 7, kEmptyColor, 14);
 	cursorRestore();
 }
 
@@ -474,9 +447,6 @@ void XentarEngine::itemUseOne(uint item) {
  * @return a bit for each member
  */
 uint XentarEngine::partyGetMembers(bool hurtOnly) const {
-	const uint kFighterSize = 48;
-	const uint16 kFighterAbsent = 0x2000;
-
 	const uint16 fighters = _icpScript.getCommonWord(kCommonFighters);
 	uint result = 0;
 	for (uint i = 0; i < kMemberCount; ++i) {
@@ -484,7 +454,7 @@ uint XentarEngine::partyGetMembers(bool hurtOnly) const {
 			continue;
 		if (i == 2 && !_icpScript.getCommonByte(kCommonSecondCompanion))
 			continue;
-		if (_icpScript.getCommonByte(kCommonNoFadeIn) && (_icpScript.getWord(fighters + i * kFighterSize) & kFighterAbsent))
+		if (_icpScript.getCommonByte(kCommonNoFadeIn) && (_icpScript.getWord(fighters + i * kFighterSize + kFighterFlags) & kFighterAbsent))
 			continue;
 
 		const uint16 member = getMember(i);
@@ -493,6 +463,23 @@ uint XentarEngine::partyGetMembers(bool hurtOnly) const {
 	}
 
 	return result;
+}
+
+// ICP host function 0xDA
+// Copy the HP and MP of the fighters to the party, or the other way around when a fight starts.
+void XentarEngine::partySyncFighters(bool toParty) {
+	const uint16 fighters = _icpScript.getCommonWord(kCommonFighters);
+	for (uint i = 0; i < kMemberCount; ++i) {
+		const uint16 member = getMember(i);
+		const uint16 fighter = fighters + i * kFighterSize;
+		if (toParty) {
+			_icpScript.setWord(member + kMemberHp, _icpScript.getWord(fighter + kFighterHp));
+			_icpScript.setWord(member + kMemberMp, _icpScript.getWord(fighter + kFighterMp));
+		} else {
+			_icpScript.setWord(fighter + kFighterHp, _icpScript.getWord(member + kMemberHp));
+			_icpScript.setWord(fighter + kFighterMp, _icpScript.getWord(member + kMemberMp));
+		}
+	}
 }
 
 /** Draw the commands under the members of the party, and find which ones can be used. */

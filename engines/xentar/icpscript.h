@@ -111,7 +111,8 @@ enum CommonOffset {
 	kCommonDrawPage = 0x139C,		///< see XentarEngine::pageSelect()
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
-	kCommonFighters = 0x13B4,		///< near pointer to the fighters, the party first
+	kCommonEnemies = 0x13B2,		///< near pointer to all the units of a fight, the enemies first
+	kCommonFighters = 0x13B4,		///< the same, from the party
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,
