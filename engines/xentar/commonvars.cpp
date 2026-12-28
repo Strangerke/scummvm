@@ -187,6 +187,11 @@ void IcpScript::initCommonVariables() {
 	WRITE_LE_UINT16(common + 0x1456, kDataSegment);
 }
 
+void IcpScript::setString(uint16 offset, const Common::String &text) {
+	for (uint i = 0; i <= text.size(); ++i)
+		setByte(offset + i, text.c_str()[i]);
+}
+
 void IcpScript::setCommonVariable(uint16 offset, uint16 value) {
 	WRITE_LE_UINT16(_data + kCommonStart + offset, value);
 }

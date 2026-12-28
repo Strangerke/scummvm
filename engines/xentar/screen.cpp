@@ -216,6 +216,29 @@ void XentarEngine::sceneSetBackground(uint picture) {
 	cursorRestore();
 }
 
+/**
+ * Replace a part of the scene by a picture. It's drawn in the back buffer first, so it appears at once.
+ *
+ * ICP host function 0x8B
+ */
+void XentarEngine::picShowOver(uint picture) {
+	pageSelect(kPageBack);
+
+	// The position of the picture gives the part of the back buffer to keep
+	_gphHeaderOnly = true;
+	picDraw(picture, kPaletteStore);
+	_gphHeaderOnly = false;
+	const uint16 view = backbufSaveView();
+
+	picDraw(picture, kPaletteStore);
+	waitVRetrace();
+	const Common::Rect &rect = _gph.getRect();
+	copyArea(kPageVram, Common::Point(rect.left, rect.top), kPageBack, rect);
+
+	backbufRestoreView(view);
+	pageSelect(kPageVram);
+}
+
 // ICP host function 0x5F. Draw the frame of the screen again, when a script asked for it
 void XentarEngine::picShowPending() {
 	if (!_icpScript.getCommonByte(kCommonPicturePending))
@@ -260,13 +283,31 @@ void XentarEngine::palSetCurrent() {
 }
 
 /**
+ * Get the palette of a script, for a fade.
+ *
+ * @param argument near pointer to a packed palette, or a solid color, from 0 to 7
+ */
+void XentarEngine::palGetArgument(uint16 argument, byte *palette) const {
+	// The original also has a value for the end of the last fade, but no script uses it
+	for (uint i = 0; i < kPaletteColors; ++i) {
+		if (argument <= 7) {
+			palette[i * 2] = ((argument & 2) ? 0xF0 : 0) | ((argument & 1) ? 0x0F : 0);
+			palette[i * 2 + 1] = (argument & 4) ? 0x0F : 0;
+		} else {
+			palette[i * 2] = _icpScript.getByte(argument + i * 2);
+			palette[i * 2 + 1] = _icpScript.getByte(argument + i * 2 + 1);
+		}
+	}
+}
+
+/**
  * Fade between two packed palettes.
  *
  * @param step	change of the 6-bit components at each step
  * @param delay	additional wait per frame, in quarters of a millisecond
  */
 void XentarEngine::palFade(const byte *to, const byte *from, uint step, uint delay) {
-	// TODO: The two other fade modes, and the solid colors and current palette as arguments
+	// TODO: The two other fade modes
 	byte target[kUnpackedPaletteSize], palette[kUnpackedPaletteSize];
 	unpackPalette(to, target);
 	unpackPalette(from, palette);
@@ -341,6 +382,7 @@ void XentarEngine::pageSelect(uint page) {
 	else
 		_vramPage = page;
 	_drawPage = page;
+	_icpScript.setCommonVariable(kCommonDrawPage, page);
 }
 
 // ICP host function 0xAA. Select a page until the next pagePop()
@@ -401,6 +443,67 @@ void XentarEngine::screenClear() {
 // ICP host function 0x75
 void XentarEngine::backbufClear() {
 	_backBuffers[_backBuffer].clear(0);
+}
+
+/**
+ * Keep the content of the back buffer, while a script uses it for something else.
+ *
+ * ICP host function 0xF8
+ */
+void XentarEngine::backbufSwapOut() {
+	_swappedBuffer.copyFrom(_backBuffers[_backBuffer]);
+}
+
+// ICP host function 0xF9
+void XentarEngine::backbufSwapIn() {
+	if (_swappedBuffer.empty())
+		return;
+
+	_backBuffers[_backBuffer].blitFrom(_swappedBuffer);
+	_swappedBuffer.free();
+}
+
+/**
+ * Show the VRAM from another place than the start of the screen, to shake the picture.
+ * It has the screen, then the hidden page, then a small part that isn't used.
+ *
+ * ICP host function 0xF5
+ *
+ * @param offset in bytes. The ones after kLastOffset are negative: the picture moves down or to the right
+ */
+void XentarEngine::screenShowFrom(uint16 offset) {
+	const uint kLastOffset = 0x8300;
+	const uint kLineBytes = 80;
+	const uint kPageBytes = kLineBytes * 400;
+
+	if (offset) {
+		// Lines before the start of the screen. The remaining bytes only move the picture when there are none
+		const uint linesBefore = (offset > kLastOffset) ? (0x10000 - offset) / kLineBytes : 0;
+
+		Graphics::ManagedSurface view(_screen->w, _screen->h, _screen->format);
+		for (int y = 0; y < view.h; ++y) {
+			uint16 src = offset + y * kLineBytes;
+			if (linesBefore && y >= (int)linesBefore)
+				src = (y - linesBefore) * kLineBytes;
+
+			for (uint x = 0; x < kLineBytes; ++x, ++src) {
+				if (src >= kPageBytes * 2)
+					continue;
+
+				const Graphics::ManagedSurface &page = (src < kPageBytes) ? *_screen : _hiddenPage;
+				const uint pos = src % kPageBytes;
+				memcpy(view.getBasePtr(x * 8, y), page.getBasePtr(pos % kLineBytes * 8, pos / kLineBytes), 8);
+			}
+		}
+
+		_system->copyRectToScreen(view.getPixels(), view.pitch, 0, 0, view.w, view.h);
+	} else {
+		_screen->makeAllDirty();
+	}
+
+	// The original waits for the current frame, and for the first one with the new place
+	waitVRetrace();
+	waitVRetrace();
 }
 
 /**

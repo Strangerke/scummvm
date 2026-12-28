@@ -290,6 +290,16 @@ void XentarEngine::statusDrawGold() {
 	cursorRestore();
 }
 
+/** @return the amount to add or remove at once, to show the number changing */
+static uint getGoldStep(uint amount) {
+	if (amount >= 10000)
+		return 1000;
+	if (amount >= 1000)
+		return 100;
+
+	return amount >= 100 ? 10 : 1;
+}
+
 /**
  * Give gold to the player. The number on the screen goes up in several steps.
  *
@@ -302,14 +312,7 @@ void XentarEngine::goldAdd(uint amount) {
 	pageSelect(kPageVram);
 	uint32 start = _system->getMillis();
 	while (amount && !shouldQuit()) {
-		uint step = 1;
-		if (amount >= 10000)
-			step = 1000;
-		else if (amount >= 1000)
-			step = 100;
-		else if (amount >= 100)
-			step = 10;
-
+		const uint step = getGoldStep(amount);
 		uint32 gold = _icpScript.getCommonWord(kCommonGold) | ((uint32)_icpScript.getCommonWord(kCommonGold + 2) << 16);
 		gold = MIN<uint32>(gold + step, kMaxGold);
 		_icpScript.setCommonVariable(kCommonGold, gold & 0xFFFF);
@@ -327,6 +330,89 @@ void XentarEngine::goldAdd(uint amount) {
 	pageSelect(kPageHidden);
 	statusDrawGold();
 	pageSelect(kPageVram);
+}
+
+// ICP host function 0xD4
+void XentarEngine::goldSub(uint amount) {
+	pageSelect(kPageVram);
+	while (amount) {
+		const uint step = getGoldStep(amount);
+		uint32 gold = _icpScript.getCommonWord(kCommonGold) | ((uint32)_icpScript.getCommonWord(kCommonGold + 2) << 16);
+		gold -= step;
+		_icpScript.setCommonVariable(kCommonGold, gold & 0xFFFF);
+		_icpScript.setCommonVariable(kCommonGold + 2, gold >> 16);
+		statusDrawGold();
+		if (!gold)
+			break;
+
+		amount -= step;
+	}
+}
+
+// ICP host function 0xD6
+void XentarEngine::partyHealAll() {
+	for (uint i = 0; i < kMemberCount; ++i) {
+		const uint16 member = getMember(i);
+		_icpScript.setWord(member + kMemberHp, _icpScript.getWord(member + kMemberMaxHp));
+		_icpScript.setWord(member + kMemberMp, _icpScript.getWord(member + kMemberMaxMp));
+	}
+
+	setDirtyFlags(kDirtyStatus);
+}
+
+/**
+ * Let the player choose a member of the party, unless the hero is alone.
+ *
+ * ICP host function 0xD9
+ *
+ * @param enabled mask of the members, with 8 for all of them
+ * @return the member, or -1 when the player cancels
+ */
+int XentarEngine::partyChooseMember(uint16 enabled) {
+	const uint kFirstMessage = 0x1644;
+
+	if (!_icpScript.getCommonByte(kCommonFirstCompanion))
+		return 0;
+
+	uint last = kFirstMessage + 1;
+	if (_icpScript.getCommonByte(kCommonSecondCompanion))
+		last = kFirstMessage + 2;
+	if (enabled & 8)
+		last = kFirstMessage + 3;
+
+	return menuChoose(kFirstMessage, last, 1, enabled, -1);
+}
+
+// ICP host function 0x8D
+void XentarEngine::memberChooseGauge(uint16 member) {
+	const int level = menuChooseColumn(0x1590, 8);
+	if (level < 0)
+		return;
+
+	_icpScript.setByte(member + kMemberGauge, level + 1);
+	if (!_icpScript.getCommonByte(kCommonNoFadeIn))
+		_icpScript.setByte(member + kMemberGaugeLevel, level + 1);
+	setDirtyFlags(kDirtyStatus);
+}
+
+// ICP host function 0x8E
+void XentarEngine::memberChooseTactic(uint16 member) {
+	const int tactic = menuChoose(0x1586, 0x158B, 1, 0xFFFF, _icpScript.getByte(member + kMemberTactic));
+	if (tactic < 0)
+		return;
+
+	_icpScript.setByte(member + kMemberTactic, tactic);
+	setDirtyFlags(kDirtyStatus);
+}
+
+// ICP host function 0x8F. The first line of the menu is its title
+void XentarEngine::memberChooseTarget(uint16 member) {
+	const int target = menuChoose(0x159A, 0x159D, 1, 0xFFFE, _icpScript.getByte(member + kMemberTarget) + 1);
+	if (target < 1)
+		return;
+
+	_icpScript.setByte(member + kMemberTarget, target - 1);
+	setDirtyFlags(kDirtyStatus);
 }
 
 /**
@@ -360,6 +446,62 @@ uint XentarEngine::magicGetMenuMask() const {
 	return mask;
 }
 
+// ICP host function 0xDD. Look for an item that can be used at this place
+bool XentarEngine::itemHaveUsable() const {
+	return itemHaveWithFlags(0x70, 0x80, _icpScript.getCommonWord(kCommonUsableItemFlag));
+}
+
+// ICP host function 0xDE
+bool XentarEngine::itemHaveSpecial() const {
+	return _icpScript.getCommonWord(kCommonSpecialItems) || _icpScript.getCommonWord(kCommonSpecialItems + 2);
+}
+
+// ICP host function 0xA2. The panel is drawn again after the last one
+void XentarEngine::itemUseOne(uint item) {
+	const byte count = _icpScript.getCommonByte(kCommonItemCounts + item);
+	if (!count)
+		return;
+
+	_icpScript.setCommonByte(kCommonItemCounts + item, count - 1);
+	if (count > 1)
+		return;
+
+	if (_icpScript.getCommonByte(kCommonNoFadeIn))
+		_icpScript.setCommonVariable(kCommonFightDirtyFlags, _icpScript.getCommonWord(kCommonFightDirtyFlags) | 0x80);
+	else
+		setDirtyFlags(kDirtyStatus);
+}
+
+/**
+ * Get the members of the party.
+ *
+ * ICP host function 0xD7
+ *
+ * @param hurtOnly only the ones who don't have all their HP
+ * @return a bit for each member
+ */
+uint XentarEngine::partyGetMembers(bool hurtOnly) const {
+	const uint kFighterSize = 48;
+	const uint16 kFighterAbsent = 0x2000;
+
+	const uint16 fighters = _icpScript.getCommonWord(kCommonFighters);
+	uint result = 0;
+	for (uint i = 0; i < kMemberCount; ++i) {
+		if (i == 1 && !_icpScript.getCommonByte(kCommonFirstCompanion))
+			continue;
+		if (i == 2 && !_icpScript.getCommonByte(kCommonSecondCompanion))
+			continue;
+		if (_icpScript.getCommonByte(kCommonNoFadeIn) && (_icpScript.getWord(fighters + i * kFighterSize) & kFighterAbsent))
+			continue;
+
+		const uint16 member = getMember(i);
+		if (!hurtOnly || (int16)_icpScript.getWord(member + kMemberHp) < (int16)_icpScript.getWord(member + kMemberMaxHp))
+			result |= 1 << i;
+	}
+
+	return result;
+}
+
 /** Draw the commands under the members of the party, and find which ones can be used. */
 void XentarEngine::statusDrawCommands() {
 	const uint kFirstCommand = 0x1522;
@@ -372,8 +514,7 @@ void XentarEngine::statusDrawCommands() {
 		mask |= 0x70;
 	if (_icpScript.getByte(getMember(2) + kMemberFlags) & kMemberPresent)
 		mask |= 0x80;
-	if (itemHaveWithFlags(0x70, 0x80, _icpScript.getCommonWord(kCommonUsableItemFlag)) ||
-			_icpScript.getCommonWord(kCommonSpecialItems) || _icpScript.getCommonWord(kCommonSpecialItems + 2))
+	if (itemHaveUsable() || itemHaveSpecial())
 		mask |= kCommandItems;
 	if (magicGetMenuMask())
 		mask |= kCommandMagic;

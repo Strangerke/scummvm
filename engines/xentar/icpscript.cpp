@@ -25,6 +25,7 @@
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 
 #include "xentar/icpscript.h"
@@ -617,6 +618,19 @@ void IcpScript::opLine() {
 	_context.includeIndex = fetchByte();
 	_context.line = fetchUint16();
 	_linePending = true;
+	updateClocks();
+}
+
+/**
+ * Update the counters that the scripts read to wait. In the original, it's done
+ * by the timer interrupt.
+ */
+void IcpScript::updateClocks() {
+	const uint32 clock = (uint32)((uint64)g_system->getMillis() * 1024 / 1000);
+
+	setCommonVariable(kCommonClock64, clock / 16);
+	setCommonVariable(kCommonClock256, clock / 4);
+	setCommonVariable(kCommonClock1024, clock);
 }
 
 /**

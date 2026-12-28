@@ -46,6 +46,7 @@ enum {
 enum {
 	kSaveHeaderSize = 16,
 	kSaveHeaderVersion = 2,
+	kSaveHeaderSum = 3,
 	kSaveHeaderKey = 4,
 	kSaveHeaderDataSize = 6,
 	kSaveHeaderChecksum = 8,
@@ -152,6 +153,123 @@ uint XentarEngine::saveCheckHeader(uint16 segment) {
 	_icpScript.setCommonVariable(kCommonObjectsEnd, objectsEnd);
 
 	return 0;
+}
+
+/**
+ * Prepare a saved game: copy the variables after the header, and encrypt them.
+ *
+ * ICP host function 0x5D
+ *
+ * @param segment	block given by farAlloc()
+ */
+void XentarEngine::saveWriteHeader(uint16 segment) {
+	const byte kVersion = 1;
+
+	Common::Array<byte> *block = getFarBlock(segment);
+	const uint size = _icpScript.getCommonWord(kCommonSavedSize);
+	if (!block || block->size() < kSaveHeaderSize + size)
+		error("XentarEngine::saveWriteHeader: Wrong block %u", segment);
+
+	byte *header = block->data();
+	const uint16 key = 0x4879 + _icpScript.getCommonWord(kCommonClock64);
+	memset(header, 0, kSaveHeaderSize);
+	header[0] = 'K';
+	header[1] = 'X';
+	header[kSaveHeaderVersion] = kVersion;
+	WRITE_LE_UINT16(header + kSaveHeaderKey, key);
+	WRITE_LE_UINT16(header + kSaveHeaderDataSize, size);
+	header[kSaveHeaderMap] = _icpScript.getCommonByte(kCommonMap);
+
+	byte *data = header + kSaveHeaderSize;
+	byte xorKey = key & 0xFF;
+	byte addKey = key >> 8;
+	byte sum = 0;
+	byte xorSum = 0;
+	for (uint i = 0; i < size; ++i) {
+		const byte value = _icpScript.getCommonByte(kCommonSavedStart + i);
+		sum += value;
+		xorSum ^= value;
+		data[i] = (value ^ xorKey) + addKey;
+		xorKey += addKey + 0x49;
+		addKey ^= xorKey ^ 0xC5;
+	}
+	header[kSaveHeaderChecksum] = sum;
+	header[kSaveHeaderChecksum + 1] = xorSum;
+
+	// The sum of the bytes of the header is 0
+	byte headerSum = 0;
+	for (uint i = 0; i < kSaveHeaderSize; ++i)
+		headerSum += header[i];
+	header[kSaveHeaderSum] = -headerSum;
+}
+
+/**
+ * Save a block given by farAlloc() in the ScummVM saves directory.
+ *
+ * Unlike the original, only the names from KOX00 to KOX99 are accepted, because
+ * ScummVM gives a number to each saved game.
+ *
+ * ICP host function 0xE9
+ *
+ * @return the number of bytes written, 0 when it fails
+ */
+uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size) {
+	const Common::String fileName = getSaveFileName(name);
+	if (!fileName.matchString(kSavePattern, true)) {
+		warning("XentarEngine::saveFile: %s isn't a name from KOX00.REC to KOX99.REC", name.c_str());
+		return 0;
+	}
+
+	const Common::Array<byte> *block = getFarBlock(segment);
+	if (!block || offset > block->size() || size > block->size() - offset)
+		error("XentarEngine::saveFile: Can't save %u bytes in %s", size, name.c_str());
+
+	// The files of the original aren't compressed
+	Common::ScopedPtr<Common::OutSaveFile> file(_system->getSavefileManager()->openForSaving(fileName, false));
+	if (!file)
+		return 0;
+
+	const uint32 written = file->write(block->data() + offset, size);
+	file->finalize();
+	return file->err() ? 0 : written;
+}
+
+/**
+ * Delete a saved game.
+ *
+ * ICP host function 0x60
+ *
+ * @return 0, or the DOS error 2 when the file doesn't exist
+ */
+uint XentarEngine::saveDelete(const Common::String &name) {
+	const uint kFileNotFound = 2;
+	const Common::String fileName = getSaveFileName(name);
+
+	// Only the saved games can be deleted
+	if (!fileName.matchString(kSavePattern, true) || !_system->getSavefileManager()->removeSavefile(fileName))
+		return kFileNotFound;
+	return 0;
+}
+
+/** @return the first name, from KOX01 to KOX99, that no saved game has, or an empty string */
+Common::String XentarEngine::saveGetFreeName() const {
+	for (uint i = 1; i <= kSaveListMax; ++i) {
+		const Common::String name = Common::String::format("KOX%02u", i);
+		if (!fileExists(name + ".REC"))
+			return name;
+	}
+	return Common::String();
+}
+
+bool XentarEngine::isSaveName(const Common::String &name) {
+	return name.hasSuffixIgnoreCase(".REC");
+}
+
+/** Get the name of a file in the ScummVM saves directory, from the name that the scripts use */
+Common::String XentarEngine::getSaveFileName(const Common::String &name) {
+	Common::String fileName(name);
+	fileName.toLowercase();
+	return fileName;
 }
 
 /** @return true when the first of the two entries goes before the second one, in ascending order */

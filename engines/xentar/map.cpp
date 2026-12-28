@@ -514,6 +514,15 @@ void XentarEngine::screenUpdate() {
 	_icpScript.setCommonByte(kCommonMessageFlags, 0);
 }
 
+/**
+ * Show the part of the hidden page where the map is.
+ *
+ * ICP host function 0x9C
+ */
+void XentarEngine::mapDissolveView() {
+	screenDissolve(Common::Rect(kMapViewX, kMapViewY, kMapViewX + _mapView.w, kMapViewY + _mapView.h));
+}
+
 void XentarEngine::screenUpdateParts(uint flags) {
 	const uint kNewView = kDirtyScroll | kDirtyView | kDirtyTiles;
 
@@ -549,7 +558,7 @@ void XentarEngine::screenUpdateParts(uint flags) {
 	cursorHide();
 	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles))) {
 		mapCopyView(kPageHidden);
-		screenDissolve(Common::Rect(kMapViewX, kMapViewY, kMapViewX + _mapView.w, kMapViewY + _mapView.h));
+		mapDissolveView();
 	} else {
 		// TODO: Without kDirtyScreen, only copy the tiles that have changed
 		mapCopyView(kPageVram);

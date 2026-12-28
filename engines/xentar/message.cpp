@@ -90,7 +90,7 @@ uint XentarEngine::msgAddName(Common::String &dst, const char *code, bool keepPr
 		{ "DM", 0x046A, 0x24 },
 		{ "RF", 0x04A2, 0x11 },
 		{ "LN", 0x04DA, 0x0A },
-		{ "SS", 0x0D7E, 0 }
+		{ "SS", kCommonFormattedText, 0 }
 	};
 
 	for (uint i = 0; i < ARRAYSIZE(kNames); ++i) {
@@ -175,6 +175,8 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 			break;	// there is only a name
 		paragraphs.push_back(paragraph);
 	} while (*src);
+
+	_icpScript.setCommonVariable(kCommonParagraphCount, paragraphs.size());
 }
 
 /**
@@ -216,6 +218,30 @@ void XentarEngine::msgShowWait(uint message) {
 }
 
 /**
+ * Ask a question in a window.
+ *
+ * ICP host function 0x95
+ *
+ * @param message system message, with a line for each answer
+ * @param enabled mask of the lines that can be selected
+ * @return the answer, from 0, or -1 when the player cancels
+ */
+int XentarEngine::msgAsk(uint message, uint16 enabled) {
+	const uint16 selectable = msgwinLayout(-1, -1, msgGetSystem(message), enabled, IcpScript::getCommonPointer(kCommonWindowRects), 0);
+
+	const int line = menuRunOpen(kMenuVertical | kMenuCancel, enabled & selectable);
+	if (line < 0)
+		return -1;
+
+	// The lines before the answers are the question
+	int first = 0;
+	while (first < 16 && !(selectable & (1 << first)))
+		++first;
+
+	return line < first ? -1 : line - first;
+}
+
+/**
  * Open a window where the player types a text, and close it at the end.
  *
  * ICP host function 0x93
@@ -225,6 +251,12 @@ void XentarEngine::msgShowWait(uint message) {
  * @return 0, or -1 when the player cancels
  */
 int XentarEngine::msgInputString(int x, int y, uint message, uint16 text, uint maxLength) {
+	const uint kMessageFileName = 0x155E;
+
+	// Not in the original: suggest a name for the first saved game of a new game
+	if (message == kMessageFileName && !_icpScript.getByte(text))
+		_icpScript.setString(text, saveGetFreeName());
+
 	txtPushColors();
 
 	msgwinLayout(x, y, msgGetSystem(message), 0xFFFF, IcpScript::getCommonPointer(kCommonWindowRects), kWindowInput);

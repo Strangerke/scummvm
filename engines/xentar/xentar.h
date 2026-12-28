@@ -125,6 +125,7 @@ private:
 	const XentarGameDescription *_gameDescription;
 	VolumeManager _volumes;
 	GphDecoder _gph;
+	bool _gphHeaderOnly;	///< load the palette and the position of the pictures, but don't draw them
 	IcpScript _icpScript;
 	TextBank _systemTexts;
 	TextBank _scriptTexts;
@@ -133,6 +134,7 @@ private:
 	Graphics::ManagedSurface _hiddenPage;
 	Graphics::ManagedSurface _backBuffers[2];
 	uint _backBuffer;		///< which one of the back buffers is used
+	Graphics::ManagedSurface _swappedBuffer;	///< see backbufSwapOut()
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
@@ -181,6 +183,7 @@ private:
 
 	Common::FixedStack<byte, kColorStackSize> _textColors;		///< see txtPushColors()
 	Common::FixedStack<byte, kColorStackSize> _textBackgrounds;
+	Common::FixedStack<Common::Point, kColorStackSize> _textCursors;	///< see txtPushCursor()
 
 	/** What was behind a window */
 	struct SavedArea {
@@ -194,6 +197,7 @@ private:
 	Common::Array<byte> _farBlocks[kMaxFarBlocks];	///< see farAlloc()
 	Common::Point _windowField;	///< where the player types, in the last window
 	uint _windowFieldWidth;
+	bool _windowFixedWidth;		///< see menuItemList()
 	int _shownPortrait;		///< in the frame of the messages, see msgDrawFrame()
 	bool _insertMode;		///< in the edited texts, see txtInputLine()
 
@@ -218,6 +222,7 @@ private:
 	void setPalette16(const byte *palette);
 	void setUnpackedPalette(const byte *palette);
 	void palSetCurrent();
+	void palGetArgument(uint16 argument, byte *palette) const;
 	void palFade(const byte *to, const byte *from, uint step, uint delay);
 	void palFadeIn();
 	void palFadeOut();
@@ -258,11 +263,20 @@ private:
 	int menuNextEnabled(byte direction, bool aligned) const;
 	int menuMoveSelection(byte direction) const;
 	uint menuRun(uint16 items, uint flags, uint16 enabled, uint16 highlighted, int first);
+	int menuRunOpen(uint flags, uint16 enabled);
+	uint16 strAppendSystem(uint16 dst, uint message);
+	void menuBuildFromTexts(uint first, uint last, uint step, int marked);
+	void msgwinPrint(uint16 enabled);
+	int menuChoose(uint first, uint last, uint step, uint16 enabled, int marked);
+	int menuChooseColumn(uint message, uint count);
+	uint16 menuBuildItems(uint first, uint last, uint16 shownFlags, uint16 enabledFlags, uint type, uint16 disabled);
+	int menuItemList(uint first, uint last, uint16 shownFlags, uint16 enabledFlags, uint type, uint16 disabled);
 
 	void picDraw(uint picture, PaletteMode paletteMode = kPaletteShow);
 	void picShow(int picture);
 	void picShowPending();
 	void sceneSetBackground(uint picture);
+	void picShowOver(uint picture);
 	void animLoad(uint gphVolume, uint animVolume, uint entry);
 	void pageSelect(uint page);
 	void pagePush(uint page);
@@ -271,7 +285,11 @@ private:
 	void screenClear();
 	void screenDissolve(const Common::Rect &rect);
 	void screenDissolveView();
+	void mapDissolveView();
+	void screenShowFrom(uint16 offset);
 	void backbufClear();
+	void backbufSwapOut();
+	void backbufSwapIn();
 	uint16 backbufSaveView();
 	void backbufRestoreView(uint16 view);
 	uint16 farAlloc(uint32 size);
@@ -292,6 +310,8 @@ private:
 	void txtResetStyle();
 	void txtSetProportional();
 	void txtSelectWindowFont();
+	void txtPushCursor();
+	void txtPopCursor();
 	void txtSetWindow(int x, int y, int width, int height);
 	void txtFormFeed();
 	void txtClearRun(int width);
@@ -308,6 +328,7 @@ private:
 	uint16 msgGetSystem(uint message);
 	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
 	void msgShowWait(uint message);
+	int msgAsk(uint message, uint16 enabled);
 	int msgInputString(int x, int y, uint message, uint16 text, uint maxLength);
 	void strCapitalize(uint16 text);
 	void msgStartSpeaker();
@@ -402,13 +423,30 @@ private:
 	void statusDrawMp(uint16 member);
 	void statusDrawGold();
 	void goldAdd(uint amount);
+	void goldSub(uint amount);
+	void partyHealAll();
+	int partyChooseMember(uint16 enabled);
+	void memberChooseGauge(uint16 member);
+	void memberChooseTactic(uint16 member);
+	void memberChooseTarget(uint16 member);
 	void statusDrawCommands();
 	void statusDrawCommandLine(uint firstMessage, uint count);
 	bool itemHaveWithFlags(uint first, uint last, uint16 flags) const;
 	uint magicGetMenuMask() const;
+	bool itemHaveUsable() const;
+	bool itemHaveSpecial() const;
+	void itemUseOne(uint item);
+	uint partyGetMembers(bool hurtOnly) const;
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);
+	void saveWriteHeader(uint16 segment);
+	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size);
+	uint saveDelete(const Common::String &name);
+	Common::String saveGetFreeName() const;
+	static bool isSaveName(const Common::String &name);
+	static Common::String getSaveFileName(const Common::String &name);
+	bool fileExists(const Common::String &name) const;
 	bool saveIsBefore(uint16 entry, bool byDate) const;
 	void saveSortList(uint16 list, uint count, uint order);
 

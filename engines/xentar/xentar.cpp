@@ -31,9 +31,10 @@ namespace Xentar {
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
-	_random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
+	_gph(_icpScript.getCommonData(kCommonScenePalette), _icpScript.getCommonData(kCommonShownPalette)),
+	_gphHeaderOnly(false), _random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
 	_animSet(0), _anims(this), _lastFrame(0), _partyTrail(), _isNewView(false), _lastStepTime(0), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _boxColor(7),
-	_openWindows(0), _windowFieldWidth(0), _shownPortrait(-1), _insertMode(false),
+	_openWindows(0), _windowFieldWidth(0), _windowFixedWidth(false), _shownPortrait(-1), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
 	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0) {
 }
@@ -85,9 +86,11 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 	if (_gph.getImage(1, *gph, paletteMode))
 		setPalette16(_gph.getShownPalette());
 
-	_gph.decode(*gph, *getPage(_drawPage).surfacePtr());
-	if (_drawPage == kPageVram)
-		_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+	if (!_gphHeaderOnly) {
+		_gph.decode(*gph, *getPage(_drawPage).surfacePtr());
+		if (_drawPage == kPageVram)
+			_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
+	}
 
 	const Common::Rect &rect = _gph.getRect();
 	_icpScript.setCommonVariable(kCommonViewX, rect.left);

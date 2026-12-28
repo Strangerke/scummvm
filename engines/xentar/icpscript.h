@@ -77,6 +77,9 @@ enum CommonOffset {
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message
 	kCommonRepelText = 0x0A38,		///< shown at the end of kCommonRepelSteps
+	kCommonFormattedText = 0x0D7E,	///< shown by the messages with @SS
+	kCommonMenuText = 0x0B1E,		///< lines of the next menu
+	kCommonMenuItems = 0x0DE8,		///< bytes, items of the last menu
 	kCommonAreaRects = 0x0DF8,		///< parts of the screen that can be clicked: the map, then the panel
 	kCommonCommandRects = 0x0E38,	///< the next ones: commands under the panel
 	kCommonWindowRects = 0x0E88,	///< position of each line of the last window
@@ -90,8 +93,10 @@ enum CommonOffset {
 	kCommonFightSelection = 0x133A,
 	kCommonLastCommand = 0x133C,	///< last selected command under the panel
 	kCommonEnabledCommands = 0x133E,	///< a bit for each area of kCommonAreaRects
+	kCommonMenuX = 0x1340,			///< position of the menus that open above the commands
 	kCommonUsableItemFlag = 0x1348,	///< of the items that the current place allows
 	kCommonPlaceType = 0x1346,
+	kCommonParagraphCount = 0x1328,	///< of the last message
 	kCommonSpeaker = 0x134A,		///< speaker of the last message, from 0 to 7 when it has an animation
 	kCommonForcedSpeaker = 0x134C,	///< used instead of kCommonSpeaker, when it isn't 0
 	kCommonSpeakerSlot = 0x134E,	///< animation of the speaker
@@ -101,8 +106,11 @@ enum CommonOffset {
 	kCommonSequence = 0x136E,
 	kCommonEntranceShiftX = 0x1390,	///< added to the position of the entrance, see XentarEngine::mapPlaceParty()
 	kCommonEntranceShiftY = 0x1392,
+	kCommonFightDirtyFlags = 0x1382,	///< the same as kCommonDirtyFlags, during the fights
+	kCommonDrawPage = 0x139C,		///< see XentarEngine::pageSelect()
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
+	kCommonFighters = 0x13B4,		///< near pointer to the fighters, the party first
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,
@@ -110,6 +118,11 @@ enum CommonOffset {
 	kCommonViewHeight = 0x13EC,
 	kCommonViewXBytes = 0x13EE,		///< in groups of 8 pixels
 	kCommonViewWidthBytes = 0x13F0,
+	kCommonScenePalette = 0x13F8,	///< see GphDecoder
+	kCommonShownPalette = 0x1418,
+	kCommonClock64 = 0x143E,		///< counters at 64, 256 and 1024 Hz, see IcpScript::updateClocks()
+	kCommonClock256 = 0x1440,
+	kCommonClock1024 = 0x1442,
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
 	kCommonMessagePortrait = 0x1466,	///< given by the last message: 0 when it has none, or -1 to hide it
 	kCommonPlaces = 0x146A,			///< near pointer to the events of a script, or 0
@@ -186,9 +199,15 @@ public:
 	/** Position of the last error, relative to the start of the statement. */
 	uint16 getErrorPos() const { return _errorPos; }
 
+	/** @return a number from 0 to max */
+	uint16 getRandom(uint16 max) { return ((uint32)nextRandom() * (max + 1)) >> 16; }
+
 	/** Memory of the scripts, from a near pointer. */
 	byte getByte(uint16 offset) const { return _data[offset]; }
 	void setByte(uint16 offset, byte value) { _data[offset] = value; }
+
+	/** Data that the scripts share with the engine. */
+	byte *getCommonData(uint16 offset) { return _data + kCommonStart + offset; }
 
 	/** Set a variable that the scripts share with the engine. */
 	uint16 getWord(uint16 offset) const { return getByte(offset) | (getByte(offset + 1) << 8); }
@@ -196,6 +215,7 @@ public:
 	/** Near pointer to a variable shared with the engine. */
 	static uint16 getCommonPointer(uint16 offset) { return kCommonStart + offset; }
 	uint16 getCommonWord(uint16 offset) const { return getWord(kCommonStart + offset); }
+	void setString(uint16 offset, const Common::String &text);
 	void setCommonVariable(uint16 offset, uint16 value);
 	byte getCommonByte(uint16 offset) const { return _data[kCommonStart + offset]; }
 	void setCommonByte(uint16 offset, byte value) { _data[kCommonStart + offset] = value; }
@@ -328,6 +348,7 @@ private:
 	void opJumpIfFalse();
 	void opSkip();
 	void opLine();
+	void updateClocks();
 
 	// Expressions
 	void exprLoop(bool operandNext);

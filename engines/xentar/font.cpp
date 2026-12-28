@@ -118,7 +118,7 @@ uint SystemFont::getTextWidth(const Common::String &text, uint style) {
 
 	uint width = 0;
 	for (uint i = 0; i < text.size(); ++i)
-		width += getCharWidth(text[i], style) + (i ? spacing : 0);
+		width += (text[i] == '\t' ? kTabWidth : getCharWidth(text[i], style)) + (i ? spacing : 0);
 
 	return width;
 }

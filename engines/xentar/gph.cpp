@@ -79,9 +79,7 @@ uint16 GphTree::decodeSym(Common::BitStream8MSB &bits) const {
 	return node;
 }
 
-GphDecoder::GphDecoder() : _dst(nullptr), _dstColumn(0), _dstRow(0), _columns(0), _columnsLeft(0) {
-	memset(_scenePalette, 0, sizeof(_scenePalette));
-	memset(_shownPalette, 0, sizeof(_shownPalette));
+GphDecoder::GphDecoder(byte *scenePalette, byte *shownPalette) : _scenePalette(scenePalette), _shownPalette(shownPalette), _dst(nullptr), _dstColumn(0), _dstRow(0), _columns(0), _columnsLeft(0) {
 	memset(_distances, 0, sizeof(_distances));
 	memset(_ring, 0, sizeof(_ring));
 }

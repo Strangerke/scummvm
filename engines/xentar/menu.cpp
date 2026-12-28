@@ -26,6 +26,12 @@
 
 namespace Xentar {
 
+/** The menus of the commands open above this line */
+static const int kMenuBottomY = 358;
+
+/** Type of a list of items without a title, see XentarEngine::menuItemList() */
+static const uint kMenuNoTitle = 5;
+
 // The mask and the colors of the mouse cursor, white or black, in the executable of the original
 static const uint16 kCursorMask[] = {
 	0xC000, 0xE000, 0xF000, 0xF800, 0xFC00, 0xFE00, 0xFF00, 0xFF80,
@@ -315,6 +321,171 @@ uint XentarEngine::menuRun(uint16 items, uint flags, uint16 enabled, uint16 high
 		mouseHide();
 
 	return key;
+}
+
+/**
+ * Let the player choose a line of the last window, and close it.
+ *
+ * ICP host function 0x9B
+ *
+ * @return the line, or -1 when the player cancels
+ */
+int XentarEngine::menuRunOpen(uint flags, uint16 enabled) {
+	const Common::Point oldPos = _mousePos;
+	const uint key = menuRun(IcpScript::getCommonPointer(kCommonWindowRects), flags, enabled, 0xFFFF, -2);
+
+	_mousePos = oldPos;
+	_system->warpMouse(_mousePos.x, _mousePos.y);
+	boxCloseWindow();
+
+	return (key & (kMenuRightClick | kKeySpace)) ? -1 : menuGetSelection();
+}
+
+/**
+ * Copy the lines of a system message.
+ *
+ * ICP host function 0xBE
+ *
+ * @return the position after the last line, for the next ones
+ */
+uint16 XentarEngine::strAppendSystem(uint16 dst, uint message) {
+	uint16 src = msgGetSystem(message);
+	do {
+		const Common::String line = _icpScript.getString(src);
+		_icpScript.setString(dst, line);
+		src += line.size() + 1;
+		dst += line.size() + 1;
+	} while (_icpScript.getByte(src));
+
+	_icpScript.setByte(dst, 0);
+	return dst;
+}
+
+/** Prepare a menu with system messages. The marked one has another color */
+void XentarEngine::menuBuildFromTexts(uint first, uint last, uint step, int marked) {
+	uint16 dst = IcpScript::getCommonPointer(kCommonMenuText);
+	int item = 0;
+	for (uint message = first; message <= last; message += step, ++item) {
+		if (item == marked)
+			_icpScript.setByte(dst++, '}');
+		dst = strAppendSystem(dst, message);
+	}
+
+	_icpScript.setByte(dst, 0);
+}
+
+// ICP host function 0x9A. Open a window with the menu, above the commands
+void XentarEngine::msgwinPrint(uint16 enabled) {
+	msgwinLayout((int16)_icpScript.getCommonWord(kCommonMenuX), kMenuBottomY, IcpScript::getCommonPointer(kCommonMenuText),
+		enabled, IcpScript::getCommonPointer(kCommonWindowRects), kWindowAbove);
+}
+
+/**
+ * Let the player choose between system messages.
+ *
+ * ICP host function 0x91
+ *
+ * @param enabled mask of the ones that can be selected
+ * @param marked  current one, or -1
+ * @return the item, or -1 when the player cancels
+ */
+int XentarEngine::menuChoose(uint first, uint last, uint step, uint16 enabled, int marked) {
+	menuBuildFromTexts(first, last, step, marked);
+	msgwinPrint(enabled);
+
+	return menuRunOpen(kMenuVertical | kMenuCancel, enabled);
+}
+
+/**
+ * Let the player choose a digit, in the field of a system message.
+ *
+ * ICP host function 0x99
+ *
+ * @return the position of the digit, or -1 when the player cancels
+ */
+int XentarEngine::menuChooseColumn(uint message, uint count) {
+	const uint16 rects = IcpScript::getCommonPointer(kCommonWindowRects);
+
+	menuBuildFromTexts(message, message, 1, -1);
+	msgwinLayout((int16)_icpScript.getCommonWord(kCommonMenuX), kMenuBottomY, IcpScript::getCommonPointer(kCommonMenuText),
+		0xFFFF, rects, kWindowAbove | kWindowMarker);
+
+	const uint16 height = _icpScript.getWord(rects + 6);
+	for (uint i = 0; i < count; ++i) {
+		const uint16 rect = rects + i * 8;
+		_icpScript.setWord(rect, _windowField.x);
+		_icpScript.setWord(rect + 2, _windowField.y);
+		_icpScript.setWord(rect + 4, 8);
+		_icpScript.setWord(rect + 6, height);
+		_windowField.x += 16;
+	}
+	_icpScript.setWord(rects + count * 8, 0xFFFF);
+
+	return menuRunOpen(kMenuHorizontal | kMenuCancel, 0xFFFF);
+}
+
+/**
+ * Prepare a menu with the items of the player.
+ *
+ * @return mask of the lines that can be selected
+ */
+uint16 XentarEngine::menuBuildItems(uint first, uint last, uint16 shownFlags, uint16 enabledFlags, uint type, uint16 disabled) {
+	const uint kItemSize = 8;
+
+	uint16 dst = IcpScript::getCommonPointer(kCommonMenuText);
+	uint line = 0;
+	if (type != kMenuNoTitle) {
+		dst = strAppendSystem(dst, 0x1482 + type);
+		++line;
+	}
+
+	uint16 enabled = 0;
+	for (uint i = first; i < last; ++i, disabled >>= 1) {
+		const uint item = kCommonItems + i * kItemSize;
+		const uint count = _icpScript.getCommonByte(kCommonItemCounts + i);
+		if (!count || !(_icpScript.getCommonWord(item) & shownFlags))
+			continue;
+
+		Common::String text = Common::String::format("%-24s", _icpScript.getString(msgGetSystem(0x1388 + i)).c_str());
+		if (type != kMenuNoTitle)
+			text += Common::String::format("%+4i   %4u", _icpScript.getCommonByte(item + 3), _icpScript.getCommonByte(item + 2));
+		else
+			text += Common::String::format("%2u", count);
+		_icpScript.setString(dst, text);
+		dst += text.size() + 1;
+
+		_icpScript.setByte(IcpScript::getCommonPointer(kCommonMenuItems + line), i);
+		if ((_icpScript.getCommonWord(item) & enabledFlags) && !(disabled & 1))
+			enabled |= 1 << line;
+		++line;
+	}
+
+	_icpScript.setByte(dst, 0);
+	return enabled;
+}
+
+/**
+ * Let the player choose one of the items. The script finds its number in kCommonMenuItems.
+ *
+ * ICP host function 0x8A
+ *
+ * @param first        range of the items, without the last one
+ * @param shownFlags   flags of the items to show
+ * @param enabledFlags flags of the ones that can be selected
+ * @param type         kind of equipment, for the title, or kMenuNoTitle
+ * @param disabled     mask of the items that can't be selected
+ * @return the line, or -1 when the player cancels
+ */
+int XentarEngine::menuItemList(uint first, uint last, uint16 shownFlags, uint16 enabledFlags, uint type, uint16 disabled) {
+	const uint16 enabled = menuBuildItems(first, last, shownFlags, enabledFlags, type, disabled);
+
+	// The columns need a fixed width
+	_windowFixedWidth = true;
+	txtResetStyle();
+	msgwinPrint(enabled);
+	_windowFixedWidth = false;
+
+	return menuRunOpen(kMenuVertical | kMenuCancel, enabled);
 }
 
 } // End of namespace Xentar

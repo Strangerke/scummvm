@@ -100,6 +100,8 @@ public:
 	 * @return the distance to the next character
 	 */
 	static uint drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background);
+	static const uint kTabWidth = 16;
+
 	static uint getTextWidth(const Common::String &text, uint style);
 	/** @return the distance from a character to the next one */
 	static uint getCharAdvance(byte c, uint style);

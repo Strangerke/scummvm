@@ -84,7 +84,8 @@ private:
 /** Unpacks the pictures of the GPH files. */
 class GphDecoder {
 public:
-	GphDecoder();
+	/** The scripts use the two palettes too, so they are in their memory. */
+	GphDecoder(byte *scenePalette, byte *shownPalette);
 
 	/**
 	 * Find a picture, and get its palette. Afterwards the stream is on the
@@ -122,8 +123,8 @@ private:
 
 	void writePixels(uint count);
 
-	byte _scenePalette[kPackedPaletteSize];	///< last palette stored by a picture
-	byte _shownPalette[kPackedPaletteSize];	///< palette to show on screen
+	byte *const _scenePalette;	///< last palette stored by a picture
+	byte *const _shownPalette;	///< palette to show on screen
 
 	Common::Rect _rect;
 	uint16 _distances[256];

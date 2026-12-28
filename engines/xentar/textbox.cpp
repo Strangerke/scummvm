@@ -137,6 +137,18 @@ void XentarEngine::txtSetDefaultColors(byte color, byte background) {
 	_boxColor = color;
 }
 
+// ICP host function 0x3E
+void XentarEngine::txtPushCursor() {
+	if (_textCursors.size() < kColorStackSize)
+		_textCursors.push(_textCursor);
+}
+
+// ICP host function 0x3F
+void XentarEngine::txtPopCursor() {
+	if (!_textCursors.empty())
+		_textCursor = _textCursors.pop();
+}
+
 // ICP host function 0xC4
 void XentarEngine::txtPushColors() {
 	if (_textColors.size() == kColorStackSize)
@@ -188,8 +200,9 @@ void XentarEngine::txtResetStyle() {
 
 // ICP host function 0xB5
 void XentarEngine::txtSelectWindowFont() {
-	// TODO: The width stays fixed in the lists of items, and with the double-byte languages
-	txtSetProportional();
+	// TODO: The width stays fixed with the double-byte languages
+	if (!_windowFixedWidth)
+		txtSetProportional();
 }
 
 // ICP host function 0x36. The cursor goes to the top left corner
@@ -459,6 +472,8 @@ bool XentarEngine::inputEditKey(const Common::KeyState &key, Common::String &lin
  * - } for the second color
  * - ~ for the third color. The line can't be selected
  *
+ * What follows a tab is aligned to the right.
+ *
  * @param x       position, or -1 to center the window
  * @param y       the same
  * @param text    paragraphs in the script memory, with a 0 after each and one more at the end
@@ -475,7 +490,6 @@ uint16 XentarEngine::msgwinLayout(int x, int y, uint16 text, uint16 enabled, uin
 	txtPushColors();
 	pageSelect(kPageVram);
 
-	// TODO: A tab in a line, which aligns what follows to the right
 	int width = 0;
 	uint count = 0;
 	uint fieldLine = 0;
@@ -497,6 +511,8 @@ uint16 XentarEngine::msgwinLayout(int x, int y, uint16 text, uint16 enabled, uin
 		}
 
 		const Common::String line = _icpScript.getString(cur);
+		if (line.contains('\t'))
+			txtResetStyle();
 		width = MAX<int>(width, SystemFont::getTextWidth(line, _textStyle));
 		cur += line.size() + 1;
 		++count;
@@ -578,7 +594,15 @@ uint16 XentarEngine::msgwinLayout(int x, int y, uint16 text, uint16 enabled, uin
 		}
 
 		const Common::String line = _icpScript.getString(cur);
-		txtPuts(line);
+		const size_t tab = line.findFirstOf('\t');
+		if (tab != Common::String::npos) {
+			const Common::Point start = _textCursor;
+			txtPutsAligned(line.substr(tab + 1), width, kAlignRight);
+			_textCursor = start;
+			txtPuts(line.substr(0, tab));
+		} else {
+			txtPuts(line);
+		}
 		cur += line.size() + 1;
 	}
 

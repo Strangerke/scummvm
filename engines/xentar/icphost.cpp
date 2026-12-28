@@ -49,7 +49,10 @@ static Common::Path getPath(const Common::String &name) {
 	return Common::Path(path, '\\');
 }
 
-static bool fileExists(const Common::String &name) {
+bool XentarEngine::fileExists(const Common::String &name) const {
+	if (isSaveName(name))
+		return _system->getSavefileManager()->exists(getSaveFileName(name));
+
 	const Common::Path path = getPath(name);
 	return !path.empty() && Common::File::exists(path);
 }
@@ -112,10 +115,8 @@ void XentarEngine::pathSetExtension(uint16 dst, uint16 src, uint16 extension) {
  */
 uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size) {
 	Common::ScopedPtr<Common::SeekableReadStream> file;
-	if (name.hasSuffixIgnoreCase(".REC")) {
-		Common::String saveName(name);
-		saveName.toLowercase();
-		file.reset(_system->getSavefileManager()->openForLoading(saveName));
+	if (isSaveName(name)) {
+		file.reset(_system->getSavefileManager()->openForLoading(getSaveFileName(name)));
 	} else {
 		file.reset(SearchMan.createReadStreamForMember(getPath(name)));
 	}
@@ -231,6 +232,10 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x17:
 		// TODO: Wait for the end of the voice, or of the sound effect
 		break;
+	case 0x16:
+		// TODO: 1 while a voice or a sound effect is played
+		result = 0;
+		break;
 	case 0x18:
 		// TODO: Play a voice
 		break;
@@ -245,12 +250,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x1D:
 	case 0x1F:
+	case 0x1E:
 	case 0x20:
 	case 0x23:
 	case 0x24:
 	case 0x25:
 	case 0x27:
-		// TODO: Play a music, play it with a fade in, fade it out, and play the one of the map
+	case 0x28:
+	case 0xE7:
+	case 0x100:
+		// TODO: Stop the music, play one, play it with a fade in, fade it out, play the one of the map, apply the volume,
+		// and play a jingle
 		break;
 	case 0x29:
 		_textCursor = Common::Point(args[0], args[1]);
@@ -283,6 +293,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x3C:
 		txtClearSpan((int16)args[0], args[1] != 0);
 		break;
+	case 0x3E:
+		txtPushCursor();
+		break;
+	case 0x3F:
+		txtPopCursor();
+		break;
 	case 0x42:
 		boxFillRect(args[0], args[1], args[2], args[3], args[4]);
 		break;
@@ -294,6 +310,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x46:
 		boxDrawFrame(args[0], args[1], args[2], args[3], args[4]);
+		break;
+	case 0x47:
+		result = takeClicks(_leftClicks);
+		break;
+	case 0x48:
+		result = takeClicks(_rightClicks);
 		break;
 	case 0x4A:
 		cursorHide();
@@ -335,11 +357,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x61:
 		result = fileExists(_icpScript.getString(args[0]));
 		break;
+	case 0x5D:
+		saveWriteHeader(args[0]);
+		break;
 	case 0x5E:
 		result = saveCheckHeader(args[0]);
 		break;
 	case 0x5F:
 		picShowPending();
+		break;
+	case 0x60:
+		result = saveDelete(_icpScript.getString(args[0]));
 		break;
 	case 0x62:
 		pathSetExtension(args[0], args[1], args[2]);
@@ -350,6 +378,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x65:
 		inputFlush();
 		break;
+	case 0x66:
+		result = inputPollKey();
+		break;
 	case 0x68:
 		gameIdle();
 		break;
@@ -357,8 +388,23 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x7D:
 		mapScrollView();
 		break;
+	case 0x8B:
+		picShowOver(args[0]);
+		break;
 	case 0x8C:
 		result = mainLoop();
+		break;
+	case 0x8A:
+		result = menuItemList(args[0], args[1], args[2], args[3], args[4], args[5]);
+		break;
+	case 0x8D:
+		memberChooseGauge(args[0]);
+		break;
+	case 0x8E:
+		memberChooseTactic(args[0]);
+		break;
+	case 0x8F:
+		memberChooseTarget(args[0]);
 		break;
 	case 0x97:
 		menuDrawHighlight();
@@ -435,14 +481,42 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x90:
 		sceneSetBackground(args[0]);
 		break;
+	case 0x91:
+		result = menuChoose(args[0], args[1], args[2], args[3], (int16)args[4]);
+		break;
 	case 0x93:
 		result = msgInputString((int16)args[0], (int16)args[1], args[2], args[3], args[4]);
 		break;
 	case 0x94:
 		msgShowWait(args[0]);
 		break;
+	case 0x95:
+		result = msgAsk(args[0], args[1]);
+		break;
 	case 0x96:
 		menuSetSelection((int16)args[0]);
+		break;
+	case 0x98:
+		screenDissolveView();
+		break;
+	case 0x99:
+		result = menuChooseColumn(args[0], args[1]);
+		break;
+	case 0x9A:
+		msgwinPrint(args[0]);
+		break;
+	case 0x9B:
+		result = menuRunOpen(args[0], args[1]);
+		break;
+	case 0x9C:
+		mapDissolveView();
+		break;
+	case 0xA1:
+		// TODO: The other languages have another format
+		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), Common::String::format("%u", args[0]));
+		break;
+	case 0xA2:
+		itemUseOne(args[0]);
 		break;
 	case 0xA3:
 		result = _icpScript.nearAlloc(args[0]);
@@ -468,11 +542,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xAE:
 		pageSelect(kPageBack);
 		break;
+	case 0xA9:
+		// TODO: Switch between the normal view of the map and the 3D one
+		break;
 	case 0xAF:
 		pageSelect(kPageBack2);
 		break;
 	case 0xB0:
 		pageSelect(kPageVram);
+		break;
+	case 0xB1:
+		pageSelect(kPageHidden);
 		break;
 	case 0xB2:
 		// TODO: Show the hidden page
@@ -494,7 +574,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		txtPutsSymbols(_icpScript.getString(args[0]));
 		break;
 	case 0xBA:
-		txtSetDefaultColors(args[0] >> 4, args[0] & 15);
+		txtSetDefaultColors(args[0] & 15, args[0] >> 4);
+		break;
+	case 0xBE:
+		result = strAppendSystem(args[0], args[1]);
+		break;
+	case 0xC0:
+		result = args[0] + _icpScript.getString(args[0]).size() + 1;
 		break;
 	case 0xC4:
 		txtPushColors();
@@ -502,6 +588,16 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xC5:
 		txtPopColors();
 		break;
+	case 0xC6:
+		setColor(args[0], args[1]);
+		break;
+	case 0xC7: {
+		byte to[kPackedPaletteSize], from[kPackedPaletteSize];
+		palGetArgument(args[0], to);
+		palGetArgument(args[1], from);
+		palFade(to, from, args[2], args[3]);
+		break;
+	}
 	case 0xC8:
 		return msgSayRange(args[0], args[0], 0);
 	case 0xC9:
@@ -527,11 +623,45 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xD3:
 		goldAdd(args[0]);
 		break;
+	case 0xD4:
+		goldSub(args[0]);
+		break;
+	case 0xD5:
+		result = itemHaveWithFlags(args[0], args[1], args[2]);
+		break;
+	case 0xD6:
+		partyHealAll();
+		break;
+	case 0xD7:
+		result = partyGetMembers(args[0] != 0);
+		break;
+	case 0xD8:
+		result = magicGetMenuMask();
+		break;
+	case 0xD9:
+		result = partyChooseMember(args[0]);
+		break;
 	case 0xDC:
 		strCapitalize(args[0]);
 		break;
+	case 0xDD:
+		result = itemHaveUsable();
+		break;
+	case 0xDE:
+		result = itemHaveSpecial();
+		break;
+	case 0xE0:
+		// TODO: Save the settings of the System command. They will be ScummVM options
+		break;
+	case 0xE1:
+		// About the value, and up to 1/8 more or 1/16 less
+		result = args[0] - args[0] / 16 + _icpScript.getRandom(args[0] / 8);
+		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
+		break;
+	case 0xE9:
+		result = saveFile(_icpScript.getString(args[0]), args[1], args[2], (args[3] << 16) | args[4]);
 		break;
 	case 0xEA:
 	case 0xF4:
@@ -561,6 +691,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xF3:
 		// The scripts check that they run with the right engine
 		result = 0x1234;
+		break;
+	case 0xF5:
+		screenShowFrom(args[0]);
 		break;
 	case 0xF6:
 		boxOpenWindow(args[0], args[1], args[2], args[3], (int16)args[4]);
@@ -599,6 +732,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1007:
 		// sprintf(destination, format, ...)
 		result = TextFormatter(_icpScript, args, 2).format(args[0], args[1]);
+		break;
+	case 0xF8:
+		backbufSwapOut();
+		break;
+	case 0xF9:
+		backbufSwapIn();
 		break;
 	case 0xFE:
 		mapStopWalk();
