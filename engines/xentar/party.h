@@ -58,9 +58,18 @@ enum {
 	kFighterPicture = 4,
 	kFighterFirstPicture = 5,
 	kFighterIndex = 7,
+	kFighterNumberType = 13,	///< see FighterNumber
 	kFighterHp = 24,
 	kFighterMp = 26,
-	kFighterMaxHp = 28
+	kFighterMaxHp = 28,
+	kFighterCastDelay = 38,
+	kFighterNumber = 32,	///< shown over the fighter
+	kFighterIsEnemy = 42
+};
+
+enum FighterNumber {
+	kNumberNone = 0,
+	kNumberDamage = 1
 };
 
 /** Parts of the screen to draw again during a fight */
@@ -74,11 +83,14 @@ enum FightDirtyFlag {
 };
 
 enum FighterFlag {
+	kFighterCasting = 0x0002,
+	kFighterFleeing = 0x0800,
 	kFighterDying = 0x1000,
 	kFighterAbsent = 0x2000,
 	kFighterDead = 0x4000,
 	kFighterUnused = 0x8000,
-	kFighterGone = kFighterAbsent | kFighterDead | kFighterUnused
+	kFighterGone = kFighterAbsent | kFighterDead | kFighterUnused,
+	kFighterInactive = kFighterDying | kFighterGone
 };
 
 /** MP of the spells. The enemies have the same ones */

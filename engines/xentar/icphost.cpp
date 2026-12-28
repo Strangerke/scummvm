@@ -719,6 +719,12 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xE2:
 		fightHideEffects();
 		break;
+	case 0xE3:
+		result = fightShowTargets();
+		break;
+	case 0xE4:
+		fightFlee();
+		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
 		break;

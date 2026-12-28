@@ -158,6 +158,33 @@ uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::P
 	return advance;
 }
 
+// Draw a bold character with an outline, over the picture. It has a fixed width.
+void SystemFont::drawOutlinedChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte outline, const byte *glyphs) {
+	if (!glyphs)
+		glyphs = kGlyphs;
+
+	byte rows[kLineHeight];
+	for (int row = 0; row < kLineHeight; ++row) {
+		const byte bits = glyphs[c * kLineHeight + row];
+		rows[row] = bits | ((bits >> 1) & ~(bits << 1));
+	}
+
+	const int left = pos.x & ~7;
+	for (int row = 0; row < kLineHeight; ++row) {
+		byte mask = 0;
+		if (row > 0)
+			mask |= rows[row - 1] >> 1;
+		if (row < kLineHeight - 1)
+			mask |= rows[row + 1] << 1;
+		mask &= ~rows[row];
+
+		for (uint i = 0; i < 8; ++i) {
+			if ((rows[row] | mask) & (0x80 >> i))
+				dst.setPixel(left + i, pos.y + row, (mask & (0x80 >> i)) ? outline : color);
+		}
+	}
+}
+
 /**
  * Draw a character of the engine, which is twice as wide as the others.
  *

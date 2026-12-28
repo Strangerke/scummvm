@@ -22,6 +22,7 @@
 #include "common/endian.h"
 #include "common/textconsole.h"
 
+#include "xentar/font.h"
 #include "xentar/map.h"
 #include "xentar/party.h"
 #include "xentar/xentar.h"
@@ -39,7 +40,9 @@ enum {
 
 	kNoTile = 0xFFFF,
 	kNoPicture = 0xFF,
-	kFirstEffect = 0xC0
+	kFirstEffect = 0xC0,
+
+	kLastEnemy = 0x2F		///< its picture is the place
 };
 
 /** Pictures that aren't in the sequence of the fight: targets and magic. Their tiles follow each other in the back buffer. */
@@ -174,6 +177,38 @@ void XentarEngine::fightDrawTiles() {
 	memcpy(shownTiles, tiles, kFightTilesSize);
 }
 
+// Draw the points lost or won by the fighters.
+void XentarEngine::fightDrawNumbers() {
+	const uint16 fighters = _icpScript.getCommonWord(kCommonEnemies);
+	const byte *glyphs = _useBiosFont && !_biosFont.empty() ? _biosFont.data() : nullptr;
+	for (uint i = 0; i < kEnemyCount + kMemberCount; ++i) {
+		const uint16 fighter = fighters + i * kFighterSize;
+		const byte type = _icpScript.getByte(fighter + kFighterNumberType);
+		if ((_icpScript.getWord(fighter + kFighterFlags) & kFighterGone) || type == kNumberNone)
+			continue;
+
+		Common::Point pos(256, 136);
+		if (i >= kEnemyCount || _icpScript.getCommonWord(kCommonEnemyType) != kLastEnemy) {
+			const uint x = _icpScript.getByte(fighter + kFighterX);
+			if (x > kFightWidth - 2)
+				continue;
+			pos = Common::Point(kMapViewX + x * kTileSize, 64 + _icpScript.getByte(fighter + kFighterY) * kTileSize);
+		}
+
+		const bool isEnemy = _icpScript.getByte(fighter + kFighterIsEnemy) != 0;
+		int16 number = _icpScript.getWord(fighter + kFighterNumber);
+		byte color = isEnemy ? 6 : 3;
+		if (type == kNumberDamage) {
+			number = -number;
+			color = isEnemy ? 2 : 8;
+		}
+
+		const Common::String text = Common::String::format("%+4i", number);
+		for (uint j = 0; j < text.size(); ++j, pos.x += 8)
+			SystemFont::drawOutlinedChar(text[j], *_screen, pos, color, 0, glyphs);
+	}
+}
+
 void XentarEngine::fightDrawParty() {
 	const uint flags = _icpScript.getCommonWord(kCommonFightDirtyFlags);
 	if (!flags)
@@ -222,7 +257,7 @@ void XentarEngine::fightDrawScreen() {
 
 	cursorHide();
 	fightDrawTiles();
-	// TODO: The numbers over the fighters
+	fightDrawNumbers();
 	cursorRestore();
 
 	if (_icpScript.getCommonWord(kCommonFightDirtyFlags) & kFightDirtyCommands) {
@@ -235,6 +270,53 @@ void XentarEngine::fightDrawScreen() {
 		palFadeIn();
 	_icpScript.setCommonVariable(kCommonFightDirtyFlags, 0);
 	gameIdle();
+}
+
+// ICP host function 0xE3
+// Show an animated circle on the enemies that prepare a spell.
+uint XentarEngine::fightShowTargets() {
+	fightHideEffects();
+
+	uint count = 0;
+	const uint16 enemies = _icpScript.getCommonWord(kCommonEnemies);
+	uint16 effect = _icpScript.getCommonWord(kCommonFightEffects);
+	for (uint i = 0; i < kEnemyCount; ++i) {
+		const uint16 enemy = enemies + i * kFighterSize;
+		const uint16 flags = _icpScript.getWord(enemy + kFighterFlags);
+		if (!(flags & kFighterCasting) || (flags & kFighterInactive))
+			continue;
+
+		_icpScript.setWord(effect + kFighterFlags, 0);
+		_icpScript.setByte(effect + kFighterPicture, kFirstEffect + (uint16)(9 - _icpScript.getByte(enemy + kFighterCastDelay)) % 3);
+		_icpScript.setWord(effect + kFighterX, _icpScript.getWord(enemy + kFighterX) + 0x101);
+		effect += kFighterSize;
+		++count;
+	}
+
+	return count;
+}
+
+// ICP host function 0xE4
+// The party starts to flee.
+void XentarEngine::fightFlee() {
+	_icpScript.setCommonByte(kCommonFleeing, 1);
+	const uint16 party = _icpScript.getCommonWord(kCommonFighters);
+	for (uint i = 0; i < kMemberCount; ++i) {
+		const uint16 flags = party + i * kFighterSize + kFighterFlags;
+		_icpScript.setWord(flags, _icpScript.getWord(flags) | kFighterFleeing);
+	}
+}
+
+bool XentarEngine::fightIsPartyDying() const {
+	const uint16 party = _icpScript.getCommonWord(kCommonFighters);
+	uint16 flags = 0;
+	for (uint i = 0; i < kMemberCount; ++i) {
+		const uint16 fighterFlags = _icpScript.getWord(party + i * kFighterSize + kFighterFlags);
+		if (!(fighterFlags & kFighterUnused))
+			flags |= fighterFlags;
+	}
+
+	return flags & (kFighterDying | kFighterDead);
 }
 
 } // End of namespace Xentar

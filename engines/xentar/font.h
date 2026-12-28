@@ -74,6 +74,7 @@ public:
 
 	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
 		const byte *glyphs = nullptr);
+	static void drawOutlinedChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte outline, const byte *glyphs = nullptr);
 	static uint drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background);
 	static const uint kTabWidth = 16;
 	static uint getTextWidth(const Common::String &text, uint style);

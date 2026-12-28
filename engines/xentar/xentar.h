@@ -442,8 +442,12 @@ private:
 	byte *fightGetTiles(uint16 variable);
 	void fightAddFighter(byte *tiles, uint16 fighter);
 	void fightDrawTiles();
+	void fightDrawNumbers();
 	void fightDrawParty();
 	void fightDrawScreen();
+	uint fightShowTargets();
+	void fightFlee();
+	bool fightIsPartyDying() const;
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);

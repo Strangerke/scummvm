@@ -112,6 +112,7 @@ enum CommonOffset {
 	kCommonDrawPage = 0x139C,		///< see XentarEngine::pageSelect()
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
+	kCommonEnemyType = 0x137C,
 	kCommonFightTiles = 0x13A4,		///< segment, see XentarEngine::fightDrawTiles()
 	kCommonFightShownTiles = 0x13A6,	///< segment, the same tiles on the screen
 	kCommonFightSequence = 0x13A8,	///< near pointers
