@@ -128,7 +128,6 @@ IcpScript::IcpScript(XentarEngine *engine, VolumeManager &volumes) : _engine(eng
 }
 
 uint32 IcpScript::loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size) {
-	// TODO: Handle the other segments
 	if (segment != kDataSegment || size > sizeof(_data) - offset)
 		error("IcpScript::loadData: Can't load %u bytes at %04X:%04X", size, segment, offset);
 
@@ -1649,28 +1648,28 @@ void IcpScript::writeStackValue(const Value &value) {
 	data[11] = value.op;
 }
 
-byte IcpScript::readData8(uint16 segment, uint16 offset) const {
-	// TODO: Handle the other segments
-	if (segment != kDataSegment)
-		error("IcpScript::readData8: Unknown segment %04X", segment);
+/** The segment is the one of the near pointers, or a block given by farAlloc(). */
+const byte &IcpScript::getData(uint16 segment, uint16 offset) const {
+	if (segment == kDataSegment)
+		return _data[offset];
 
-	return _data[offset];
+	const Common::Array<byte> *block = _engine->getFarBlock(segment);
+	if (!block || offset >= block->size())
+		error("IcpScript::getData: Invalid address %04X:%04X", segment, offset);
+
+	return (*block)[offset];
+}
+
+byte IcpScript::readData8(uint16 segment, uint16 offset) const {
+	return getData(segment, offset);
 }
 
 uint16 IcpScript::readData16(uint16 segment, uint16 offset) const {
-	// TODO: Handle the other segments
-	if (segment != kDataSegment)
-		error("IcpScript::readData16: Unknown segment %04X", segment);
-
-	return _data[offset] | (_data[(uint16)(offset + 1)] << 8);
+	return readData8(segment, offset) | (readData8(segment, offset + 1) << 8);
 }
 
 void IcpScript::writeData8(uint16 segment, uint16 offset, byte value) {
-	// TODO: Handle the other segments
-	if (segment != kDataSegment)
-		error("IcpScript::writeData8: Unknown segment %04X", segment);
-
-	_data[offset] = value;
+	const_cast<byte &>(getData(segment, offset)) = value;
 }
 
 void IcpScript::writeData16(uint16 segment, uint16 offset, uint16 value) {

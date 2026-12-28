@@ -161,7 +161,8 @@ byte XentarEngine::inputPollKey() {
 	return _modifiers ? (value | 0x80) : value;
 }
 
-// ICP host function 0x65. Wait until no key is held
+// ICP host function 0x65.
+// Wait until no key is held
 void XentarEngine::inputFlush() {
 	while (inputPollKey() && !shouldQuit())
 		waitVRetrace();
@@ -177,7 +178,8 @@ uint XentarEngine::takeClicks(uint &clicks) {
 	return result;
 }
 
-// ICP host function 0x6F. Key, or else number of left clicks, or else of right clicks
+// ICP host function 0x6F.
+// Key, or else number of left clicks, or else of right clicks
 uint XentarEngine::inputGet() {
 	uint result = inputPollKey();
 	if (!result)
@@ -188,14 +190,16 @@ uint XentarEngine::inputGet() {
 	return result;
 }
 
-// ICP host function 0x6D. Wait until there is no key and no click left
+// ICP host function 0x6D.
+// Wait until there is no key and no click left
 void XentarEngine::inputWaitRelease() {
 	_keys.clear();
 	while ((inputGet() & ~0x80) && !shouldQuit())
 		waitVRetrace();
 }
 
-// ICP host function 0x6E. Wait for a new key or click
+// ICP host function 0x6E.
+// Wait for a new key or click
 void XentarEngine::inputWaitAny() {
 	inputWaitRelease();
 	while (!inputGet() && !shouldQuit())
@@ -244,7 +248,8 @@ Common::KeyState XentarEngine::inputWaitKeyBlink(const Common::Rect &cursor) {
 	return key;
 }
 
-// ICP host function 0x68. The game is paused while the right Shift key is held
+// ICP host function 0x68.
+// The game is paused while the right Shift key is held
 void XentarEngine::gameIdle() {
 	idle();
 

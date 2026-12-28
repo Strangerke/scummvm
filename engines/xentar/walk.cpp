@@ -36,7 +36,7 @@ enum ObjectMove {
 
 	// In the lists only
 	kMoveCompanion = 12,	///< it follows the hero
-	kMoveRandom = 14,		///< up, down, left or right
+	kMoveRandom = 14,
 	kMoveCommand = 15,
 	kMoveListEnd = 0xFF
 };
@@ -76,13 +76,9 @@ void XentarEngine::mapForgetEvents() {
 	_icpScript.setCommonVariable(kCommonLastPlace, kNoEvent);
 }
 
-/**
- * Let the player walk until something happens.
- *
- * ICP host function 0x8C
- *
- * @return the number of an object, a place (from kPlaceEvents), a command (from kCommandEvents), or kFightEvent
- */
+// ICP host function 0x8C
+// Let the player walk until something happens.
+// Returns the number of an object, a place (from kPlaceEvents), a command (from kCommandEvents), or kFightEvent
 uint16 XentarEngine::mainLoop() {
 	if (!_lastStepTime)
 		_lastStepTime = _system->getMillis();
@@ -237,11 +233,8 @@ void XentarEngine::mainLoopInput() {
 	}
 }
 
-/**
- * Do one step of all the objects.
- *
- * ICP host function 0x0C
- */
+// ICP host function 0x0C
+// Do one step of all the objects.
 uint16 XentarEngine::mapUpdateObjects() {
 	const uint kAnimSteps = 8;
 

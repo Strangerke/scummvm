@@ -123,12 +123,47 @@ uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16
 	if (!file || !file->seek(position))
 		return 0;
 
+	return loadData(*file, segment, offset, size);
+}
+
+/** Load data into the memory of the scripts, or into a block given by farAlloc(). */
+uint32 XentarEngine::loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size) {
 	if (Common::Array<byte> *block = getFarBlock(segment)) {
 		if (offset > block->size() || size > block->size() - offset)
-			error("XentarEngine::loadFile: Can't load %u bytes of %s in the block", size, name.c_str());
-		return file->read(block->data() + offset, size);
+			error("XentarEngine::loadData: Can't load %u bytes in the block", size);
+		return stream.read(block->data() + offset, size);
 	}
-	return _icpScript.loadData(*file, segment, offset, size);
+	return _icpScript.loadData(stream, segment, offset, size);
+}
+
+/**
+ * Load an entry of a volume.
+ *
+ * The original can also allocate a far block, or only give the size of the entry,
+ * but the scripts never do it.
+ *
+ * @param segment	block given by farAlloc(), or 0 for the memory of the scripts
+ * @param offset	0xFFFF to allocate the memory with nearAlloc()
+ * @return the offset of the data, or 0 when the entry is empty
+ */
+uint16 XentarEngine::volLoad(uint16 segment, uint16 offset, uint volume, uint entry) {
+	uint32 size;
+	const bool useRatedArt = _icpScript.getCommonByte(kCommonUseRatedArt) != 0;
+	const bool quiet = _icpScript.getCommonByte(kCommonVolQuiet) != 0;
+	Common::ScopedPtr<Common::SeekableReadStream> stream(_volumes.openEntry(volume, entry, useRatedArt, size, quiet));
+	if (!stream)
+		return 0;
+
+	if (offset == 0xFFFE || (!segment && !offset))
+		error("XentarEngine::volLoad: Unexpected address %04X:%04X", segment, offset);
+
+	if (offset == 0xFFFF) {
+		segment = 0;
+		offset = _icpScript.nearAlloc(size);
+	}
+
+	loadData(*stream, segment ? segment : (uint16)IcpScript::kDataSegment, offset, size);
+	return offset;
 }
 
 /**
@@ -386,6 +421,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x63:
 		result = loadFile(_icpScript.getString(args[0]), args[1], args[2], args[3], (args[4] << 16) | args[5]);
+		break;
+	case 0x64:
+		result = volLoad(args[0], args[1], args[2], args[3]);
 		break;
 	case 0x65:
 		inputFlush();

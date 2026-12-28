@@ -57,13 +57,13 @@ struct XentarEngine::Sparkle {
 	bool swapped;
 
 	uint16 delay;			///< passes to wait before moving
-	byte speed;				///< moves in 24 passes
+	byte speed;
 	byte speedCounter;
-	byte position;			///< progress to the next move, in 24ths
+	byte position;
 	byte color;
 	byte colorCounter;
 	bool active;
-	bool drawn;				///< to be erased at the next move
+	bool drawn;
 };
 
 static void unpackPalette(const byte *packed, byte *palette) {
@@ -90,6 +90,7 @@ void XentarEngine::setUnpackedPalette(const byte *palette) {
 	_screen->setPalette(rgb, 0, kPaletteColors);
 }
 
+/** Time in ticks of the original, at 256 Hz. */
 uint16 XentarEngine::getTicks() const {
 	return (uint64)_system->getMillis() * 256 / 1000;
 }
@@ -114,14 +115,8 @@ void XentarEngine::delay(uint duration) {
 		idle();
 }
 
-/**
- * Start a timer in the script memory.
- *
- * The original has 8 bytes for it too, but counts in ticks of 1/1024 s below one second,
- * and in ticks of the BIOS from there.
- *
- * ICP host function 0x19
- */
+// ICP host function 0x19
+// Start a timer in the script memory.
 void XentarEngine::timerSet(uint16 timer, uint duration) {
 	const uint32 now = _system->getMillis();
 	_icpScript.setWord(timer, now & 0xFFFF);
@@ -171,13 +166,8 @@ void XentarEngine::picDraw(uint picture, PaletteMode paletteMode) {
 	}
 }
 
-/**
- * Draw a picture in the back buffer, without its palette.
- *
- * ICP host function 0x50
- *
- * @param picture does nothing when it's negative
- */
+// ICP host function 0x50
+// Draw a picture in the back buffer, without its palette.
 void XentarEngine::picShow(int picture) {
 	if (picture < 0)
 		return;
@@ -192,11 +182,8 @@ void XentarEngine::picShow(int picture) {
 		pagePop();
 }
 
-/**
- * Start a scene outside of the map: show a picture, and load its animations. The scripts choose the ones to play.
- *
- * ICP host function 0x90
- */
+// ICP host function 0x90
+// Start a scene outside of the map: show a picture, and load its animations. The scripts choose the ones to play.
 void XentarEngine::sceneSetBackground(uint picture) {
 	cursorHide();
 	palFadeOut();
@@ -216,11 +203,8 @@ void XentarEngine::sceneSetBackground(uint picture) {
 	cursorRestore();
 }
 
-/**
- * Replace a part of the scene by a picture. It's drawn in the back buffer first, so it appears at once.
- *
- * ICP host function 0x8B
- */
+// ICP host function 0x8B
+// Replace a part of the scene by a picture. It's drawn in the back buffer first, so it appears at once.
 void XentarEngine::picShowOver(uint picture) {
 	pageSelect(kPageBack);
 
@@ -239,7 +223,8 @@ void XentarEngine::picShowOver(uint picture) {
 	pageSelect(kPageVram);
 }
 
-// ICP host function 0x5F. Draw the frame of the screen again, when a script asked for it
+// ICP host function 0x5F.
+// Draw the frame of the screen again, when a script asked for it
 void XentarEngine::picShowPending() {
 	if (!_icpScript.getCommonByte(kCommonPicturePending))
 		return;
@@ -265,11 +250,8 @@ void XentarEngine::screenDissolve(const Common::Rect &rect) {
 	}
 }
 
-/**
- * The same, for the part of the screen used by the last picture.
- *
- * ICP host function 0x98
- */
+// ICP host function 0x98
+// The same, for the part of the screen used by the last picture.
 void XentarEngine::screenDissolveView() {
 	const int x = _icpScript.getCommonWord(kCommonViewXBytes) * 8;
 	const int y = _icpScript.getCommonWord(kCommonViewY);
@@ -277,7 +259,8 @@ void XentarEngine::screenDissolveView() {
 		y + _icpScript.getCommonWord(kCommonViewHeight)));
 }
 
-// ICP host function 0x71. It makes the screen black, before drawing the next picture
+// ICP host function 0x71.
+// It makes the screen black, before drawing the next picture
 void XentarEngine::palSetCurrent() {
 	setPalette16(kBlackPalette);
 }
@@ -300,12 +283,7 @@ void XentarEngine::palGetArgument(uint16 argument, byte *palette) const {
 	}
 }
 
-/**
- * Fade between two packed palettes.
- *
- * @param step	change of the 6-bit components at each step
- * @param delay	additional wait per frame, in quarters of a millisecond
- */
+// Fade between two packed palettes.
 void XentarEngine::palFade(const byte *to, const byte *from, uint step, uint delay) {
 	// TODO: The two other fade modes
 	byte target[kUnpackedPaletteSize], palette[kUnpackedPaletteSize];
@@ -385,7 +363,8 @@ void XentarEngine::pageSelect(uint page) {
 	_icpScript.setCommonVariable(kCommonDrawPage, page);
 }
 
-// ICP host function 0xAA. Select a page until the next pagePop()
+// ICP host function 0xAA.
+// Select a page until the next pagePop()
 void XentarEngine::pagePush(uint page) {
 	_pages.push(_drawPage);
 	pageSelect(page);
@@ -414,11 +393,8 @@ void XentarEngine::copyArea(uint dstPage, const Common::Point &dst, uint srcPage
 		getPage(dstPage).blitFrom(getPage(srcPage), src, dst);
 }
 
-/**
- * Load a set of animations, with the picture that has their images.
- *
- * ICP host function 0x0A
- */
+// ICP host function 0x0A
+// Load a set of animations, with the picture that has their images.
 void XentarEngine::animLoad(uint gphVolume, uint animVolume, uint entry) {
 	_anims.free();
 
@@ -435,7 +411,8 @@ void XentarEngine::animLoad(uint gphVolume, uint animVolume, uint entry) {
 	_anims.load(stream.get());
 }
 
-// ICP host function 0x74. The back buffer is never cleared here
+// ICP host function 0x74.
+// The back buffer is never cleared here
 void XentarEngine::screenClear() {
 	_screen->clear(0);
 }
@@ -445,11 +422,8 @@ void XentarEngine::backbufClear() {
 	_backBuffers[_backBuffer].clear(0);
 }
 
-/**
- * Keep the content of the back buffer, while a script uses it for something else.
- *
- * ICP host function 0xF8
- */
+// ICP host function 0xF8
+// Keep the content of the back buffer, while a script uses it for something else.
 void XentarEngine::backbufSwapOut() {
 	_swappedBuffer.copyFrom(_backBuffers[_backBuffer]);
 }
@@ -464,10 +438,9 @@ void XentarEngine::backbufSwapIn() {
 }
 
 /**
+ * ICP host function 0xF5
  * Show the VRAM from another place than the start of the screen, to shake the picture.
  * It has the screen, then the hidden page, then a small part that isn't used.
- *
- * ICP host function 0xF5
  *
  * @param offset in bytes. The ones after kLastOffset are negative: the picture moves down or to the right
  */
@@ -529,13 +502,8 @@ void XentarEngine::screenShowFrom(uint16 offset) {
 	waitVRetrace();
 }
 
-/**
- * Keep the part of the back buffer where the last picture is.
- *
- * ICP host function 0x7A
- *
- * @return its number, for backbufRestoreView() or farFree()
- */
+// ICP host function 0x7A
+// Keep the part of the back buffer where the last picture is.
 uint16 XentarEngine::backbufSaveView() {
 	const Common::Point pos(_icpScript.getCommonWord(kCommonViewXBytes) * 8, _icpScript.getCommonWord(kCommonViewY));
 	const uint width = _icpScript.getCommonWord(kCommonViewWidthBytes) * 8;
@@ -565,10 +533,9 @@ void XentarEngine::backbufRestoreView(uint16 view) {
 }
 
 /**
+ * ICP host function 0xA4
  * Allocate memory outside the segment of the variables. The segments given to the scripts
  * are only numbers: the saved views come first, then these blocks.
- *
- * ICP host function 0xA4
  */
 uint16 XentarEngine::farAlloc(uint32 size) {
 	for (uint i = 0; i < kMaxFarBlocks; ++i) {
@@ -589,7 +556,8 @@ Common::Array<byte> *XentarEngine::getFarBlock(uint16 segment) {
 	return &_farBlocks[segment - kMaxSavedViews - 1];
 }
 
-// ICP host function 0xA6. In the original, the views are in memory given by farAlloc()
+// ICP host function 0xA6.
+// In the original, the views are in memory given by farAlloc()
 void XentarEngine::farFree(uint16 segment) {
 	if (segment && segment <= kMaxSavedViews)
 		_savedViews[segment - 1].free();
@@ -597,13 +565,8 @@ void XentarEngine::farFree(uint16 segment) {
 		block->clear();
 }
 
-/**
- * Show a part of the back buffer in 128 frames, a few pixels at a time.
- *
- * ICP host function 0xED
- *
- * @param rect	offset in the script memory: left, top, width and height
- */
+// ICP host function 0xED
+// Show a part of the back buffer in 128 frames, a few pixels at a time.
 void XentarEngine::titleEffectA(uint16 rect) {
 	const int left = _icpScript.getWord(rect) & ~7;
 	const int top = _icpScript.getWord(rect + 2);
@@ -615,7 +578,8 @@ void XentarEngine::titleEffectA(uint16 rect) {
 	titleEffect(false);
 }
 
-// ICP host function 0xEE. Clear the part shown by titleEffectA(), in the same way
+// ICP host function 0xEE.
+// Clear the part shown by titleEffectA(), in the same way
 void XentarEngine::titleEffectB() {
 	titleEffect(true);
 }
@@ -662,10 +626,9 @@ void XentarEngine::copyRows(uint dstRow, uint srcRow, uint count) {
 }
 
 /**
+ * ICP host function 0xEF
  * Move the lines of text of the last picture, all at the same time, until they are
  * completely shown or hidden.
- *
- * ICP host function 0xEF
  *
  * @param rows	offset in the script memory: where the lines of text after the first one start.
  *				The last value has its bit 15 set, or is 0xFFFF when there is none
@@ -827,7 +790,8 @@ void XentarEngine::sparklesUpdate(Sparkle *sparkles, uint count) {
 	_screen->addDirtyRect(Common::Rect(_screen->w, _screen->h));
 }
 
-// ICP host function 0xEC. Show the company logo, until a time in milliseconds, a key or a click
+// ICP host function 0xEC.
+// Show the company logo, until a time in milliseconds, a key or a click
 void XentarEngine::logoShow(uint duration) {
 	pageSelect(kPageVram);
 	palSetCurrent();
@@ -867,13 +831,8 @@ void XentarEngine::logoShow(uint duration) {
 	// TODO: Fade the music out
 }
 
-/**
- * Prepare the frame of the fights, in the second back buffer. It depends on the place.
- *
- * ICP host function 0x57
- *
- * @param frame	from 1 to 6
- */
+// ICP host function 0x57
+// Prepare the frame of the fights, in the second back buffer. It depends on the place.
 void XentarEngine::uiSetFrame(uint frame) {
 	const uint kFrameCount = 6;
 	const uint kFirstPicture = 0x175;

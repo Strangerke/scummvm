@@ -73,22 +73,7 @@ public:
 	/** @param isDemo	the volumes are named KD*.VOL instead of KX*.VOL */
 	VolumeManager(bool isDemo) : _isDemo(isDemo) {}
 
-	/**
-	 * Load an entry of a volume. As in the original, a missing volume or an invalid
-	 * entry is a fatal error.
-	 *
-	 * @param useRatedArt	look for the uncensored volume (KR*.VOL) first
-	 * @return the entry, or nullptr when it is empty. To be deleted by the caller.
-	 */
 	Common::SeekableReadStream *load(uint volume, uint entry, bool useRatedArt = false) const;
-
-	/**
-	 * Open a volume at the start of an entry.
-	 *
-	 * @param size	size of the entry
-	 * @param quiet	only look for the uncensored volume, and return nullptr when it is missing
-	 * @return the volume, or nullptr when the entry is empty. To be deleted by the caller.
-	 */
 	Common::SeekableReadStream *openEntry(uint volume, uint entry, bool useRatedArt, uint32 &size, bool quiet = false) const;
 
 private:

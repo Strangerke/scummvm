@@ -181,6 +181,7 @@ class IcpScript {
 public:
 	/** Buffers of the engine that the scripts can read, from a near pointer */
 	enum {
+		kDataSegment = 0x1000,	///< for the near pointers
 		kMapStart = 0x3000,
 		kMapSize = 0x3000,
 		kSequenceStart = kMapStart + kMapSize,
@@ -245,7 +246,6 @@ private:
 		kCodeBufferSize = 0x7000,
 		kCodeReserve = 0x80,	///< kept free for the calls
 		/** All the variables are in one segment, so that near pointers can be used on them */
-		kDataSegment = 0x1000,
 		kDataSegmentSize = 0x10000,
 		kCommonStart = 0x1000,	///< variables shared by the scripts and the engine
 		kDataStart = 0x8000,	///< static variables, then stack
@@ -412,6 +412,7 @@ private:
 	Value popValue();
 	Value readStackValue() const;
 	void writeStackValue(const Value &value);
+	const byte &getData(uint16 segment, uint16 offset) const;
 	byte readData8(uint16 segment, uint16 offset) const;
 	uint16 readData16(uint16 segment, uint16 offset) const;
 	void writeData8(uint16 segment, uint16 offset, byte value);

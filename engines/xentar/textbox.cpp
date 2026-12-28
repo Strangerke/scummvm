@@ -57,11 +57,8 @@ void XentarEngine::boxInvert(Common::Rect rect, byte color) {
 	page.addDirtyRect(rect);
 }
 
-/**
- * Draw a frame. The corners are included, and the thickness goes inside.
- *
- * ICP host function 0x46
- */
+// ICP host function 0x46
+// Draw a frame. The corners are included, and the thickness goes inside.
 void XentarEngine::boxDrawFrame(int left, int top, int right, int bottom, uint thickness) {
 	Common::Rect rect(left, top, right + 1, bottom + 1);
 	do {
@@ -70,11 +67,8 @@ void XentarEngine::boxDrawFrame(int left, int top, int right, int bottom, uint t
 	} while (thickness-- > 1);
 }
 
-/**
- * Draw a frame, and its shadow on the right and below. The corners are included.
- *
- * ICP host function 0x44
- */
+// ICP host function 0x44
+// Draw a frame, and its shadow on the right and below. The corners are included.
 void XentarEngine::boxDrawFrameShadow(int left, int top, int right, int bottom, uint shadow) {
 	Graphics::ManagedSurface &page = getPage(_vramPage);
 	page.frameRect(Common::Rect(left, top, right + 1, bottom + 1), _boxColor);
@@ -86,13 +80,8 @@ void XentarEngine::boxDrawFrameShadow(int left, int top, int right, int bottom, 
 	}
 }
 
-/**
- * Keep a part of the screen, for a window drawn over it.
- *
- * ICP host function 0xF6
- *
- * @param color fill the area, unless it's -1
- */
+// ICP host function 0xF6
+// Keep a part of the screen, for a window drawn over it.
 void XentarEngine::boxOpenWindow(int x, int y, int width, int height, int color) {
 	if (_openWindows == kMaxWindows)
 		return;
@@ -110,11 +99,8 @@ void XentarEngine::boxOpenWindow(int x, int y, int width, int height, int color)
 		boxFillRect(x, y, width, height, color);
 }
 
-/**
- * Remove the last window.
- *
- * ICP host function 0xF7
- */
+// ICP host function 0xF7
+// Remove the last window.
 void XentarEngine::boxCloseWindow() {
 	if (!_openWindows)
 		return;
@@ -189,7 +175,8 @@ void XentarEngine::txtSetProportional() {
 	_useBiosFont = false;
 }
 
-// ICP host function 0xB4. Undo txtSetProportional(). The font isn't the one of the game anymore
+// ICP host function 0xB4.
+// Undo txtSetProportional(). The font isn't the one of the game anymore
 void XentarEngine::txtResetStyle() {
 	if (!(_textStyle & kTextProportional))
 		return;
@@ -205,7 +192,8 @@ void XentarEngine::txtSelectWindowFont() {
 		txtSetProportional();
 }
 
-// ICP host function 0x36. The cursor goes to the top left corner
+// ICP host function 0x36.
+// The cursor goes to the top left corner
 void XentarEngine::txtSetWindow(int x, int y, int width, int height) {
 	const Graphics::ManagedSurface &page = getPage(_vramPage);
 	if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > page.w || y + height > page.h)
@@ -216,7 +204,8 @@ void XentarEngine::txtSetWindow(int x, int y, int width, int height) {
 	_textCursor = Common::Point(x, y);
 }
 
-// ICP host function 0x2D. Clear the window
+// ICP host function 0x2D.
+// Clear the window
 void XentarEngine::txtFormFeed() {
 	_textCursor = Common::Point(_textWindow.left, _textWindow.top);
 	boxFillRect(_textWindow.left, _textWindow.top, _textWindow.width(), _textWindow.height(), _textBackground);
@@ -251,13 +240,8 @@ void XentarEngine::txtPuts(const Common::String &text) {
 		_textCursor.x += SystemFont::drawChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground, glyphs);
 }
 
-/**
- * Draw a text in a part of the line. The cursor goes to the end of this part.
- *
- * ICP host function 0x3A
- *
- * @param align see TextAlign
- */
+// ICP host function 0x3A
+// Draw a text in a part of the line. The cursor goes to the end of this part.
 void XentarEngine::txtPutsAligned(const Common::String &text, int width, uint align) {
 	const int textWidth = SystemFont::getTextWidth(text, _textStyle);
 	const int space = width - textWidth;
@@ -282,7 +266,8 @@ void XentarEngine::txtPutsAligned(const Common::String &text, int width, uint al
 	_textCursor.x += space - before;
 }
 
-// ICP host function 0xB8. The symbols are double-byte characters
+// ICP host function 0xB8.
+// The symbols are double-byte characters
 void XentarEngine::txtPutsSymbols(const Common::String &text) {
 	for (uint i = 0; i + 1 < text.size(); i += 2) {
 		const uint16 code = ((byte)text[i] << 8) | (byte)text[i + 1];
@@ -290,13 +275,8 @@ void XentarEngine::txtPutsSymbols(const Common::String &text) {
 	}
 }
 
-/**
- * Draw a text of the engine.
- *
- * ICP host function 0xCE
- *
- * @return its width
- */
+// ICP host function 0xCE
+// Draw a text of the engine.
 uint XentarEngine::txtPrintSystem(uint message) {
 	const Common::String text = _icpScript.getString(msgGetSystem(message));
 	txtPuts(text);
@@ -305,15 +285,9 @@ uint XentarEngine::txtPrintSystem(uint message) {
 }
 
 /**
+ * ICP host function 0x3D
  * Let the player edit a line of text. The first character typed replaces the whole text,
  * unless an edition key was used before.
- *
- * ICP host function 0x3D
- *
- * @param pos       position of the text
- * @param text      text in the script memory, with room for maxLength characters and a 0
- * @param width     of the field
- * @return 0, or -1 when the player cancels. The text is then unchanged
  */
 int XentarEngine::txtInputLine(const Common::Point &pos, uint16 text, uint maxLength, uint width) {
 	// TODO: The double-byte characters

@@ -34,6 +34,10 @@ void MessageFont::load(Common::SeekableReadStream &stream) {
 		error("MessageFont::load: The font is too short");
 }
 
+/**
+ * Draw as many words as possible on a line. The line is justified, except when
+ * the text ends on it.
+ */
 void MessageFont::drawLine(const char *&text, Graphics::Surface &dst, int y, byte color) const {
 	const uint maxWidth = dst.w;
 
@@ -123,6 +127,9 @@ uint SystemFont::getTextWidth(const Common::String &text, uint style) {
 	return width;
 }
 
+/**
+ * @return the distance to the next character
+ */
 uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
 		const byte *glyphs) {
 	// TODO: The other styles: bold, wide, with a shadow...
@@ -151,6 +158,12 @@ uint SystemFont::drawChar(byte c, Graphics::ManagedSurface &dst, const Common::P
 	return advance;
 }
 
+/**
+ * Draw a character of the engine, which is twice as wide as the others.
+ *
+ * @param code double-byte character, from kFirstSymbol
+ * @return the distance to the next character
+ */
 uint SystemFont::drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background) {
 	const uint symbol = code - kFirstSymbol;
 	if (symbol >= kSymbolCount) {

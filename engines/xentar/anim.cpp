@@ -51,6 +51,7 @@ void AnimPlayer::free() {
 }
 
 // ICP host function 0x00
+// Prepare an animation of the set, without starting it.
 void AnimPlayer::setup(uint slot, uint anim) {
 	if (_data.empty() || anim >= _animCount)
 		return;
@@ -86,6 +87,7 @@ void AnimPlayer::stopAll() {
 }
 
 // ICP host function 0x02
+// Play a slot until its end.
 void AnimPlayer::playWait(uint slot) {
 	if (_data.empty())
 		return;
@@ -133,6 +135,7 @@ void AnimPlayer::playBlocking(uint slot) {
 }
 
 // ICP host function 0x07
+// Advance all the animations when the next frame is due.
 void AnimPlayer::update() {
 	if (_data.empty())
 		return;

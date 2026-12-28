@@ -110,14 +110,13 @@ public:
 	bool hasFeature(EngineFeature f) const override;
 
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
+	Common::Array<byte> *getFarBlock(uint16 segment);
 
-	/** Time in ticks of the original, at 256 Hz. */
 	uint16 getTicks() const;
 	uint16 getAnimInterval() const { return _icpScript.getCommonWord(kCommonAnimInterval); }
 	bool isAnimEnabled() const { return _icpScript.getCommonByte(kCommonAnimEnabled) != 0; }
 	bool isAnimPaused() const { return _icpScript.getCommonByte(kCommonAnimPaused) != 0; }
 	void gameIdle();
-	/** Change a color, given as two bytes like in the pictures. */
 	void setColor(uint index, uint16 color);
 	void copyArea(uint dstPage, const Common::Point &dst, uint srcPage, const Common::Rect &src, bool masked = false);
 
@@ -134,17 +133,17 @@ private:
 	Graphics::ManagedSurface _hiddenPage;
 	Graphics::ManagedSurface _backBuffers[2];
 	uint _backBuffer;		///< which one of the back buffers is used
-	Graphics::ManagedSurface _swappedBuffer;	///< see backbufSwapOut()
+	Graphics::ManagedSurface _swappedBuffer;
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
 	uint _drawPage;
 	uint _vramPage;			///< last one of the VRAM pages that was used
-	Common::Stack<byte> _pages;	///< see pagePush()
+	Common::Stack<byte> _pages;
 	uint _animSet;			///< animations of the last picture from kVolPic1 to kVolPic4
 	AnimPlayer _anims;
-	Common::Rect _titleRect;	///< part of the screen changed by titleEffectA()
-	uint32 _lastFrame;		///< last frame shown by idle()
+	Common::Rect _titleRect;
+	uint32 _lastFrame;
 
 	enum {
 		kTrailSize = 11,
@@ -160,16 +159,16 @@ private:
 	};
 
 	TrailStep _partyTrail[kTrailSize];
-	bool _isNewView;		///< the tiles of the view were drawn since the last step of mainLoop()
-	uint32 _lastStepTime;	///< see mainLoop()
-	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];	///< tiles in _mapTiles
-	Graphics::ManagedSurface _mapTiles;	///< tiles of the view, with the bit that hides the characters
-	Graphics::ManagedSurface _mapView;	///< the same without that bit, and with the characters
+	bool _isNewView;
+	uint32 _lastStepTime;
+	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];
+	Graphics::ManagedSurface _mapTiles;
+	Graphics::ManagedSurface _mapView;
 
 	Common::Point _textCursor;
-	Common::Rect _textWindow;	///< see txtSetWindow()
-	uint _textStyle;		///< TextStyle flags
-	bool _useBiosFont;		///< for the texts with a fixed width, see txtResetStyle()
+	Common::Rect _textWindow;
+	uint _textStyle;
+	bool _useBiosFont;
 	Common::Array<byte> _biosFont;
 	byte _textColor;
 	byte _textBackground;
@@ -181,9 +180,9 @@ private:
 		kMaxFarBlocks = 4
 	};
 
-	Common::FixedStack<byte, kColorStackSize> _textColors;		///< see txtPushColors()
+	Common::FixedStack<byte, kColorStackSize> _textColors;
 	Common::FixedStack<byte, kColorStackSize> _textBackgrounds;
-	Common::FixedStack<Common::Point, kColorStackSize> _textCursors;	///< see txtPushCursor()
+	Common::FixedStack<Common::Point, kColorStackSize> _textCursors;
 
 	/** What was behind a window */
 	struct SavedArea {
@@ -191,17 +190,17 @@ private:
 		Graphics::ManagedSurface surface;
 	};
 
-	SavedArea _savedAreas[kMaxWindows];	///< one for each open window
+	SavedArea _savedAreas[kMaxWindows];
 	uint _openWindows;
-	Graphics::ManagedSurface _savedViews[kMaxSavedViews];	///< see backbufSaveView()
-	Common::Array<byte> _farBlocks[kMaxFarBlocks];	///< see farAlloc()
-	Common::Point _windowField;	///< where the player types, in the last window
+	Graphics::ManagedSurface _savedViews[kMaxSavedViews];
+	Common::Array<byte> _farBlocks[kMaxFarBlocks];
+	Common::Point _windowField;
 	uint _windowFieldWidth;
-	bool _windowFixedWidth;		///< see menuItemList()
-	int _shownPortrait;		///< in the frame of the messages, see msgDrawFrame()
-	bool _insertMode;		///< in the edited texts, see txtInputLine()
+	bool _windowFixedWidth;
+	int _shownPortrait;
+	bool _insertMode;
 
-	Common::Queue<Common::KeyState> _keys;	///< keyboard buffer
+	Common::Queue<Common::KeyState> _keys;
 	uint32 _heldKeys;
 	byte _modifiers;
 	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
@@ -209,11 +208,11 @@ private:
 	uint _rightClicks;
 	Common::Point _mousePos;
 	Common::Rect _mouseRange;
-	Common::Point _leftClickPos;	///< where the button was pressed
+	Common::Point _leftClickPos;
 	Common::Point _rightClickPos;
-	uint16 _mouseStates;	///< a bit for each cursorHide(), set when the cursor was visible
+	uint16 _mouseStates;
 
-	uint16 _menuItems;		///< list of rectangles in the script memory
+	uint16 _menuItems;
 	uint _menuFlags;
 	uint16 _menuEnabled;
 	uint16 _menuHighlighted;
@@ -294,7 +293,6 @@ private:
 	uint16 backbufSaveView();
 	void backbufRestoreView(uint16 view);
 	uint16 farAlloc(uint32 size);
-	Common::Array<byte> *getFarBlock(uint16 segment);
 	void farFree(uint16 segment);
 
 	void boxFillRect(int x, int y, int width, int height, byte color);
@@ -354,12 +352,7 @@ private:
 	void titleEffect(bool clear);
 	void copyRows(uint dstRow, uint srcRow, uint count);
 	uint16 titleDrawStep(uint16 rows, bool hide);
-
-	/**
-	 * Draw the first picture of a GPH file.
-	 *
-	 * @return false when the entry is empty
-	 */
+	
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
 	uint16 mapGetObject(uint index) const;
@@ -458,6 +451,8 @@ private:
 	uint isDosDeviceName(uint16 name);
 	void pathSetExtension(uint16 dst, uint16 src, uint16 extension);
 	uint32 loadFile(const Common::String &name, uint16 segment, uint16 offset, uint16 position, uint32 size);
+	uint32 loadData(Common::SeekableReadStream &stream, uint16 segment, uint16 offset, uint32 size);
+	uint16 volLoad(uint16 segment, uint16 offset, uint volume, uint entry);
 	bool textLoadForScript(uint script);
 	void icpRunScript(uint script, uint16 arg);
 };

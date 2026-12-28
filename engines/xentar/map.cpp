@@ -30,9 +30,9 @@ namespace Xentar {
 
 enum {
 	kTileSize = 16,
-	kTilesPerRow = 40,		///< in the picture that has the tiles
+	kTilesPerRow = 40,
 	kTileMax = 1000,
-	kTileMask = 0x0FFF,		///< the other bits aren't part of the number
+	kTileMask = 0x0FFF,
 
 	kMapViewX = 32,			///< position of the view on the screen
 	kMapViewY = 40
@@ -131,7 +131,8 @@ void XentarEngine::mapUnpack(Common::SeekableReadStream &stream) {
 	}
 }
 
-// ICP host function 0x4F. Load the characters and the objects of a map, with their animations
+// ICP host function 0x4F.
+// Load the characters and the objects of a map, with their animations
 void XentarEngine::sequenceLoad(uint sequence) {
 	_icpScript.setCommonVariable(kCommonSequence, sequence);
 
@@ -153,7 +154,8 @@ void XentarEngine::sequenceLoad(uint sequence) {
 		mapHideObject(2);
 }
 
-// ICP host function 0x0B. Prepare the table of the objects, from the data of the sequence
+// ICP host function 0x0B.
+// Prepare the table of the objects, from the data of the sequence
 void XentarEngine::mapInitObjects() {
 	const uint kTableCount = 7;
 
@@ -220,11 +222,8 @@ void XentarEngine::mapHideObject(uint index) {
 	_icpScript.setByte(flags, _icpScript.getByte(flags) | kObjectHidden);
 }
 
-/**
- * Change the way an object moves.
- *
- * ICP host function 0x11
- */
+// ICP host function 0x11
+// Change the way an object moves.
 void XentarEngine::mapSetObjectMode(uint index, byte mode) {
 	const uint16 object = mapGetObject(index);
 	_icpScript.setByte(object + kObjectMode, mode);
@@ -416,11 +415,8 @@ void XentarEngine::mapCopyView(uint page) {
 	getPage(page).blitFrom(_mapView, Common::Point(kMapViewX, kMapViewY));
 }
 
-/**
- * Move the view by one tile when the hero is near its border.
- *
- * ICP host function 0x7D
- */
+// ICP host function 0x7D
+// Move the view by one tile when the hero is near its border.
 void XentarEngine::mapScrollView() {
 	// TODO: The view turns in the 3D dungeons
 	const int kMarginX = 8;
@@ -461,11 +457,8 @@ void XentarEngine::mapScrollView() {
 	setDirtyFlags(kDirtyScroll);
 }
 
-/**
- * Show the objects at their new position, and wait until the next step.
- *
- * ICP host function 0x7F
- */
+// ICP host function 0x7F
+// Show the objects at their new position, and wait until the next step.
 void XentarEngine::screenUpdateMoves() {
 	setDirtyFlags(kDirtyMoves);
 
@@ -481,24 +474,23 @@ void XentarEngine::screenUpdateMoves() {
 	delay(_icpScript.getCommonWord(kCommonFrameDelay) + (_isNewView ? kWholeViewDuration : kViewDuration));
 }
 
-/**
- * ICP host functions 0xCF, 0xD0, 0x102 and 0x103
- *
- * @param key arrow that is enough when the hero has just used it, or 0
- */
+// ICP host functions 0xCF, 0xD0, 0x102 and 0x103
+// @param key arrow that is enough when the hero has just used it, or 0
 bool XentarEngine::heroIsFacing(byte direction, byte key) const {
 	const uint16 hero = mapGetObject(0);
 	return (_icpScript.getByte(hero + kObjectDirection) >> 1) == direction || (_icpScript.getByte(hero + kObjectKeys) & key);
 }
 
-// ICP host function 0xD1. The scripts use it to move the hero down, away from a place
+// ICP host function 0xD1.
+// The scripts use it to move the hero down, away from a place
 void XentarEngine::heroStepBack() {
 	const uint16 y = mapGetObject(0) + kObjectY;
 	_icpScript.setWord(y, _icpScript.getWord(y) + 1);
 	screenUpdateMoves();
 }
 
-// ICP host function 0x7E. Draw the parts of the screen that have changed
+// ICP host function 0x7E.
+// Draw the parts of the screen that have changed
 void XentarEngine::screenUpdate() {
 	const uint flags = _icpScript.getCommonWord(kCommonDirtyFlags);
 
@@ -518,11 +510,8 @@ void XentarEngine::screenUpdate() {
 	_icpScript.setCommonByte(kCommonMessageFlags, 0);
 }
 
-/**
- * Show the part of the hidden page where the map is.
- *
- * ICP host function 0x9C
- */
+// ICP host function 0x9C
+// Show the part of the hidden page where the map is.
 void XentarEngine::mapDissolveView() {
 	screenDissolve(Common::Rect(kMapViewX, kMapViewY, kMapViewX + _mapView.w, kMapViewY + _mapView.h));
 }
@@ -574,11 +563,8 @@ void XentarEngine::setDirtyFlags(uint flags) {
 	_icpScript.setCommonVariable(kCommonDirtyFlags, _icpScript.getCommonWord(kCommonDirtyFlags) | flags);
 }
 
-/**
- * Copy a part of the map to another place, for example to open a door.
- *
- * ICP host function 0x14
- */
+// ICP host function 0x14
+// Copy a part of the map to another place, for example to open a door.
 void XentarEngine::mapCopyTiles(const Common::Rect &src, uint x, uint y) {
 	const uint mapWidth = _icpScript.getCommonWord(kCommonMapWidth);
 

@@ -37,11 +37,7 @@ struct Surface;
 
 namespace Xentar {
 
-/**
- * Large proportional font of the messages.
- *
- * The file has the width of the 256 characters, then their images: 20 lines of 16 pixels.
- */
+// Large proportional font of the messages.
 class MessageFont {
 public:
 	enum {
@@ -49,13 +45,6 @@ public:
 	};
 
 	void load(Common::SeekableReadStream &stream);
-
-	/**
-	 * Draw as many words as possible on a line. The line is justified, except when
-	 * the text ends on it.
-	 *
-	 * @param text	text, moved to the start of the next line
-	 */
 	void drawLine(const char *&text, Graphics::Surface &dst, int y, byte color) const;
 
 private:
@@ -70,40 +59,24 @@ private:
 	Common::Array<byte> _data;
 };
 
-/** Style of the texts drawn with SystemFont */
+// Style of the texts drawn with SystemFont
 enum TextStyle {
 	kTextProportional = 1,
 	kTextHalftone = 0x20	///< every other pixel, for what can't be used
 };
 
-/**
- * Small font of the menus. Its characters have 16 lines of 8 pixels.
- *
- * The background is drawn too.
- */
+// Small font of the menus. Its characters have 16 lines of 8 pixels.
 class SystemFont {
 public:
 	enum {
 		kLineHeight = 16
 	};
 
-	/**
-	 * @param glyphs other font to use, with the same size, or nullptr
-	 * @return the distance to the next character
-	 */
 	static uint drawChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background,
 		const byte *glyphs = nullptr);
-	/**
-	 * Draw a character of the engine, which is twice as wide as the others.
-	 *
-	 * @param code double-byte character, from kFirstSymbol
-	 * @return the distance to the next character
-	 */
 	static uint drawSymbol(uint16 code, Graphics::ManagedSurface &dst, const Common::Point &pos, byte color, byte background);
 	static const uint kTabWidth = 16;
-
 	static uint getTextWidth(const Common::String &text, uint style);
-	/** @return the distance from a character to the next one */
 	static uint getCharAdvance(byte c, uint style);
 
 	enum {

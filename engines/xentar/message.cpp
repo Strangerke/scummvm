@@ -29,21 +29,16 @@
 
 namespace Xentar {
 
-/** Color of the messages. Only this bit of the pixels is changed when they appear */
 static const byte kMessageColor = 8;
 
-/** Color for each speaker, in the format of the palettes */
 static const uint16 kSpeakerColors[] = {
 	0x0FFF, 0x066F, 0x07F4, 0x02ED, 0x0E44, 0x0E2F, 0x0EE5, 0x0EEE
 };
 
-/** Where the messages are shown, when there is no map: 4 lines below the picture */
 static const Common::Rect kMessageRect(40, 312, 600, 392);
-/** The same on the map, in the frame with a portrait and in the one without */
 static const Common::Rect kPortraitTextRect(216, 72, 552, 172);
 static const Common::Rect kPlainTextRect(152, 72, 488, 172);
 
-/** Arrows to scroll a long message: x, y, width and height of each one */
 static const uint16 kMessageArrows[] = { 608, 312, 16, 16, 608, 376, 16, 16, 0xFFFF };
 static const uint16 kPortraitArrows[] = { 562, 62, 8, 16, 562, 168, 8, 16, 0xFFFF };
 static const uint16 kPlainArrows[] = { 500, 62, 8, 16, 500, 168, 8, 16, 0xFFFF };
@@ -180,10 +175,9 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 }
 
 /**
+ * ICP host function 0x88
  * Get a message of the engine, in a buffer that the scripts can read. Each paragraph
  * ends with a 0, and there is one more after the last one.
- *
- * ICP host function 0x88
  *
  * @return a near pointer
  */
@@ -208,7 +202,8 @@ uint16 XentarEngine::msgGetSystem(uint message) {
 	return buffer;
 }
 
-// ICP host function 0x94. Show a message in a window, and wait for the player
+// ICP host function 0x94.
+// Show a message in a window, and wait for the player
 void XentarEngine::msgShowWait(uint message) {
 	txtPushColors();
 	msgwinLayout(-1, -1, msgGetSystem(message), 0xFFFF, IcpScript::getCommonPointer(kCommonWindowRects), 0);
@@ -218,9 +213,8 @@ void XentarEngine::msgShowWait(uint message) {
 }
 
 /**
- * Ask a question in a window.
- *
  * ICP host function 0x95
+ * Ask a question in a window.
  *
  * @param message system message, with a line for each answer
  * @param enabled mask of the lines that can be selected
@@ -242,9 +236,8 @@ int XentarEngine::msgAsk(uint message, uint16 enabled) {
 }
 
 /**
- * Open a window where the player types a text, and close it at the end.
- *
  * ICP host function 0x93
+ * Open a window where the player types a text, and close it at the end.
  *
  * @param message system message, with a field: ^[     ]
  * @param text    first value of the field, then what the player typed
@@ -270,7 +263,8 @@ int XentarEngine::msgInputString(int x, int y, uint message, uint16 text, uint m
 	return result;
 }
 
-// ICP host function 0xDC. The first letter becomes a capital, and the others don't stay so
+// ICP host function 0xDC.
+// The first letter becomes a capital, and the others don't stay so
 void XentarEngine::strCapitalize(uint16 text) {
 	byte c = _icpScript.getByte(text);
 	if (!c)
@@ -575,9 +569,8 @@ void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) 
 }
 
 /**
- * Show messages, one after the other.
- *
  * ICP host functions 0xC8 to 0xCC
+ * Show messages, one after the other.
  *
  * @param portrait see msgShow(), or -1 for a window at another place on the map
  * @return false when they can't be shown yet

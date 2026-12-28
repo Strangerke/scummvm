@@ -42,22 +42,18 @@ class AnimPlayer {
 public:
 	AnimPlayer(XentarEngine *engine);
 
-	/** Load a set of animations, and prepare all of them. The stream can be nullptr when there is none. */
 	void load(Common::SeekableReadStream *stream);
 	void free();
 
-	/** Prepare an animation of the set, without starting it. */
 	void setup(uint slot, uint anim);
 	void start(uint slot);
 	void stop(uint slot);
 	void stopAll();
 
-	/** Play a slot until its end. */
 	void playWait(uint slot);
 	void playAllWait();
 	void playBlocking(uint slot);
-
-	/** Advance all the animations when the next frame is due. */
+	
 	void update();
 
 private:

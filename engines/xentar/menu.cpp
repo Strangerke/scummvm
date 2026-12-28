@@ -106,7 +106,8 @@ int XentarEngine::rectFindInList(const Common::Point &pos, uint16 rects) const {
 	return -1;
 }
 
-// ICP host function 0x4E. Move the mouse to the center of a rectangle, unless it's already inside
+// ICP host function 0x4E.
+// Move the mouse to the center of a rectangle, unless it's already inside
 void XentarEngine::rectCenter(int index, uint16 rects) {
 	const Common::Rect rect = getScriptRect(rects, index);
 	if (rect.contains(_mousePos))
@@ -141,7 +142,8 @@ static int bitFindFirst(uint16 value) {
 	return -1;
 }
 
-// ICP host functions 0x69 and 0x97. Draw the highlight, or remove it, as it's a XOR
+// ICP host functions 0x69 and 0x97.
+// Draw the highlight, or remove it, as it's a XOR
 void XentarEngine::menuDrawHighlight() {
 	const byte kHighlightColor = 7;
 
@@ -152,7 +154,8 @@ void XentarEngine::menuDrawHighlight() {
 	boxInvert(getScriptRect(_menuItems, selection), kHighlightColor);
 }
 
-// ICP host function 0x96. Does nothing when the item is disabled
+// ICP host function 0x96.
+// Does nothing when the item is disabled
 void XentarEngine::menuSetSelection(int item) {
 	if (item == menuGetSelection())
 		return;
@@ -323,13 +326,9 @@ uint XentarEngine::menuRun(uint16 items, uint flags, uint16 enabled, uint16 high
 	return key;
 }
 
-/**
- * Let the player choose a line of the last window, and close it.
- *
- * ICP host function 0x9B
- *
- * @return the line, or -1 when the player cancels
- */
+// ICP host function 0x9B
+// Let the player choose a line of the last window, and close it.
+// @return the line, or -1 when the player cancels
 int XentarEngine::menuRunOpen(uint flags, uint16 enabled) {
 	const Common::Point oldPos = _mousePos;
 	const uint key = menuRun(IcpScript::getCommonPointer(kCommonWindowRects), flags, enabled, 0xFFFF, -2);
@@ -341,13 +340,8 @@ int XentarEngine::menuRunOpen(uint flags, uint16 enabled) {
 	return (key & (kMenuRightClick | kKeySpace)) ? -1 : menuGetSelection();
 }
 
-/**
- * Copy the lines of a system message.
- *
- * ICP host function 0xBE
- *
- * @return the position after the last line, for the next ones
- */
+// ICP host function 0xBE
+// Copy the lines of a system message.
 uint16 XentarEngine::strAppendSystem(uint16 dst, uint message) {
 	uint16 src = msgGetSystem(message);
 	do {
@@ -374,16 +368,16 @@ void XentarEngine::menuBuildFromTexts(uint first, uint last, uint step, int mark
 	_icpScript.setByte(dst, 0);
 }
 
-// ICP host function 0x9A. Open a window with the menu, above the commands
+// ICP host function 0x9A.
+// Open a window with the menu, above the commands
 void XentarEngine::msgwinPrint(uint16 enabled) {
 	msgwinLayout((int16)_icpScript.getCommonWord(kCommonMenuX), kMenuBottomY, IcpScript::getCommonPointer(kCommonMenuText),
 		enabled, IcpScript::getCommonPointer(kCommonWindowRects), kWindowAbove);
 }
 
 /**
- * Let the player choose between system messages.
- *
  * ICP host function 0x91
+ * Let the player choose between system messages.
  *
  * @param enabled mask of the ones that can be selected
  * @param marked  current one, or -1
@@ -397,9 +391,8 @@ int XentarEngine::menuChoose(uint first, uint last, uint step, uint16 enabled, i
 }
 
 /**
- * Let the player choose a digit, in the field of a system message.
- *
  * ICP host function 0x99
+ * Let the player choose a digit, in the field of a system message.
  *
  * @return the position of the digit, or -1 when the player cancels
  */
@@ -465,9 +458,8 @@ uint16 XentarEngine::menuBuildItems(uint first, uint last, uint16 shownFlags, ui
 }
 
 /**
- * Let the player choose one of the items. The script finds its number in kCommonMenuItems.
- *
  * ICP host function 0x8A
+ * Let the player choose one of the items. The script finds its number in kCommonMenuItems.
  *
  * @param first        range of the items, without the last one
  * @param shownFlags   flags of the items to show

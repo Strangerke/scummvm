@@ -37,8 +37,8 @@ enum {
 	kMemberHp = 6,
 	kMemberMaxMp = 8,
 	kMemberMp = 10,
-	kMemberY = 12,			///< position in the panel
-	kMemberFlags = 14,		///< see MemberFlag
+	kMemberY = 12,
+	kMemberFlags = 14,
 	kMemberGaugeLevel = 17,
 	kMemberGauge = 18,		///< size of the attack gauge, from 1 to 8
 	kMemberTactic = 19,
@@ -63,10 +63,10 @@ enum {
 	kPanelY = 304,
 	kPanelWidth = 576,
 	kPanelHeight = 72,
-	kBottomLineY = 358,		///< commands and gold
+	kBottomLineY = 358,
 
 	kGaugeColor = 6,
-	kEmptyColor = 2			///< lost HP and MP
+	kEmptyColor = 2	
 };
 
 /** @return a near pointer to a member of the party */
@@ -84,7 +84,8 @@ void XentarEngine::statusSetTextColors() {
 	txtSetFgBg(7, 0);
 }
 
-// ICP host function 0x80. Draw the panel under the map
+// ICP host function 0x80.
+// Draw the panel under the map
 void XentarEngine::statusDrawPanel() {
 	if (_icpScript.getCommonByte(kCommonNoFrame))
 		return;
@@ -194,7 +195,8 @@ void XentarEngine::statusDrawTactic(uint16 member) {
 	cursorRestore();
 }
 
-// ICP host function 0x84. With many HP, the bar has two lines
+// ICP host function 0x84.
+// With many HP, the bar has two lines
 void XentarEngine::statusDrawHp(uint16 member) {
 	const int kBarX = 416;
 	const int kBarWidth = 184;
@@ -235,7 +237,8 @@ void XentarEngine::statusDrawBar(int x, int y, int width, int height, int length
 	boxFillRect(x + maxLength, y, width - maxLength, height, 0);
 }
 
-// ICP host function 0x85. Only the member who fights with magic has MP
+// ICP host function 0x85.
+// Only the member who fights with magic has MP
 void XentarEngine::statusDrawMp(uint16 member) {
 	const byte kNeededFlags = kMemberMagic | kMemberPresent;
 	const int kBarWidth = 88;
@@ -300,11 +303,8 @@ static uint getGoldStep(uint amount) {
 	return amount >= 100 ? 10 : 1;
 }
 
-/**
- * Give gold to the player. The number on the screen goes up in several steps.
- *
- * ICP host function 0xD3
- */
+// ICP host function 0xD3
+// Give gold to the player. The number on the screen goes up in several steps.
 void XentarEngine::goldAdd(uint amount) {
 	const uint32 kMaxGold = 99999999;
 	const uint kStepDuration = 8;
@@ -360,14 +360,8 @@ void XentarEngine::partyHealAll() {
 	setDirtyFlags(kDirtyStatus);
 }
 
-/**
- * Let the player choose a member of the party, unless the hero is alone.
- *
- * ICP host function 0xD9
- *
- * @param enabled mask of the members, with 8 for all of them
- * @return the member, or -1 when the player cancels
- */
+// ICP host function 0xD9
+// Let the player choose a member of the party, unless the hero is alone.
 int XentarEngine::partyChooseMember(uint16 enabled) {
 	const uint kFirstMessage = 0x1644;
 
@@ -405,7 +399,8 @@ void XentarEngine::memberChooseTactic(uint16 member) {
 	setDirtyFlags(kDirtyStatus);
 }
 
-// ICP host function 0x8F. The first line of the menu is its title
+// ICP host function 0x8F.
+// The first line of the menu is its title
 void XentarEngine::memberChooseTarget(uint16 member) {
 	const int target = menuChoose(0x159A, 0x159D, 1, 0xFFFE, _icpScript.getByte(member + kMemberTarget) + 1);
 	if (target < 1)
@@ -415,11 +410,8 @@ void XentarEngine::memberChooseTarget(uint16 member) {
 	setDirtyFlags(kDirtyStatus);
 }
 
-/**
- * Find if the party has an item with one of these flags.
- *
- * ICP host function 0xD5
- */
+// ICP host function 0xD5
+// Find if the party has an item with one of these flags.
 bool XentarEngine::itemHaveWithFlags(uint first, uint last, uint16 flags) const {
 	const uint kItemSize = 8;
 
@@ -446,7 +438,8 @@ uint XentarEngine::magicGetMenuMask() const {
 	return mask;
 }
 
-// ICP host function 0xDD. Look for an item that can be used at this place
+// ICP host function 0xDD.
+// Look for an item that can be used at this place
 bool XentarEngine::itemHaveUsable() const {
 	return itemHaveWithFlags(0x70, 0x80, _icpScript.getCommonWord(kCommonUsableItemFlag));
 }
@@ -456,7 +449,8 @@ bool XentarEngine::itemHaveSpecial() const {
 	return _icpScript.getCommonWord(kCommonSpecialItems) || _icpScript.getCommonWord(kCommonSpecialItems + 2);
 }
 
-// ICP host function 0xA2. The panel is drawn again after the last one
+// ICP host function 0xA2.
+// The panel is drawn again after the last one
 void XentarEngine::itemUseOne(uint item) {
 	const byte count = _icpScript.getCommonByte(kCommonItemCounts + item);
 	if (!count)
@@ -473,9 +467,8 @@ void XentarEngine::itemUseOne(uint item) {
 }
 
 /**
- * Get the members of the party.
- *
  * ICP host function 0xD7
+ * Get the members of the party.
  *
  * @param hurtOnly only the ones who don't have all their HP
  * @return a bit for each member

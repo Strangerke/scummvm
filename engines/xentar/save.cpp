@@ -39,7 +39,7 @@ enum {
 	kSaveEntrySize = 14,
 	kSaveNameSize = 8,
 	kSaveEntryMap = 9,
-	kSaveEntryDate = 10		///< 32 bits, date and time in the DOS format
+	kSaveEntryDate = 10
 };
 
 /** Header of a saved game */
@@ -57,10 +57,9 @@ enum {
 static const char *const kSavePattern = "kox##.rec";
 
 /**
+ * ICP host function 0x5B
  * List the saved games. They are in the ScummVM saves directory, from kox00.rec
  * to kox99.rec
- *
- * ICP host function 0x5B
  *
  * @return the number of saved games
  */
@@ -102,9 +101,8 @@ uint XentarEngine::saveListFiles() {
 }
 
 /**
- * Check a saved game, decrypt it, then set the variables that it contains.
- *
  * ICP host function 0x5E
+ * Check a saved game, decrypt it, then set the variables that it contains.
  *
  * @param segment	block given by farAlloc()
  * @return 0, or the number of the check that failed
@@ -156,9 +154,8 @@ uint XentarEngine::saveCheckHeader(uint16 segment) {
 }
 
 /**
- * Prepare a saved game: copy the variables after the header, and encrypt them.
- *
  * ICP host function 0x5D
+ * Prepare a saved game: copy the variables after the header, and encrypt them.
  *
  * @param segment	block given by farAlloc()
  */
@@ -204,12 +201,10 @@ void XentarEngine::saveWriteHeader(uint16 segment) {
 }
 
 /**
+ * ICP host function 0xE9
  * Save a block given by farAlloc() in the ScummVM saves directory.
- *
  * Unlike the original, only the names from KOX00 to KOX99 are accepted, because
  * ScummVM gives a number to each saved game.
- *
- * ICP host function 0xE9
  *
  * @return the number of bytes written, 0 when it fails
  */
@@ -224,7 +219,6 @@ uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16
 	if (!block || offset > block->size() || size > block->size() - offset)
 		error("XentarEngine::saveFile: Can't save %u bytes in %s", size, name.c_str());
 
-	// The files of the original aren't compressed
 	Common::ScopedPtr<Common::OutSaveFile> file(_system->getSavefileManager()->openForSaving(fileName, false));
 	if (!file)
 		return 0;
@@ -234,13 +228,8 @@ uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16
 	return file->err() ? 0 : written;
 }
 
-/**
- * Delete a saved game.
- *
- * ICP host function 0x60
- *
- * @return 0, or the DOS error 2 when the file doesn't exist
- */
+// ICP host function 0x60
+// Delete a saved game.
 uint XentarEngine::saveDelete(const Common::String &name) {
 	const uint kFileNotFound = 2;
 	const Common::String fileName = getSaveFileName(name);

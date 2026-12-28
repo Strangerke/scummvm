@@ -27,6 +27,11 @@
 
 namespace Xentar {
 
+/**
+ * Open the texts of an entry. When it is empty, the previous texts are kept.
+ *
+ * @return false if the entry is empty
+ */
 bool TextBank::open(const VolumeManager &volumes, uint entry) {
 	if (entry == _entry)
 		return true;
@@ -55,6 +60,7 @@ bool TextBank::open(const VolumeManager &volumes, uint entry) {
 	return true;
 }
 
+/** Read and decode a message. It has one or more paragraphs, with a 0 after each and one more at the end. */
 void TextBank::getText(uint message, Common::Array<char> &text) {
 	uint index = 0;
 	while (index < _messages.size() && _messages[index] != message)

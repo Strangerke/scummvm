@@ -68,6 +68,7 @@ void XentarEngine::setPalette16(const byte *palette) {
 }
 
 // ICP host function 0xC6
+// Change a color, given as two bytes like in the pictures.
 void XentarEngine::setColor(uint index, uint16 color) {
 	const byte packed[2] = { (byte)(color & 0xFF), (byte)(color >> 8) };
 	byte rgb[3];
@@ -77,6 +78,7 @@ void XentarEngine::setColor(uint index, uint16 color) {
 }
 
 // ICP host function 0x53
+// Draw the first picture of a GPH file.
 bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode) {
 	Common::ScopedPtr<Common::SeekableReadStream> gph(_volumes.load(volume, entry, _icpScript.getCommonByte(kCommonUseRatedArt) != 0));
 	if (!gph)

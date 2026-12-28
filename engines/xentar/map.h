@@ -37,15 +37,15 @@ enum {
 	kObjectWidth = 4,
 	kObjectHeight = 6,
 	kObjectDirection = 8,
-	kObjectFlags = 9,		///< see ObjectFlag
+	kObjectFlags = 9,
 	kObjectSequence = 10,
-	kObjectMode = 11,		///< how it moves
-	kObjectCounters = 12,	///< 4 bytes, the next ones
-	kObjectScriptPos = 12,	///< in the list of moves of its mode
-	kObjectMove = 14,		///< see ObjectMove
-	kObjectMoveCount = 15,	///< number of times that the move is still done, 15 = forever
-	kObjectState = 16,		///< see ObjectState
-	kObjectKeys = 17		///< arrows that move it, with kObjectUseKeys
+	kObjectMode = 11,
+	kObjectCounters = 12,
+	kObjectScriptPos = 12,
+	kObjectMove = 14,
+	kObjectMoveCount = 15,
+	kObjectState = 16,
+	kObjectKeys = 17
 };
 
 enum ObjectFlag {
@@ -61,7 +61,6 @@ enum ObjectState {
 	kStateAnimated = 0x10	///< its picture changes, even when it doesn't move
 };
 
-/** Bit of the arrow = 1 << direction. kObjectDirection is twice the direction, plus the step of the picture. */
 enum {
 	kDirectionUp = 0,
 	kDirectionDown = 1,
@@ -75,7 +74,7 @@ enum {
  */
 enum {
 	kViewDuration = 60,
-	kWholeViewDuration = 125	///< when all the tiles are copied to the screen
+	kWholeViewDuration = 110	///< when all the tiles are copied to the screen
 };
 
 /** The offsets in the data of a sequence start before the data */
