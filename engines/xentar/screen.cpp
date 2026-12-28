@@ -476,6 +476,29 @@ void XentarEngine::screenShowFrom(uint16 offset) {
 	const uint kLineBytes = 80;
 	const uint kPageBytes = kLineBytes * 400;
 
+	// Improvement: only the earthquake uses this function. Its script makes the offset
+	// from two unsigned bytes, a number of 4 lines and a number of 8 pixels. Read them as signed instead
+	// In the first map, when rescuing Mona, the screen shakes when displaying the bandits.
+	// Without this, the screen was jumping only to the up and to the right, and that values that should 
+	// be negative were making the screen jump look really bad. Now it's smooth and multidirectional,
+	// and looks like something expected.
+	const int kStepBytes = kLineBytes * 4;
+	int16 rows = offset / kStepBytes;
+	int16 columns = offset % kStepBytes;
+	// 256 * 320 is 16384 after the overflow on 16 bits
+	if (rows > 24) {
+		rows = (offset - 0x4000) / kStepBytes;
+		columns = (offset - 0x4000) % kStepBytes;
+		if (columns < 0) {
+			columns += kStepBytes;
+			--rows;
+		}
+	}
+	if (columns >= 128)
+		columns -= 256;
+	offset = rows * kStepBytes + columns;
+	// End of improvement
+
 	if (offset) {
 		// Lines before the start of the screen. The remaining bytes only move the picture when there are none
 		const uint linesBefore = (offset > kLastOffset) ? (0x10000 - offset) / kLineBytes : 0;
