@@ -410,6 +410,7 @@ private:
 	bool mapMoveDiagonal(uint16 object, uint vertical, uint horizontal);
 	bool mapMoveKeys(uint16 object, byte keys);
 	uint16 mapGetPlaceEvent(uint16 object) const;
+	uint16 mapFindZone() const;
 	void mapCheckPlace(uint16 object);
 	void mapCheckEvents(uint16 object);
 

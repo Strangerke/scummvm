@@ -228,6 +228,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x11:
 		mapSetObjectMode(args[0], args[1]);
 		break;
+	case 0x12:
+		result = mapFindZone();
+		break;
 	case 0x13:
 		mapPlaceParty(args[0], true);
 		break;

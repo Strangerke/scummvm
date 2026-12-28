@@ -585,6 +585,28 @@ uint16 XentarEngine::mapGetPlaceEvent(uint16 object) const {
 	return kNoEvent;
 }
 
+/**
+ * The zones give the enemies of the random fights.
+ *
+ * @return the number of the first zone where the hero is, or 0xFFFF
+ */
+uint16 XentarEngine::mapFindZone() const {
+	const uint kZoneSize = 10;
+
+	const uint16 hero = mapGetObject(0);
+	const int16 x = _icpScript.getWord(hero + kObjectX);
+	const int16 y = _icpScript.getWord(hero + kObjectY);
+
+	// Left, top, right, bottom, then the number
+	for (uint16 zone = getSequenceTable(6); _icpScript.getWord(zone) != 0xFFFF; zone += kZoneSize) {
+		if (x >= (int16)_icpScript.getWord(zone) && x <= (int16)_icpScript.getWord(zone + 4) &&
+				y >= (int16)_icpScript.getWord(zone + 2) && y <= (int16)_icpScript.getWord(zone + 6))
+			return _icpScript.getWord(zone + 8);
+	}
+
+	return 0xFFFF;
+}
+
 /** Set the event of the place where the hero is, unless it was already there */
 void XentarEngine::mapCheckPlace(uint16 object) {
 	const uint16 event = mapGetPlaceEvent(object);
