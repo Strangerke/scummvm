@@ -98,20 +98,30 @@ bool GphDecoder::getImage(uint index, Common::SeekableReadStream &gph, PaletteMo
 	gph.seek(gph.readUint32LE() + 4);
 
 	const uint16 flags = gph.readUint16LE();
-	if (flags & 4)
-		return false;
-
-	if (paletteMode == kPaletteIgnore) {
-		gph.skip(kPackedPaletteSize);
-		return false;
+	bool shown = false;
+	if (!(flags & 4)) {
+		if (paletteMode == kPaletteIgnore) {
+			gph.skip(kPackedPaletteSize);
+		} else {
+			gph.read(_scenePalette, kPackedPaletteSize);
+			if (paletteMode == kPaletteShow) {
+				showScenePalette();
+				shown = true;
+			}
+		}
 	}
 
-	gph.read(_scenePalette, kPackedPaletteSize);
-	if (paletteMode != kPaletteShow)
-		return false;
+	// The position is needed even when the picture isn't drawn. decode() reads it again
+	const int64 pos = gph.pos();
+	const uint x1 = gph.readUint16LE();
+	const uint y1 = gph.readUint16LE();
+	const int width = gph.readUint16LE() + 1 - x1;
+	const int height = MIN<int>(gph.readUint16LE() + 1 - y1, kMaxHeight);
+	if (width > 0 && height > 0)
+		_rect = Common::Rect(x1 * 2, y1, (x1 + width) * 2, y1 + height);
+	gph.seek(pos);
 
-	showScenePalette();
-	return true;
+	return shown;
 }
 
 // The original can also draw at another position, or unpack in a memory block,
