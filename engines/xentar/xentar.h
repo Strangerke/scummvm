@@ -427,6 +427,7 @@ private:
 	void memberChooseTactic(uint16 member);
 	void memberChooseTarget(uint16 member);
 	void statusDrawCommands();
+	void statusDrawFightCommands();
 	void statusDrawCommandLine(uint firstMessage, uint count);
 	bool itemHaveWithFlags(uint first, uint last, uint16 flags) const;
 	uint magicGetMenuMask() const;
@@ -440,6 +441,9 @@ private:
 	void fightHideEffects();
 	byte *fightGetTiles(uint16 variable);
 	void fightAddFighter(byte *tiles, uint16 fighter);
+	void fightDrawTiles();
+	void fightDrawParty();
+	void fightDrawScreen();
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);

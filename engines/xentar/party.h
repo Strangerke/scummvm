@@ -65,6 +65,11 @@ enum {
 
 /** Parts of the screen to draw again during a fight */
 enum FightDirtyFlag {
+	kFightDirtyHp = 0x01,	///< a bit for each member of the party
+	kFightDirtyMp = 0x08,
+	kFightDirtyGauge = 0x10,	///< a bit for each of the first two members
+	kFightDirtyCommands = 0x80,
+	kFightDirtyEnemies = 0x3F00,	///< a bit for each enemy
 	kFightDirtyPalette = 0x8000
 };
 
@@ -75,6 +80,12 @@ enum FighterFlag {
 	kFighterUnused = 0x8000,
 	kFighterGone = kFighterAbsent | kFighterDead | kFighterUnused
 };
+
+/** MP of the spells. The enemies have the same ones */
+enum {
+	kSpellCount = 4
+};
+static const byte kSpellCosts[kSpellCount] = { 5, 3, 4, 5 };
 
 enum MemberFlag {
 	kMemberMagic = 0x04,	///< fights with magic only

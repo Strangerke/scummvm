@@ -72,7 +72,7 @@ void XentarEngine::statusDrawPanel() {
 		statusDrawMember(getMember(i));
 
 	if (_icpScript.getCommonByte(kCommonNoFadeIn)) {
-		// TODO: The commands of the fights
+		statusDrawFightCommands();
 	} else {
 		statusDrawCommands();
 		statusDrawGold();
@@ -498,6 +498,31 @@ void XentarEngine::statusDrawCommands() {
 		mask |= kCommandItems;
 	if (magicGetMenuMask())
 		mask |= kCommandMagic;
+
+	_icpScript.setCommonVariable(kCommonEnabledCommands, mask);
+	statusDrawCommandLine(kFirstCommand, kCommandCount);
+}
+
+// The same during the fights: the spells are commands too.
+void XentarEngine::statusDrawFightCommands() {
+	const uint kFirstCommand = 0x1536;
+	const uint kCommandCount = 7;
+
+	uint mask = 0x200F;
+	if (_icpScript.getByte(getMember(1) + kMemberFlags) & kMemberPresent)
+		mask |= 0x70;
+	if (_icpScript.getCommonByte(kCommonNoFadeIn) == 1)
+		mask |= 0x4000;
+	if (_icpScript.getByte(getMember(2) + kMemberFlags) & kMemberPresent) {
+		mask |= 0x80;
+		const int16 mp = _icpScript.getWord(getMember(2) + kMemberMp);
+		for (uint i = 0; i < kSpellCount && !_icpScript.getCommonByte(kCommonFleeing); ++i) {
+			if (_icpScript.getCommonByte(kCommonSpellLevels + i) && mp >= kSpellCosts[i])
+				mask |= 0x200 << i;
+		}
+	}
+	if (itemHaveWithFlags(0x70, 0x80, 0x10))
+		mask |= kCommandItems;
 
 	_icpScript.setCommonVariable(kCommonEnabledCommands, mask);
 	statusDrawCommandLine(kFirstCommand, kCommandCount);

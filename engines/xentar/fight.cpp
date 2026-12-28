@@ -133,4 +133,108 @@ void XentarEngine::fightAddFighter(byte *tiles, uint16 fighter) {
 	}
 }
 
+// Draw the cells that have changed. As on the map, the place can hide the fighters.
+void XentarEngine::fightDrawTiles() {
+	const byte kTransparentColor = 8;
+	const byte kInFront = 8;
+
+	const byte *tiles = fightGetTiles(kCommonFightTiles);
+	byte *shownTiles = fightGetTiles(kCommonFightShownTiles);
+	for (uint i = 0; i < kFightWidth * kFightHeight; ++i) {
+		const byte *cell = tiles + i * kCellSize;
+		if (!memcmp(cell, shownTiles + i * kCellSize, kCellSize))
+			continue;
+
+		const int left = kMapViewX + i % kFightWidth * kTileSize;
+		const int top = kMapViewY + i / kFightWidth * kTileSize;
+		for (uint layer = 0; layer < kLayerCount; ++layer) {
+			uint tile = READ_LE_UINT16(cell + layer * 2);
+			if (tile == kNoTile)
+				continue;
+			tile &= kTileMask;
+			const uint place = READ_LE_UINT16(cell) & kTileMask;
+			if (tile >= kTileMax || place >= kTileMax)
+				error("XentarEngine::fightDrawTiles: Wrong tile %u", tile);
+
+			for (int y = 0; y < kTileSize; ++y) {
+				const Graphics::ManagedSurface &pictures = _backBuffers[_backBuffer];
+				const byte *src = (const byte *)pictures.getBasePtr(tile % kTilesPerRow * kTileSize, tile / kTilesPerRow * kTileSize + y);
+				const byte *mask = (const byte *)pictures.getBasePtr(place % kTilesPerRow * kTileSize, place / kTilesPerRow * kTileSize + y);
+				byte *dst = (byte *)_screen->getBasePtr(left, top + y);
+				for (int x = 0; x < kTileSize; ++x) {
+					if (!layer)
+						dst[x] = src[x] & ~kInFront;
+					else if (src[x] != kTransparentColor && !(mask[x] & kInFront))
+						dst[x] = src[x];
+				}
+			}
+		}
+	}
+	_screen->addDirtyRect(Common::Rect(kMapViewX, kMapViewY, kMapViewX + kFightWidth * kTileSize, kMapViewY + kFightHeight * kTileSize));
+	memcpy(shownTiles, tiles, kFightTilesSize);
+}
+
+void XentarEngine::fightDrawParty() {
+	const uint flags = _icpScript.getCommonWord(kCommonFightDirtyFlags);
+	if (!flags)
+		return;
+
+	cursorHide();
+	txtPushColors();
+	statusSetTextColors();
+	pageSelect(kPageVram);
+
+	for (uint i = 0; i < kMemberCount; ++i) {
+		if (flags & (kFightDirtyHp << i))
+			statusDrawHp(getMember(i));
+	}
+	if (flags & kFightDirtyMp)
+		statusDrawMp(getMember(2));
+	for (uint i = 0; i < 2; ++i) {
+		if (flags & (kFightDirtyGauge << i))
+			statusDrawAttackGauge(getMember(i));
+	}
+	if (flags & kFightDirtyEnemies)
+		fightDrawEnemyBars(flags);
+
+	txtPopColors();
+	cursorRestore();
+}
+
+// ICP host function 0x9D
+// Draw the fight.
+void XentarEngine::fightDrawScreen() {
+	// The party is drawn between the enemies
+	static const byte kDrawOrder[kFighterCount] = { 0, 1, 6, 2, 3, 7, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 };
+
+	byte *tiles = fightGetTiles(kCommonFightTiles);
+	const uint16 map = _icpScript.getCommonWord(kCommonFightMap);
+	const uint mapWidth = _icpScript.getWord(map);
+	memset(tiles, 0xFF, kFightTilesSize);
+	for (uint y = 0; y < kFightHeight; ++y) {
+		for (uint x = 0; x < kFightWidth; ++x)
+			WRITE_LE_UINT16(tiles + y * kRowSize + x * kCellSize, _icpScript.getWord(map + 4 + (y * mapWidth + x) * 2) & kTileMask);
+	}
+
+	const uint16 fighters = _icpScript.getCommonWord(kCommonEnemies);
+	for (uint i = 0; i < kFighterCount; ++i)
+		fightAddFighter(tiles, fighters + kDrawOrder[i] * kFighterSize);
+
+	cursorHide();
+	fightDrawTiles();
+	// TODO: The numbers over the fighters
+	cursorRestore();
+
+	if (_icpScript.getCommonWord(kCommonFightDirtyFlags) & kFightDirtyCommands) {
+		statusDrawFightCommands();
+		if ((int16)_icpScript.getCommonWord(kCommonFightSelection) >= 8)
+			_icpScript.setCommonVariable(kCommonFightSelection, 0xFFFF);
+	}
+	fightDrawParty();
+	if (_icpScript.getCommonWord(kCommonFightDirtyFlags) & kFightDirtyPalette)
+		palFadeIn();
+	_icpScript.setCommonVariable(kCommonFightDirtyFlags, 0);
+	gameIdle();
+}
+
 } // End of namespace Xentar

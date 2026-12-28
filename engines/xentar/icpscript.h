@@ -66,6 +66,7 @@ enum CommonOffset {
 	kCommonMapTop = 0x07CC,
 	kCommonMapRight = 0x07CE,
 	kCommonMapBottom = 0x07D0,
+	kCommonSpellLevels = 0x0576,	///< a byte for each of the 4 spells
 	kCommonGold = 0x07D2,			///< 32 bits
 	kCommonLastTouched = 0x07E4,	///< last object touched by the hero, or -1
 	kCommonLastPlace = 0x07E6,		///< last event of the place where the hero is, or -1
@@ -148,6 +149,7 @@ enum CommonOffset {
 	kCommonHeroKeys = 0x149C,		///< byte, arrows of the last step of the hero
 	kCommonWaitRelease = 0x14A0,	///< byte, wait for the release of the keys before the main loop
 	kCommonNoFights = 0x14A1,		///< byte
+	kCommonFleeing = 0x149F,		///< byte, set when the party flees
 	kCommonNoPlaceEvent = 0x14A3,	///< byte, no event when the hero doesn't move
 	kCommonNoMapView = 0x14A4,		///< byte, the view doesn't follow the hero
 	kCommonNoFrame = 0x14A6,		///< byte, the frame of the screen isn't drawn
