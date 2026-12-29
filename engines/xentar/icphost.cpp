@@ -469,6 +469,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x6A:
 		result = menuRun(args[0], args[1], args[2], args[3], (int16)args[4]);
 		break;
+	case 0x6B:
+		result = inputWaitTimeout(args[0]);
+		break;
 	case 0x6D:
 		inputWaitRelease();
 		break;
@@ -539,11 +542,20 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x88:
 		result = msgGetSystem(args[0]);
 		break;
+	case 0x89:
+		result = msgGetScene(args[0]);
+		break;
 	case 0x90:
 		sceneSetBackground(args[0]);
 		break;
 	case 0x91:
 		result = menuChoose(args[0], args[1], args[2], args[3], (int16)args[4]);
+		break;
+	case 0x92:
+		menuBuildFromTexts(args[2], args[3], args[4], (int16)args[7]);
+		msgwinLayout((int16)args[0], (int16)args[1], IcpScript::getCommonPointer(kCommonMenuText), args[5],
+			IcpScript::getCommonPointer(kCommonWindowRects), args[6]);
+		result = menuRunOpen(kMenuVertical | kMenuCancel, args[5]);
 		break;
 	case 0x93:
 		result = msgInputString((int16)args[0], (int16)args[1], args[2], args[3], args[4]);
@@ -652,6 +664,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xBE:
 		result = strAppendSystem(args[0], args[1]);
 		break;
+	case 0xBF: {
+		// Copy a string, and give the position after it
+		const Common::String text = _icpScript.getString(args[1]);
+		_icpScript.setString(args[0], text);
+		result = args[0] + text.size() + 1;
+		break;
+	}
 	case 0xC0:
 		result = args[0] + _icpScript.getString(args[0]).size() + 1;
 		break;
@@ -746,6 +765,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xE4:
 		fightFlee();
+		break;
+	case 0xE5:
+		fightCopyMap(args[0]);
 		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);

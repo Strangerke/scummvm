@@ -175,24 +175,21 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 }
 
 /**
- * ICP host function 0x88
- * Get a message of the engine, in a buffer that the scripts can read. Each paragraph
- * ends with a 0, and there is one more after the last one.
+ * Get a message, in a buffer that the scripts can read. Each paragraph ends with a 0,
+ * and there is one more after the last one.
  *
  * @return a near pointer
  */
-uint16 XentarEngine::msgGetSystem(uint message) {
-	const uint kBufferSize = 0x100;
-
+uint16 XentarEngine::msgGetText(TextBank &texts, uint message, uint16 variable, uint size) {
 	Common::StringArray paragraphs;
-	msgFormat(_systemTexts, message, paragraphs);
+	msgFormat(texts, message, paragraphs);
 
-	const uint16 buffer = IcpScript::getCommonPointer(kCommonSystemText);
+	const uint16 buffer = IcpScript::getCommonPointer(variable);
 	uint pos = 0;
 	for (uint i = 0; i < paragraphs.size(); ++i) {
 		// The original doesn't check this
-		if (pos + paragraphs[i].size() + 2 > kBufferSize)
-			error("XentarEngine::msgGetSystem: The message %u is too long", message);
+		if (pos + paragraphs[i].size() + 2 > size)
+			error("XentarEngine::msgGetText: The message %u is too long", message);
 
 		for (uint j = 0; j <= paragraphs[i].size(); ++j)
 			_icpScript.setByte(buffer + pos++, paragraphs[i].c_str()[j]);
@@ -200,6 +197,18 @@ uint16 XentarEngine::msgGetSystem(uint message) {
 	_icpScript.setByte(buffer + pos, 0);
 
 	return buffer;
+}
+
+// ICP host function 0x88
+// Get a message of the engine
+uint16 XentarEngine::msgGetSystem(uint message) {
+	return msgGetText(_systemTexts, message, kCommonSystemText, 0x100);
+}
+
+// ICP host function 0x89
+// Get a message of the current script
+uint16 XentarEngine::msgGetScene(uint message) {
+	return msgGetText(_scriptTexts, message, kCommonSceneText, 0x200);
 }
 
 // ICP host function 0x94.

@@ -206,6 +206,26 @@ void XentarEngine::inputWaitAny() {
 		waitVRetrace();
 }
 
+// ICP host function 0x6B
+// Wait for a key or a click, but not more than a number of tenths of a second. Give 0 when nothing happened
+uint XentarEngine::inputWaitTimeout(uint duration) {
+	const uint32 start = _system->getMillis();
+	takeClicks(_leftClicks);
+	inputFlush();
+
+	while (_system->getMillis() - start < duration * 100 && !shouldQuit()) {
+		gameIdle();
+
+		uint result = takeClicks(_leftClicks);
+		if (!result && !_keys.empty())
+			result = _keys.pop().ascii & 0xFF;
+		if (result)
+			return result;
+	}
+
+	return 0;
+}
+
 /**
  * Wait for a key or a click while a text is edited. The left button is the same as Return,
  * and the right one as Escape.

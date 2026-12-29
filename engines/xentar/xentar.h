@@ -243,6 +243,7 @@ private:
 	uint inputGet();
 	void inputWaitRelease();
 	void inputWaitAny();
+	uint inputWaitTimeout(uint duration);
 	void mouseSetPos(const Common::Point &pos);
 	void mouseSetRange(const Common::Rect &range);
 
@@ -324,7 +325,9 @@ private:
 	const char *msgAddText(Common::String &dst, const char *src, char last);
 	uint msgAddName(Common::String &dst, const char *code, bool keepPrefix);
 	void msgFormat(TextBank &texts, uint message, Common::StringArray &paragraphs);
+	uint16 msgGetText(TextBank &texts, uint message, uint16 variable, uint size);
 	uint16 msgGetSystem(uint message);
+	uint16 msgGetScene(uint message);
 	uint16 msgwinLayout(int x, int y, uint16 text, uint16 enabled, uint16 rects, uint flags);
 	void msgShowWait(uint message);
 	int msgAsk(uint message, uint16 enabled);
@@ -451,6 +454,7 @@ private:
 	void fightDrawScreen();
 	uint fightShowTargets();
 	void fightFlee();
+	void fightCopyMap(uint16 rect);
 	bool fightIsPartyDying() const;
 	void fightAnimate(uint16 fighter, uint anim, uint last);
 	void fightWait(uint16 fighter);

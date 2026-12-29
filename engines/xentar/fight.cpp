@@ -328,6 +328,27 @@ void XentarEngine::fightFlee() {
 	}
 }
 
+// ICP host function 0xE5
+// Copy a part of the scenery to another place.
+void XentarEngine::fightCopyMap(uint16 rect) {
+	const uint kMapWidth = 40;
+
+	const uint left = _icpScript.getByte(rect);
+	const uint top = _icpScript.getByte(rect + 1);
+	const uint width = _icpScript.getByte(rect + 2) - left + 1;
+	const uint height = _icpScript.getByte(rect + 3) - top + 1;
+	const uint16 tiles = _icpScript.getCommonWord(kCommonFightMap) + 4;
+	const uint16 src = tiles + (top * kMapWidth + left) * 2;
+	const uint16 dst = tiles + (_icpScript.getByte(rect + 5) * kMapWidth + _icpScript.getByte(rect + 4)) * 2;
+
+	for (uint y = 0; y < height; ++y) {
+		for (uint x = 0; x < width; ++x) {
+			const uint16 offset = (y * kMapWidth + x) * 2;
+			_icpScript.setWord(dst + offset, _icpScript.getWord(src + offset));
+		}
+	}
+}
+
 bool XentarEngine::fightIsPartyDying() const {
 	const uint16 party = _icpScript.getCommonWord(kCommonFighters);
 	uint16 flags = 0;
