@@ -561,6 +561,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x9C:
 		mapDissolveView();
 		break;
+	case 0xA0:
+		fightDamage(args[0], args[1]);
+		break;
 	case 0xA1:
 		// TODO: The other languages have another format
 		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), Common::String::format("%u", args[0]));
@@ -716,8 +719,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		// TODO: Save the settings of the System command. They will be ScummVM options
 		break;
 	case 0xE1:
-		// About the value, and up to 1/8 more or 1/16 less
-		result = args[0] - args[0] / 16 + _icpScript.getRandom(args[0] / 8);
+		result = randomSpread(args[0]);
 		break;
 	case 0xE2:
 		fightHideEffects();

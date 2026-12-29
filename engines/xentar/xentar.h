@@ -454,6 +454,14 @@ private:
 	bool fightCountDown(uint16 counter);
 	void fightDoAction(uint16 fighter, uint16 member);
 	void fightDoTurn(uint16 fighter, uint16 member);
+	uint16 fightGetStats(uint16 fighter) const;
+	uint16 fightFindEnemy(uint strategy);
+	uint16 fightFindMember();
+	uint16 randomSpread(uint16 value);
+	bool fightFillGauge(uint16 fighter, uint16 member);
+	bool fightEnemyWait(uint16 enemy);
+	void fightAttack(uint16 fighter, uint16 target);
+	void fightDamage(uint16 fighter, int16 damage);
 	uint fightDoRound();
 	uint fightRun();
 

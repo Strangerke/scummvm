@@ -122,6 +122,7 @@ enum CommonOffset {
 	kCommonEnemies = 0x13B2,		///< near pointer to all the units of a fight, the enemies first
 	kCommonFighters = 0x13B4,		///< the same, from the party
 	kCommonFightEffects = 0x13BA,	///< near pointer to the last 9 units
+	kCommonEnemyStats = 0x13C2,		///< near pointer, the same for all the enemies
 	kCommonFightStats = 0x13C4,		///< near pointer to the statistics of each fighter, see FighterStat
 	kCommonCaster = 0x13D6,			///< near pointer to the fighter whose spell is ready, or 0
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
@@ -139,6 +140,7 @@ enum CommonOffset {
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
 	kCommonMessagePortrait = 0x1466,	///< given by the last message: 0 when it has none, or -1 to hide it
 	kCommonPlaces = 0x146A,			///< near pointer to the events of a script, or 0
+	kCommonEnemiesLeft = 0x146C,	///< found by XentarEngine::fightFindEnemy()
 	kCommonFastAnim = 0x1480,		///< byte, the picture of the objects changes at each step
 	kCommonHeroMoved = 0x148B,		///< byte, set by the last step
 	kCommonAnimSteps = 0x148E,		///< byte, from 0 to 7
@@ -214,6 +216,7 @@ public:
 	/** Position of the last error, relative to the start of the statement. */
 	uint16 getErrorPos() const { return _errorPos; }
 
+	uint16 nextRandom();
 	/** @return a number from 0 to max */
 	uint16 getRandom(uint16 max) { return ((uint32)nextRandom() * (max + 1)) >> 16; }
 
@@ -374,7 +377,6 @@ private:
 	bool finishBuiltinCall();
 	bool callBuiltin(byte number, uint16 args, uint argsSize);
 	void callLibrary(byte number, uint16 args);
-	uint16 nextRandom();
 	uint16 stringLength(uint16 segment, uint16 offset) const;
 	void callHost(uint16 args, uint argsSize);
 	void reduceByPrecedence(byte nextToken);

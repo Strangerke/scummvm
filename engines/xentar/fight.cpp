@@ -335,6 +335,10 @@ bool XentarEngine::fightIsPartyDying() const {
 	return flags & (kFighterDying | kFighterDead);
 }
 
+uint16 XentarEngine::fightGetStats(uint16 fighter) const {
+	return _icpScript.getCommonWord(kCommonFightStats + _icpScript.getByte(fighter + kFighterIndex) * 2);
+}
+
 // Show the next picture of an animation. It starts again after its last picture, or after 0xFF.
 void XentarEngine::fightAnimate(uint16 fighter, uint anim, uint last) {
 	uint pos = _icpScript.getByte(fighter + kFighterAnimPos) + 1;
@@ -345,7 +349,7 @@ void XentarEngine::fightAnimate(uint16 fighter, uint anim, uint last) {
 	if (anim == kCastPictures) {
 		picture = _icpScript.getByte(fighter + kFighterCastPicture) + pos;
 	} else {
-		const uint16 stats = _icpScript.getCommonWord(kCommonFightStats + _icpScript.getByte(fighter + kFighterIndex) * 2);
+		const uint16 stats = fightGetStats(fighter);
 		picture = _icpScript.getByte(stats + anim + pos);
 		if (picture == kNoPicture) {
 			pos = 0;
@@ -375,7 +379,7 @@ bool XentarEngine::fightCountDown(uint16 counter) {
 
 // The fighters that are dying or too slow don't act at each round.
 void XentarEngine::fightDoAction(uint16 fighter, uint16 member) {
-	const uint16 stats = _icpScript.getCommonWord(kCommonFightStats + _icpScript.getByte(fighter + kFighterIndex) * 2);
+	const uint16 stats = fightGetStats(fighter);
 	const byte hitPicture = _icpScript.getByte(stats + kStatHitPicture);
 
 	const uint16 flags = _icpScript.getWord(fighter + kFighterFlags);
@@ -452,10 +456,156 @@ void XentarEngine::fightDoTurn(uint16 fighter, uint16 member) {
 			fightChangeFlags(fighter, kFighterCasting, kFighterActed);
 			_icpScript.setCommonVariable(kCommonCaster, fighter);
 		}
+	} else if (flags & kFighterAttacking) {
+		fightAnimate(fighter, kStatAttackAnim, 7);
+		const uint pos = _icpScript.getByte(fighter + kFighterAnimPos);
+		if (pos < 7 && _icpScript.getByte(fightGetStats(fighter) + kStatAttackAnim + pos + 1) != kNoPicture)
+			return;
+
+		const uint16 target = member ? fightFindEnemy(_icpScript.getByte(member + kMemberTarget)) : fightFindMember();
+		if (target)
+			fightAttack(fighter, target);
+		fightChangeFlags(fighter, kFighterAttacking, kFighterActed);
 	} else {
 		fightAnimate(fighter, kStatWaitAnim, 7);
-		// TODO: The attacks, and the spells of the enemies
+		// TODO: The spells of the enemies
+		if (member ? (!isMagician && fightFillGauge(fighter, member)) : fightEnemyWait(fighter)) {
+			fightChangeFlags(fighter, 0, kFighterAttacking);
+			_icpScript.setByte(fighter + kFighterAnimPos, 0);
+		}
 	}
+}
+
+// Find the enemy to attack: the weakest one, the one who has the most HP, or the most dangerous one. Returns 0 when there is none.
+uint16 XentarEngine::fightFindEnemy(uint strategy) {
+	uint16 result = 0;
+	int best = strategy ? 0 : 0x7FFF;
+	uint count = 0;
+	const uint16 enemies = _icpScript.getCommonWord(kCommonEnemies);
+	for (uint i = 0; i < kEnemyCount; ++i) {
+		const uint16 enemy = enemies + i * kFighterSize;
+		if (_icpScript.getWord(enemy + kFighterFlags) & kFighterInactive)
+			continue;
+
+		++count;
+		int value = (int16)_icpScript.getWord(enemy + kFighterHp);
+		if (strategy == 2)
+			value = _icpScript.getByte(enemy + kFighterAttack);
+		if (strategy <= 2 && (strategy ? value > best : value < best)) {
+			best = value;
+			result = enemy;
+		}
+	}
+
+	_icpScript.setCommonVariable(kCommonEnemiesLeft, count);
+	return result;
+}
+
+// Choose a member of the party at random, or one before when this one can't be attacked.
+uint16 XentarEngine::fightFindMember() {
+	const uint16 party = _icpScript.getCommonWord(kCommonFighters);
+	for (int i = _icpScript.getRandom(kMemberCount - 1); i >= 0; --i) {
+		if (!(_icpScript.getWord(party + i * kFighterSize + kFighterFlags) & kFighterInactive))
+			return party + i * kFighterSize;
+	}
+
+	return 0;
+}
+
+// About the value, and up to 1/8 more or 1/16 less
+uint16 XentarEngine::randomSpread(uint16 value) {
+	return value - value / 16 + _icpScript.getRandom(value / 8);
+}
+
+// Fill the attack gauge a bit more. Returns true when the fighter can attack.
+bool XentarEngine::fightFillGauge(uint16 fighter, uint16 member) {
+	const byte kGaugeSize = 8;
+	const byte kTacticDefense = 5;
+
+	const byte level = MIN<int>((byte)(_icpScript.getByte(member + kMemberGaugeLevel) + 1), kGaugeSize);
+	_icpScript.setByte(member + kMemberGaugeLevel, level);
+	_icpScript.setByte(fighter + kFighterGauge, level);
+	statusDrawAttackGauge(member);
+
+	return _icpScript.getByte(member + kMemberTactic) != kTacticDefense && level >= _icpScript.getByte(member + kMemberGauge) && !fightIsPartyDying();
+}
+
+bool XentarEngine::fightEnemyWait(uint16 enemy) {
+	const byte count = _icpScript.getByte(enemy + kFighterGauge) + 1;
+	_icpScript.setByte(enemy + kFighterGauge, count);
+	if (count < _icpScript.getByte(enemy + kFighterWait))
+		return false;
+
+	_icpScript.setByte(enemy + kFighterWait, _icpScript.getRandom(7));
+	return true;
+}
+
+void XentarEngine::fightAttack(uint16 fighter, uint16 target) {
+	// In 64ths, for each level of the attack gauge
+	static const byte kGaugeFactors[] = { 40, 46, 52, 58, 64, 72, 80, 88, 96 };
+
+	const uint16 targetStats = fightGetStats(target);
+	const int bonus = _icpScript.getByte(target + kFighterFleeSteps) * 4;
+	uint defenseShift = 0;
+	if (_icpScript.getByte(target + kFighterIndex) == kEnemyCount + 2 &&
+			!(_icpScript.getByte(_icpScript.getCommonWord(kCommonEnemyStats) + kStatBehavior) & kEnemyHitsMagician))
+		defenseShift = 1;
+
+	if (_icpScript.getByte(fighter + kFighterAccuracy) < _icpScript.getRandom(50) ||
+			(_icpScript.getByte(target + kFighterEvasion) << defenseShift) + bonus >= _icpScript.getRandom(150)) {
+		_icpScript.setByte(target + kFighterPicture, _icpScript.getByte(targetStats + kStatDodgePicture));
+		return;
+	}
+
+	// TODO: Play this sound of kStatAttackSounds
+	_icpScript.nextRandom();
+
+	int power = _icpScript.getByte(fighter + kFighterAttack);
+	const int minDamage = MAX(power >> 3, 5);
+	if (!_icpScript.getByte(fighter + kFighterIsEnemy)) {
+		if (_icpScript.getCommonWord(kCommonEnemyType) == kFleeingEnemy)
+			_icpScript.setByte(target + kFighterFleeSteps, _icpScript.getByte(target + kFighterFleeSteps) + 1);
+		power = (kGaugeFactors[MIN<uint>(_icpScript.getByte(fighter + kFighterGauge), ARRAYSIZE(kGaugeFactors) - 1)] * power) >> 6;
+	}
+
+	int damage = randomSpread(power);
+	damage -= randomSpread((_icpScript.getByte(target + kFighterDefense) << defenseShift) + bonus);
+	if (_icpScript.getByte(fighter + kFighterCritical) >= _icpScript.getRandom(100))
+		damage *= 2;
+	if (damage < minDamage)
+		damage = _icpScript.getRandom(minDamage);
+
+	fightDamage(target, damage);
+}
+
+// ICP host function 0xA0
+// Take HP from a fighter, and show how many.
+void XentarEngine::fightDamage(uint16 fighter, int16 damage) {
+	if (_icpScript.getWord(fighter + kFighterFlags) & kFighterGone)
+		return;
+
+	damage = MAX<int16>(damage, 1);
+	_icpScript.setByte(fighter + kFighterHitDelay, 1);
+	_icpScript.setByte(fighter + kFighterNumberDelay, 4);
+	_icpScript.setByte(fighter + kFighterNumberType, kNumberDamage);
+	_icpScript.setWord(fighter + kFighterNumber, damage);
+	_icpScript.setByte(fighter + kFighterPicture, _icpScript.getByte(fightGetStats(fighter) + kStatHitPicture));
+
+	const int hp = (int16)_icpScript.getWord(fighter + kFighterHp) - damage;
+	_icpScript.setWord(fighter + kFighterHp, MAX(hp, 0));
+	if (hp > 0) {
+		fightChangeFlags(fighter, 0, kFighterHit);
+	} else {
+		fightChangeFlags(fighter, 0, kFighterDying);
+		_icpScript.setByte(fighter + kFighterDeathDelay, 6);
+		// TODO: Play a sound
+	}
+
+	const uint index = _icpScript.getByte(fighter + kFighterIndex);
+	const uint16 dirtyFlags = index < kEnemyCount ? kFightDirtyEnemy << index : kFightDirtyHp << (index - kEnemyCount);
+	_icpScript.setCommonVariable(kCommonFightDirtyFlags, _icpScript.getCommonWord(kCommonFightDirtyFlags) | dirtyFlags);
+	if (index >= kEnemyCount)
+		partySyncFighters(true);
 }
 
 // Let all the fighters act once.
