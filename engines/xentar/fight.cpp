@@ -20,6 +20,7 @@
  */
 
 #include "common/endian.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 
 #include "xentar/font.h"
@@ -42,7 +43,21 @@ enum {
 	kNoPicture = 0xFF,
 	kFirstEffect = 0xC0,
 
-	kLastEnemy = 0x2F		///< its picture is the place
+	kLastEnemy = 0x2F,		///< its picture is the place
+	kFleeingEnemy = 0x36	///< the party has to let it go
+};
+
+/** Result of a round, and of the fight. From kFightCommand, the player has chosen a command of the panel. */
+enum FightResult {
+	kFightContinue = 0,
+	kFightMemberDying = 1,
+	kFightLastEnemy = 2,
+	kFightEnemyFlees = 3,
+	kFightSpell = 4,
+	kFightWon = 5,
+	kFightFled = 6,
+	kFightMemberDead = 7,	///< then one for each member of the party
+	kFightCommand = 9
 };
 
 /** Pictures that aren't in the sequence of the fight: targets and magic. Their tiles follow each other in the back buffer. */
@@ -317,6 +332,119 @@ bool XentarEngine::fightIsPartyDying() const {
 	}
 
 	return flags & (kFighterDying | kFighterDead);
+}
+
+void XentarEngine::fightDoAction(uint16 fighter, uint16 member) {
+	// TODO: The moves, the attacks and the spells
+}
+
+// Let all the fighters act once.
+uint XentarEngine::fightDoRound() {
+	const uint kMaxFleeSteps = 5;
+
+	const uint16 party = _icpScript.getCommonWord(kCommonFighters);
+	uint16 partyFlags = 0xFFFF;
+	for (uint i = 0; i < kMemberCount; ++i) {
+		if (i == 1 && !_icpScript.getCommonByte(kCommonFirstCompanion))
+			continue;
+		if (i == 2 && !_icpScript.getCommonByte(kCommonSecondCompanion))
+			continue;
+
+		const uint16 fighter = party + i * kFighterSize;
+		fightDoAction(fighter, getMember(i));
+
+		const uint16 flags = _icpScript.getWord(fighter + kFighterFlags);
+		if (flags & kFighterDead)
+			return kFightMemberDead + i;
+		if (flags & kFighterDying)
+			return kFightMemberDying;
+		if (i == 2 && (flags & kFighterAbsent) && _icpScript.getByte(fighter + kFighterFleeSteps)) {
+			_icpScript.setCommonVariable(kCommonFightDirtyFlags, _icpScript.getCommonWord(kCommonFightDirtyFlags) | kFightDirtyCommands);
+			_icpScript.setByte(fighter + kFighterFleeSteps, 0);
+		}
+		partyFlags &= flags;
+	}
+	if (partyFlags & kFighterAbsent)
+		return kFightFled;
+	if (_icpScript.getCommonWord(kCommonCaster))
+		return kFightSpell;
+
+	uint count = 0;
+	const uint enemyType = _icpScript.getCommonWord(kCommonEnemyType);
+	const uint16 enemies = _icpScript.getCommonWord(kCommonEnemies);
+	for (uint i = 0; i < kEnemyCount; ++i) {
+		const uint16 enemy = enemies + i * kFighterSize;
+		if (_icpScript.getWord(enemy + kFighterFlags) & kFighterGone) {
+			_icpScript.setByte(enemy + kFighterPicture, kNoPicture);
+			continue;
+		}
+
+		fightDoAction(enemy, 0);
+		++count;
+		if (_icpScript.getCommonWord(kCommonCaster))
+			return kFightSpell;
+		if (enemyType == kFleeingEnemy && _icpScript.getByte(enemy + kFighterFleeSteps) >= kMaxFleeSteps && !_icpScript.getCommonByte(kCommonFleeing))
+			return kFightEnemyFlees;
+	}
+	if (!count)
+		return kFightWon;
+
+	if (fightShowTargets())
+		fightDrawScreen();
+
+	return enemyType == kLastEnemy ? kFightLastEnemy : kFightContinue;
+}
+
+// ICP host function 0x9E
+// Run the fight, until something has to be done by the script.
+uint XentarEngine::fightRun() {
+	const byte kKeyCancel = 0x60;	// Space or Escape
+
+	uint32 lastRound = _system->getMillis();
+	mouseShow();
+
+	uint result = kFightContinue;
+	while (!shouldQuit()) {
+		gameIdle();
+		fightDrawParty();
+
+		if (result != kFightMemberDying) {
+			uint key = 0;
+			if (!fightIsPartyDying()) {
+				key = menuRun(IcpScript::getCommonPointer(kCommonAreaRects), kMenuPollOnce | kMenuHorizontal | kMenuVertical,
+					_icpScript.getCommonWord(kCommonEnabledCommands), 0xFFFE, (int16)_icpScript.getCommonWord(kCommonFightSelection));
+			}
+
+			const int selection = menuGetSelection();
+			_icpScript.setCommonVariable(kCommonFightSelection, selection);
+			if ((key & (kMenuLeftClick | kKeyReturn)) && selection > 0) {
+				result = kFightCommand + selection;
+				break;
+			}
+			if (_icpScript.getCommonByte(kCommonNoFadeIn) < 2 && (key & (kMenuRightClick | kKeyCancel)) && !_icpScript.getCommonByte(kCommonFleeing))
+				fightFlee();
+		}
+
+		if (_system->getMillis() - lastRound < _icpScript.getCommonWord(kCommonFightDelay))
+			continue;
+		lastRound = _system->getMillis();
+
+		result = fightDoRound();
+		partySyncFighters(true);
+		fightDrawScreen();
+		if (result == kFightContinue || result == kFightMemberDying)
+			continue;
+
+		// TODO: Choose the target of the spell
+		if (result != kFightSpell && result != kFightEnemyFlees) {
+			fightHideEffects();
+			fightDrawScreen();
+		}
+		break;
+	}
+
+	mouseHide();
+	return result;
 }
 
 } // End of namespace Xentar

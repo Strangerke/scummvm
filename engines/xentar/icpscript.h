@@ -74,6 +74,7 @@ enum CommonOffset {
 	kCommonFightLimit = 0x07F0,		///< a fight starts when kCommonFightCounter reaches it
 	kCommonFightCounter = 0x07F2,
 	kCommonFrameDelay = 0x0800,		///< in ms, when the characters move
+	kCommonFightDelay = 0x0804,		///< the same for the fights
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommonSystemText = 0x0A1E,		///< last system message
@@ -120,6 +121,7 @@ enum CommonOffset {
 	kCommonEnemies = 0x13B2,		///< near pointer to all the units of a fight, the enemies first
 	kCommonFighters = 0x13B4,		///< the same, from the party
 	kCommonFightEffects = 0x13BA,	///< near pointer to the last 9 units
+	kCommonCaster = 0x13D6,			///< near pointer to the fighter whose spell is ready, or 0
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,

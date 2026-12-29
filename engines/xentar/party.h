@@ -63,6 +63,7 @@ enum {
 	kFighterMp = 26,
 	kFighterMaxHp = 28,
 	kFighterCastDelay = 38,
+	kFighterFleeSteps = 41,
 	kFighterNumber = 32,	///< shown over the fighter
 	kFighterIsEnemy = 42
 };

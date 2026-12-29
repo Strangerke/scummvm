@@ -448,6 +448,9 @@ private:
 	uint fightShowTargets();
 	void fightFlee();
 	bool fightIsPartyDying() const;
+	void fightDoAction(uint16 fighter, uint16 member);
+	uint fightDoRound();
+	uint fightRun();
 
 	uint saveListFiles();
 	uint saveCheckHeader(uint16 segment);
