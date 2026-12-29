@@ -212,6 +212,12 @@ void XentarEngine::mapHideObject(uint index) {
 	_icpScript.setByte(flags, _icpScript.getByte(flags) | kObjectHidden);
 }
 
+// ICP host function 0x0D
+void XentarEngine::mapShowObject(uint index) {
+	const uint16 flags = mapGetObject(index) + kObjectFlags;
+	_icpScript.setByte(flags, _icpScript.getByte(flags) & ~kObjectHidden);
+}
+
 // ICP host function 0x11
 // Change the way an object moves.
 void XentarEngine::mapSetObjectMode(uint index, byte mode) {

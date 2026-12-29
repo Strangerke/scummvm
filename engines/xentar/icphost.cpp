@@ -251,6 +251,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x0C:
 		result = mapUpdateObjects();
 		break;
+	case 0x0D:
+		mapShowObject(args[0]);
+		break;
 	case 0x0E:
 		mapHideObject(args[0]);
 		break;
@@ -297,9 +300,11 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x1F:
 	case 0x1E:
 	case 0x20:
+	case 0x21:
 	case 0x23:
 	case 0x24:
 	case 0x25:
+	case 0x26:
 	case 0x27:
 	case 0x28:
 	case 0xE7:
@@ -688,6 +693,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xD1:
 		heroStepBack();
 		break;
+	case 0xD2:
+		itemAdd(args[0], args[1]);
+		break;
 	case 0xD3:
 		goldAdd(args[0]);
 		break;
@@ -711,6 +719,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0xDA:
 		partySyncFighters(args[0] != 0);
+		break;
+	case 0xDB:
+		partySetMember(args[0], args[1] != 0);
 		break;
 	case 0xDC:
 		strCapitalize(args[0]);
@@ -780,8 +791,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xF7:
 		boxCloseWindow();
 		break;
+	case 0xFA:
+	case 0xFB:
+	case 0xFC:
+	case 0xFD:
+		itemReward(args[0], args[1], 8000 + (function - 0xFA) * 10);
+		break;
 	case 0xFF:
 		result = isDosDeviceName(args[0]);
+		break;
+	case 0x101:
+		itemReward(args[0], args[1], 8040);
 		break;
 	case 0x102:
 		result = heroIsFacing(kDirectionLeft);

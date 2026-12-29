@@ -363,6 +363,7 @@ private:
 	void mapInitObjects();
 	uint16 getSequenceTable(uint index) const;
 	void mapHideObject(uint index);
+	void mapShowObject(uint index);
 	void mapSetObjectMode(uint index, byte mode);
 	void mapRedraw();
 	void mapPlaceParty(uint entrance, bool keepPosition = false);
@@ -434,8 +435,11 @@ private:
 	bool itemHaveUsable() const;
 	bool itemHaveSpecial() const;
 	void itemUseOne(uint item);
+	void itemAdd(uint item, uint count);
+	void itemReward(uint item, uint count, uint message);
 	uint partyGetMembers(bool hurtOnly) const;
 	void partySyncFighters(bool toParty);
+	void partySetMember(uint index, bool present);
 
 	void fightDrawEnemyBars(uint16 mask);
 	void fightHideEffects();

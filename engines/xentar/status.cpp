@@ -244,6 +244,14 @@ void XentarEngine::statusDrawMp(uint16 member) {
 	cursorRestore();
 }
 
+static Common::String formatGold(uint32 gold) {
+	Common::String number = Common::String::format("%u", gold);
+	for (int i = (int)number.size() - 3; i > 0; i -= 3)
+		number.insertChar(',', i);
+
+	return number;
+}
+
 // ICP host function 0x86
 void XentarEngine::statusDrawGold() {
 	const uint kGoldMessage = 0x152C;
@@ -257,12 +265,8 @@ void XentarEngine::statusDrawGold() {
 	_textCursor = Common::Point(424, kBottomLineY);
 
 	const uint32 gold = _icpScript.getCommonWord(kCommonGold) | ((uint32)_icpScript.getCommonWord(kCommonGold + 2) << 16);
-	Common::String number = Common::String::format("%u", gold);
-	for (int i = (int)number.size() - 3; i > 0; i -= 3)
-		number.insertChar(',', i);
-
 	const Common::String label = _icpScript.getString(msgGetSystem(kGoldMessage));
-	txtPutsAligned(Common::String::format("%s %10s", label.c_str(), number.c_str()), 176, 6);
+	txtPutsAligned(Common::String::format("%s %10s", label.c_str(), formatGold(gold).c_str()), 176, 6);
 	cursorRestore();
 }
 
@@ -439,6 +443,36 @@ void XentarEngine::itemUseOne(uint item) {
 		setDirtyFlags(kDirtyStatus);
 }
 
+// ICP host function 0xD2
+void XentarEngine::itemAdd(uint item, uint count) {
+	const byte kMaxCount = 99;
+
+	const byte sum = _icpScript.getCommonByte(kCommonItemCounts + item) + count;
+	_icpScript.setCommonByte(kCommonItemCounts + item, MIN(sum, kMaxCount));
+}
+
+// ICP host functions 0xFA to 0xFD, and 0x101
+// Give an item to the player, or gold when the item is 0, and show the message
+void XentarEngine::itemReward(uint item, uint count, uint message) {
+	const uint kItemNames = 5000;
+
+	screenUpdate();
+	if (!count) {
+		msgShowWait(message + 2);
+	} else {
+		// TODO: Play the music of the rewards, then the previous one again
+		const Common::String text = item ? _icpScript.getString(msgGetSystem(kItemNames + item)) : formatGold(count);
+		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), text);
+		msgShowWait(item ? message + 1 : message);
+		if (item)
+			itemAdd(item, count);
+		else
+			goldAdd(count);
+	}
+
+	_icpScript.setCommonByte(kCommonWaitRelease, 1);
+}
+
 /**
  * ICP host function 0xD7
  * Get the members of the party.
@@ -480,6 +514,21 @@ void XentarEngine::partySyncFighters(bool toParty) {
 			_icpScript.setWord(fighter + kFighterMp, _icpScript.getWord(member + kMemberMp));
 		}
 	}
+}
+
+// ICP host function 0xDB
+// Add a companion to the party, or remove it.
+void XentarEngine::partySetMember(uint index, bool present) {
+	const uint16 flags = getMember(index) + kMemberFlags;
+	_icpScript.setCommonByte(index == 1 ? kCommonFirstCompanion : kCommonSecondCompanion, present ? 1 : 0);
+	if (present) {
+		_icpScript.setByte(flags, _icpScript.getByte(flags) | kMemberPresent);
+		mapShowObject(index);
+	} else {
+		_icpScript.setByte(flags, _icpScript.getByte(flags) & ~kMemberPresent);
+		mapHideObject(index);
+	}
+	setDirtyFlags(kDirtyStatus);
 }
 
 /** Draw the commands under the members of the party, and find which ones can be used. */
