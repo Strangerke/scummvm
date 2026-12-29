@@ -462,6 +462,10 @@ private:
 	bool fightEnemyWait(uint16 enemy);
 	void fightAttack(uint16 fighter, uint16 target);
 	void fightDamage(uint16 fighter, int16 damage);
+	bool fightIsEnemyCasting() const;
+	bool fightNeedsHeal();
+	bool fightChooseSpell(uint16 enemy);
+	bool fightChooseSpellTarget();
 	uint fightDoRound();
 	uint fightRun();
 

@@ -125,6 +125,7 @@ enum CommonOffset {
 	kCommonEnemyStats = 0x13C2,		///< near pointer, the same for all the enemies
 	kCommonFightStats = 0x13C4,		///< near pointer to the statistics of each fighter, see FighterStat
 	kCommonCaster = 0x13D6,			///< near pointer to the fighter whose spell is ready, or 0
+	kCommonSpellTarget = 0x13D8,	///< near pointer to a fighter, or 0 for all of them
 	kCommonMenuEnabledItems = 0x13E4,	///< near pointer to a bit array, used instead of the mask of the menu when it isn't 0
 	kCommonViewX = 0x13E6,			///< rectangle of the last picture
 	kCommonViewY = 0x13E8,
@@ -138,6 +139,7 @@ enum CommonOffset {
 	kCommonClock256 = 0x1440,
 	kCommonClock1024 = 0x1442,
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
+	kCommonHealedMember = 0x1454,	///< chosen by the player: near pointer to a fighter, or 0 for all of them
 	kCommonMessagePortrait = 0x1466,	///< given by the last message: 0 when it has none, or -1 to hide it
 	kCommonPlaces = 0x146A,			///< near pointer to the events of a script, or 0
 	kCommonEnemiesLeft = 0x146C,	///< found by XentarEngine::fightFindEnemy()

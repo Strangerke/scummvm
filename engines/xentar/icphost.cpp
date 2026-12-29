@@ -273,6 +273,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		mapCopyTiles(Common::Rect(args[0], args[1], args[2] + 1, args[3] + 1), args[4], args[5]);
 		break;
 	case 0x15:
+	case 0xEB:
 	case 0x17:
 		// TODO: Wait for the end of the voice, or of the sound effect
 		break;
@@ -303,8 +304,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x28:
 	case 0xE7:
 	case 0x100:
+	case 0x10A:
 		// TODO: Stop the music, play one, play it with a fade in, fade it out, play the one of the map, apply the volume,
-		// and play a jingle
+		// play a jingle, and change the music
 		break;
 	case 0x29:
 		_textCursor = Common::Point(args[0], args[1]);
@@ -488,6 +490,10 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x75:
 		backbufClear();
+		break;
+	case 0x79:
+		// Between the two pages of the VRAM, given by their offsets
+		copyArea(args[1] ? kPageHidden : kPageVram, Common::Point(), args[0] ? kPageHidden : kPageVram, Common::Rect(_screen->w, _screen->h));
 		break;
 	case 0x7A:
 		result = backbufSaveView();

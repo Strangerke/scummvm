@@ -61,6 +61,11 @@ enum FightResult {
 	kFightCommand = 9
 };
 
+enum {
+	kFirstSpell = 4,
+	kSpellHeal = 0
+};
+
 /** Pictures that aren't in the sequence of the fight: targets and magic. Their tiles follow each other in the back buffer. */
 static const struct {
 	uint16 tile;
@@ -468,8 +473,7 @@ void XentarEngine::fightDoTurn(uint16 fighter, uint16 member) {
 		fightChangeFlags(fighter, kFighterAttacking, kFighterActed);
 	} else {
 		fightAnimate(fighter, kStatWaitAnim, 7);
-		// TODO: The spells of the enemies
-		if (member ? (!isMagician && fightFillGauge(fighter, member)) : fightEnemyWait(fighter)) {
+		if (member ? (!isMagician && fightFillGauge(fighter, member)) : (fightEnemyWait(fighter) && !fightChooseSpell(fighter))) {
 			fightChangeFlags(fighter, 0, kFighterAttacking);
 			_icpScript.setByte(fighter + kFighterAnimPos, 0);
 		}
@@ -608,6 +612,107 @@ void XentarEngine::fightDamage(uint16 fighter, int16 damage) {
 		partySyncFighters(true);
 }
 
+bool XentarEngine::fightIsEnemyCasting() const {
+	const uint16 enemies = _icpScript.getCommonWord(kCommonEnemies);
+	for (uint i = 0; i < kEnemyCount; ++i) {
+		const uint16 flags = _icpScript.getWord(enemies + i * kFighterSize + kFighterFlags);
+		if (!(flags & kFighterInactive) && (flags & kFighterCasting))
+			return true;
+	}
+
+	return false;
+}
+
+// The fewer HP an enemy has, the more likely it is to be healed.
+bool XentarEngine::fightNeedsHeal() {
+	const uint16 enemy = fightFindEnemy(0);
+	if (!enemy)
+		return false;
+
+	const int chance = _icpScript.nextRandom() & 3;
+	const int hp = (int16)_icpScript.getWord(enemy + kFighterHp);
+	const int maxHp = (int16)_icpScript.getWord(enemy + kFighterMaxHp);
+	for (int shift = 3; shift >= 1; --shift) {
+		if ((maxHp >> shift) > hp && chance <= shift)
+			return true;
+	}
+
+	return false;
+}
+
+// Let an enemy start a spell. Returns false when it attacks instead.
+bool XentarEngine::fightChooseSpell(uint16 enemy) {
+	// All the orders of the 4 spells, two bits for each one. The first six start with the heal
+	static const byte kSpellOrders[] = {
+		0xE4, 0xD8, 0xB4, 0x9C, 0x78, 0x6C, 0xC9, 0xE1, 0xB1, 0x8D, 0x2D, 0x39,
+		0xC6, 0xD2, 0x1E, 0x36, 0x72, 0x4E, 0x93, 0x87, 0x63, 0x4B, 0x1B, 0x27
+	};
+	static const byte kSpellFlags[kSpellCount] = { 0x08, 0x01, 0x02, 0x04 };
+
+	const byte spells = _icpScript.getByte(enemy + kFighterSpells);
+	const uint16 stats = fightGetStats(enemy);
+	if (!(spells & 0x0F))
+		return false;
+	if (!(_icpScript.getByte(stats + kStatBehavior) & kEnemyCastsTogether) && fightIsEnemyCasting())
+		return false;
+	if (_icpScript.getRandom(100) >= _icpScript.getByte(stats + kStatSpellChance))
+		return false;
+
+	uint order = kSpellOrders[_icpScript.getRandom(_icpScript.getCommonByte(kCommonNoFadeIn) == 2 ? 5 : 23)];
+	for (uint i = 0; i < kSpellCount; ++i, order >>= 2) {
+		const uint spell = order & 3;
+		if (!(spells & kSpellFlags[spell]) || kSpellCosts[spell] > (int16)_icpScript.getWord(enemy + kFighterMp))
+			continue;
+		if (spell == kSpellHeal && !fightNeedsHeal())
+			continue;
+
+		_icpScript.setByte(enemy + kFighterSpell, kFirstSpell + spell);
+		_icpScript.setByte(enemy + kFighterCastDelay, 9);
+		fightChangeFlags(enemy, 0, kFighterCasting);
+		return true;
+	}
+
+	return false;
+}
+
+// Set kCommonSpellTarget for the spell that is ready. Returns false when there is nobody left.
+bool XentarEngine::fightChooseSpellTarget() {
+	_icpScript.setCommonVariable(kCommonSpellTarget, 0);
+
+	const uint16 caster = _icpScript.getCommonWord(kCommonCaster);
+	const int spell = _icpScript.getByte(caster + kFighterSpell) - kFirstSpell;
+	const byte behavior = _icpScript.getByte(_icpScript.getCommonWord(kCommonEnemyStats) + kStatBehavior);
+
+	uint16 target = 0;
+	if (!_icpScript.getByte(caster + kFighterIsEnemy)) {
+		if (spell == kSpellHeal) {
+			target = _icpScript.getCommonWord(kCommonHealedMember);
+		} else {
+			const uint16 magician = getMember(2);
+			target = fightFindEnemy(_icpScript.getByte(magician + kMemberTarget));
+			if (!target)
+				return false;
+
+			// With enough MP, a better spell is for all the enemies
+			if (_icpScript.getCommonByte(kCommonSpellLevels + spell) > 1 && _icpScript.getCommonWord(kCommonEnemiesLeft) > 1 &&
+					kSpellCosts[spell] + 2 <= (int16)_icpScript.getWord(magician + kMemberMp))
+				target = 0;
+		}
+	} else if (spell == kSpellHeal) {
+		if (!(behavior & kEnemyHealsAll) || _icpScript.getRandom(100) >= 50)
+			target = fightFindEnemy(0);
+	} else {
+		target = fightFindMember();
+		if (!target)
+			return false;
+		if ((behavior & kEnemyAttacksAll) && _icpScript.getRandom(100) >= 50)
+			target = 0;
+	}
+
+	_icpScript.setCommonVariable(kCommonSpellTarget, target);
+	return true;
+}
+
 // Let all the fighters act once.
 uint XentarEngine::fightDoRound() {
 	const uint kMaxFleeSteps = 5;
@@ -705,7 +810,12 @@ uint XentarEngine::fightRun() {
 		if (result == kFightContinue || result == kFightMemberDying)
 			continue;
 
-		// TODO: Choose the target of the spell
+		if (result == kFightSpell && !fightChooseSpellTarget()) {
+			_icpScript.setCommonVariable(kCommonCaster, 0);
+			result = kFightContinue;
+			continue;
+		}
+
 		if (result != kFightSpell && result != kFightEnemyFlees) {
 			fightHideEffects();
 			fightDrawScreen();

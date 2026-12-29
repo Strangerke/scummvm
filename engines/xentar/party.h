@@ -62,12 +62,14 @@ enum {
 	kFighterCastPicture = 8,
 	kFighterAnimPos = 10,
 	kFighterGauge = 11,
+	kFighterSpell = 12,		///< from kFirstSpell
 	kFighterNumberType = 13,	///< see FighterNumber
 	kFighterAccuracy = 14,
 	kFighterAttack = 16,
 	kFighterSpeed = 17,
 	kFighterDefense = 18,
 	kFighterEvasion = 20,
+	kFighterSpells = 21,	///< of an enemy, a bit for each one
 	kFighterCritical = 23,	///< chance of a double attack, in percent
 	kFighterHp = 24,
 	kFighterMp = 26,
@@ -107,11 +109,15 @@ enum FighterStat {
 	kStatCastAnim = 60,
 	kStatWaitAnim = 64,
 	kStatAttackAnim = 72,
-	kStatAttackSounds = 80
+	kStatAttackSounds = 80,
+	kStatSpellChance = 92	///< in percent
 };
 
 enum EnemyBehavior {
-	kEnemyHitsMagician = 0x01	///< the third member of the party doesn't defend better
+	kEnemyHitsMagician = 0x01,	///< the third member of the party doesn't defend better
+	kEnemyHealsAll = 0x02,		///< half of the time
+	kEnemyAttacksAll = 0x04,	///< the same for the other spells
+	kEnemyCastsTogether = 0x08	///< even when another enemy is preparing a spell
 };
 
 enum FighterFlag {
