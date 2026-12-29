@@ -42,6 +42,7 @@ enum {
 	kNoTile = 0xFFFF,
 	kNoPicture = 0xFF,
 	kFirstEffect = 0xC0,
+	kCastPictures = 0x7F,	///< pictures from kFighterCastPicture, instead of an animation
 
 	kLastEnemy = 0x2F,		///< its picture is the place
 	kFleeingEnemy = 0x36	///< the party has to let it go
@@ -334,8 +335,127 @@ bool XentarEngine::fightIsPartyDying() const {
 	return flags & (kFighterDying | kFighterDead);
 }
 
+// Show the next picture of an animation. It starts again after its last picture, or after 0xFF.
+void XentarEngine::fightAnimate(uint16 fighter, uint anim, uint last) {
+	uint pos = _icpScript.getByte(fighter + kFighterAnimPos) + 1;
+	if (pos > last)
+		pos = 0;
+
+	byte picture;
+	if (anim == kCastPictures) {
+		picture = _icpScript.getByte(fighter + kFighterCastPicture) + pos;
+	} else {
+		const uint16 stats = _icpScript.getCommonWord(kCommonFightStats + _icpScript.getByte(fighter + kFighterIndex) * 2);
+		picture = _icpScript.getByte(stats + anim + pos);
+		if (picture == kNoPicture) {
+			pos = 0;
+			picture = _icpScript.getByte(stats + anim);
+		}
+	}
+
+	_icpScript.setByte(fighter + kFighterAnimPos, pos);
+	_icpScript.setByte(fighter + kFighterPicture, picture);
+}
+
+void XentarEngine::fightWait(uint16 fighter) {
+	_icpScript.setByte(fighter + kFighterAnimPos, 7);
+	fightAnimate(fighter, kStatWaitAnim, 7);
+}
+
+void XentarEngine::fightChangeFlags(uint16 fighter, uint16 clear, uint16 set) {
+	_icpScript.setWord(fighter + kFighterFlags, (_icpScript.getWord(fighter + kFighterFlags) & ~clear) | set);
+}
+
+// Returns true when the counter reaches 0
+bool XentarEngine::fightCountDown(uint16 counter) {
+	const byte value = _icpScript.getByte(counter) - 1;
+	_icpScript.setByte(counter, value);
+	return !value;
+}
+
+// The fighters that are dying or too slow don't act at each round.
 void XentarEngine::fightDoAction(uint16 fighter, uint16 member) {
-	// TODO: The moves, the attacks and the spells
+	const uint16 stats = _icpScript.getCommonWord(kCommonFightStats + _icpScript.getByte(fighter + kFighterIndex) * 2);
+	const byte hitPicture = _icpScript.getByte(stats + kStatHitPicture);
+
+	const uint16 flags = _icpScript.getWord(fighter + kFighterFlags);
+	if (flags & kFighterAbsent)
+		return;
+	if (flags & kFighterDying) {
+		if (fightCountDown(fighter + kFighterDeathDelay)) {
+			_icpScript.setByte(fighter + kFighterNumberType, kNumberNone);
+			fightChangeFlags(fighter, kFighterDying, kFighterDead);
+			_icpScript.setByte(fighter + kFighterPicture, kNoPicture);
+		}
+		return;
+	}
+	if ((int16)_icpScript.getWord(fighter + kFighterHp) <= 0) {
+		fightChangeFlags(fighter, 0, kFighterDying);
+		_icpScript.setByte(fighter + kFighterDeathDelay, 6);
+		_icpScript.setByte(fighter + kFighterPicture, hitPicture);
+		return;
+	}
+
+	const int turn = _icpScript.getByte(fighter + kFighterTurn) + _icpScript.getByte(fighter + kFighterSpeed);
+	const int maxSpeed = (int16)_icpScript.getCommonWord(kCommonFightMaxSpeed);
+	_icpScript.setByte(fighter + kFighterTurn, turn < maxSpeed ? turn : turn - maxSpeed);
+	if (turn < maxSpeed)
+		return;
+
+	if (flags & kFighterActed) {
+		if (member) {
+			// The attack gauge starts again
+			_icpScript.setByte(member + kMemberGaugeLevel, 0);
+			const uint index = _icpScript.getByte(fighter + kFighterIndex) - kEnemyCount;
+			_icpScript.setCommonVariable(kCommonFightDirtyFlags, _icpScript.getCommonWord(kCommonFightDirtyFlags) | (kFightDirtyGauge << index));
+		}
+		fightChangeFlags(fighter, kFighterActed, 0);
+		fightWait(fighter);
+	} else if (flags & kFighterHit) {
+		if (fightCountDown(fighter + kFighterHitDelay)) {
+			fightChangeFlags(fighter, kFighterHit, 0);
+			fightWait(fighter);
+		} else {
+			_icpScript.setByte(fighter + kFighterPicture, hitPicture);
+		}
+	} else {
+		if (_icpScript.getByte(fighter + kFighterNumberDelay) && fightCountDown(fighter + kFighterNumberDelay))
+			_icpScript.setByte(fighter + kFighterNumberType, kNumberNone);
+		fightDoTurn(fighter, member);
+	}
+}
+
+void XentarEngine::fightDoTurn(uint16 fighter, uint16 member) {
+	const uint16 flags = _icpScript.getWord(fighter + kFighterFlags);
+	const bool isMagician = _icpScript.getByte(fighter + kFighterIndex) == kEnemyCount + 2;
+
+	if (flags & kFighterFleeing) {
+		_icpScript.setByte(fighter + kFighterFleeSteps, _icpScript.getByte(fighter + kFighterFleeSteps) + 1);
+		fightAnimate(fighter, kStatFleeAnim, 1);
+		const byte x = _icpScript.getByte(fighter + kFighterX) + 1;
+		_icpScript.setByte(fighter + kFighterX, x);
+		if (x >= kFightWidth) {
+			fightChangeFlags(fighter, 0, kFighterAbsent);
+			_icpScript.setByte(fighter + kFighterPicture, kNoPicture);
+		}
+	} else if (_icpScript.getCommonByte(kCommonFleeing) == 1 && member) {
+		// The others have started to flee before this one
+		fightChangeFlags(fighter, 0, kFighterFleeing);
+		if (isMagician)
+			_icpScript.setCommonByte(kCommonFleeing, 2);
+	} else if (flags & kFighterCasting) {
+		if (_icpScript.getByte(fighter + kFighterIsEnemy))
+			fightAnimate(fighter, kStatCastAnim, 3);
+		else
+			fightAnimate(fighter, kCastPictures, 1);
+		if (fightCountDown(fighter + kFighterCastDelay)) {
+			fightChangeFlags(fighter, kFighterCasting, kFighterActed);
+			_icpScript.setCommonVariable(kCommonCaster, fighter);
+		}
+	} else {
+		fightAnimate(fighter, kStatWaitAnim, 7);
+		// TODO: The attacks, and the spells of the enemies
+	}
 }
 
 // Let all the fighters act once.

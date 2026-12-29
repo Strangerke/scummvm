@@ -448,7 +448,12 @@ private:
 	uint fightShowTargets();
 	void fightFlee();
 	bool fightIsPartyDying() const;
+	void fightAnimate(uint16 fighter, uint anim, uint last);
+	void fightWait(uint16 fighter);
+	void fightChangeFlags(uint16 fighter, uint16 clear, uint16 set);
+	bool fightCountDown(uint16 counter);
 	void fightDoAction(uint16 fighter, uint16 member);
+	void fightDoTurn(uint16 fighter, uint16 member);
 	uint fightDoRound();
 	uint fightRun();
 

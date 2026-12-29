@@ -57,14 +57,22 @@ enum {
 	kFighterY = 3,
 	kFighterPicture = 4,
 	kFighterFirstPicture = 5,
+	kFighterTurn = 6,		///< the fighter acts when it reaches the speed of the fastest one
 	kFighterIndex = 7,
+	kFighterCastPicture = 8,
+	kFighterAnimPos = 10,
+	kFighterGauge = 11,
 	kFighterNumberType = 13,	///< see FighterNumber
+	kFighterSpeed = 17,
 	kFighterHp = 24,
 	kFighterMp = 26,
 	kFighterMaxHp = 28,
-	kFighterCastDelay = 38,
-	kFighterFleeSteps = 41,
 	kFighterNumber = 32,	///< shown over the fighter
+	kFighterHitDelay = 36,
+	kFighterDeathDelay = 37,
+	kFighterCastDelay = 38,
+	kFighterNumberDelay = 39,
+	kFighterFleeSteps = 41,
 	kFighterIsEnemy = 42
 };
 
@@ -83,8 +91,20 @@ enum FightDirtyFlag {
 	kFightDirtyPalette = 0x8000
 };
 
+/** Statistics of a fighter, from the data files */
+enum FighterStat {
+	kStatHitPicture = 53,
+	kStatFleeAnim = 56,
+	kStatCastAnim = 60,
+	kStatWaitAnim = 64,
+	kStatAttackAnim = 72
+};
+
 enum FighterFlag {
+	kFighterAttacking = 0x0001,
 	kFighterCasting = 0x0002,
+	kFighterActed = 0x0004,
+	kFighterHit = 0x0040,
 	kFighterFleeing = 0x0800,
 	kFighterDying = 0x1000,
 	kFighterAbsent = 0x2000,
