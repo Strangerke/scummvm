@@ -83,6 +83,7 @@ enum CommonOffset {
 	kCommonFormattedText = 0x0D7E,	///< shown by the messages with @SS
 	kCommonMenuText = 0x0B1E,		///< lines of the next menu
 	kCommonMenuItems = 0x0DE8,		///< bytes, items of the last menu
+	kCommonSaveName = 0x0DBE,		///< name of the current saved game, without the extension
 	kCommonAreaRects = 0x0DF8,		///< parts of the screen that can be clicked: the map, then the panel
 	kCommonCommandRects = 0x0E38,	///< the next ones: commands under the panel
 	kCommonWindowRects = 0x0E88,	///< position of each line of the last window

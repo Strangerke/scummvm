@@ -34,6 +34,9 @@
 
 namespace Xentar {
 
+/** Text of the first command of the File menu */
+static const uint16 kFileMenuText = 0x154B;
+
 /** Palette of the start, in the format of the pictures */
 static const byte kInitialPalette[] = {
 	0x00, 0x00, 0x6D, 0x07, 0xC4, 0x00, 0x63, 0x0D, 0xE3, 0x09, 0xFB, 0x0C, 0xF6, 0x0F, 0xFF, 0x0F,
@@ -120,8 +123,11 @@ uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16
 	if (isSaveName(name)) {
 		file.reset(_system->getSavefileManager()->openForLoading(getSaveFileName(name)));
 		ExtendedSavegameHeader header;
-		if (file && MetaEngine::readSavegameHeader(file.get(), &header))
+		_saveDescription.clear();
+		if (file && MetaEngine::readSavegameHeader(file.get(), &header)) {
 			setTotalPlayTime(header.playtime);
+			_saveDescription = header.description;
+		}
 	} else {
 		file.reset(SearchMan.createReadStreamForMember(getPath(name)));
 	}
@@ -559,6 +565,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x91:
 		result = menuChoose(args[0], args[1], args[2], args[3], (int16)args[4]);
+		// The File menu. Its first line is the name of the current saved game, when there is one
+		if (args[1] == kFileMenuText && !ConfMan.getBool("originalsaveload"))
+			result = saveChooseCommand((int16)result, args[1] - args[0]);
 		break;
 	case 0x92:
 		menuBuildFromTexts(args[2], args[3], args[4], (int16)args[7]);

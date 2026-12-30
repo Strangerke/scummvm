@@ -138,8 +138,9 @@ private:
 	uint _backBuffer;		///< which one of the back buffers is used
 	Graphics::ManagedSurface _swappedBuffer;
 	Graphics::Surface _savePicture;		///< for the next saved game
+	Common::String _saveDescription;
 	Common::RandomSource _random;
-	uint _dimChannel;		///< next component for palDimRotate()
+	uint _dimChannel;
 
 	uint _drawPage;
 	uint _vramPage;			///< last one of the VRAM pages that was used
@@ -485,6 +486,7 @@ private:
 	static uint32 saveGetDate(Common::InSaveFile &file);
 	void saveTakePicture();
 	int saveDialog(bool isSaving);
+	int saveChooseCommand(int choice, int first);
 	uint saveChooseEntry();
 	uint saveCheckHeader(uint16 segment);
 	void saveWriteHeader(uint16 segment);

@@ -301,7 +301,8 @@ void XentarEngine::goldAdd(uint amount) {
 		amount -= step;
 		while (_system->getMillis() - start < kStepDuration && !shouldQuit())
 			idle();
-		start = _system->getMillis();
+		// Not the current time, to catch up when the update of the screen takes longer than a step
+		start += kStepDuration;
 	}
 
 	pageSelect(kPageHidden);

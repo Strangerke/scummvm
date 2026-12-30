@@ -57,6 +57,15 @@ enum {
 	kSaveHeaderMap = 10
 };
 
+/** Commands of the File menu */
+enum {
+	kFileSaveCurrent,
+	kFileSaveTo,
+	kFileSaveAs,
+	kFileLoad,
+	kFileDelete
+};
+
 /** The number has two digits. The name without the extension is valid for the original too. */
 static const char *const kSavePattern = "kox##.rec";
 
@@ -141,7 +150,39 @@ void XentarEngine::saveGetPicture(Graphics::Surface &picture) {
 int XentarEngine::saveDialog(bool isSaving) {
 	GUI::SaveLoadChooser dialog(isSaving);
 	PauseToken pause = pauseEngine();
-	return dialog.runModalWithCurrentTarget();
+	const int slot = dialog.runModalWithCurrentTarget();
+
+	if (isSaving && slot >= 0) {
+		_saveDescription = dialog.getResultString();
+		if (_saveDescription.empty())
+			_saveDescription = dialog.createDefaultSaveDescription(slot);
+	}
+	return slot;
+}
+
+/**
+ * Replace the original screens after a choice in the File menu.
+ * To save, the script only has to do it with the name that is set here. To load, it calls saveChooseEntry().
+ *
+ * @param first	line of the first command
+ * @return the line that the script has to use, or -1
+ */
+int XentarEngine::saveChooseCommand(int choice, int first) {
+	switch (choice - first) {
+	case kFileSaveTo:
+	case kFileSaveAs: {
+		const int slot = saveDialog(true);
+		if (slot < 0)
+			return -1;
+		_icpScript.setString(IcpScript::getCommonPointer(kCommonSaveName), Common::String::format("KOX%02d", slot));
+		return first + kFileSaveCurrent;
+	}
+	case kFileDelete:
+		// The dialog can also delete the saved games
+		return first + kFileLoad;
+	default:
+		return choice;
+	}
 }
 
 /**
@@ -295,7 +336,10 @@ uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16
 		return 0;
 
 	const uint32 written = file->write(block->data() + offset, size);
-	getMetaEngine()->appendExtendedSave(file.get(), getTotalPlayTime(), Common::String(name.c_str(), name.findFirstOf('.')), false);
+	Common::String description = _saveDescription;
+	if (description.empty() || ConfMan.getBool("originalsaveload"))
+		description = Common::String(name.c_str(), name.findFirstOf('.'));
+	getMetaEngine()->appendExtendedSave(file.get(), getTotalPlayTime(), description, false);
 	return file->err() ? 0 : written;
 }
 

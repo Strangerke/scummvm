@@ -121,6 +121,7 @@ void XentarEngine::scriptCalled(uint script) {
 	switch (script) {
 	case kScriptNewGame:
 		setTotalPlayTime(0);
+		_saveDescription.clear();
 		break;
 	case kScriptSavedGames:
 		saveTakePicture();
