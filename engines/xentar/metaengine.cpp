@@ -57,8 +57,7 @@ public:
 	}
 
 	bool hasFeature(MetaEngineFeature f) const override {
-		// TODO: Load a saved game from the launcher
-		return f != kSimpleSavesNames && f != kSupportsLoadingDuringStartup && AdvancedMetaEngine::hasFeature(f);
+		return f != kSimpleSavesNames && AdvancedMetaEngine::hasFeature(f);
 	}
 
 	int getMaximumSaveSlot() const override {

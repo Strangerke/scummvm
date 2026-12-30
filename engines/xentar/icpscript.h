@@ -39,6 +39,7 @@ class XentarEngine;
 
 /** Variables that the scripts share with the engine */
 enum CommonOffset {
+	kCommonPlayIntro = 0x0008,	///< byte
 	kCommonUseRatedArt = 0x0009,	///< byte, look for the uncensored volumes first
 	kCommonLanguage = 0x0016,		///< 'E', 'J'...
 	kCommonCdVersion = 0x001A,

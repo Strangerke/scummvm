@@ -201,7 +201,8 @@ uint XentarEngine::saveChooseEntry() {
 	// The script has just drawn its list
 	_screen->blitFrom(_saveBackground);
 
-	const int slot = saveDialog(false);
+	const int slot = _startSlot >= 0 ? _startSlot : saveDialog(false);
+	_startSlot = -1;
 	if (slot < 0)
 		return kKeyEscape;
 

@@ -479,10 +479,16 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x6A:
 		// Only the list of the saved games has these flags
-		if (args[1] == (kMenuCancel | kMenuOtherArrows) && _icpScript.getCommonWord(kCommonSaveList) && !ConfMan.getBool("originalsaveload"))
+		if (args[1] == (kMenuCancel | kMenuOtherArrows) && _icpScript.getCommonWord(kCommonSaveList) &&
+				(_startSlot >= 0 || !ConfMan.getBool("originalsaveload"))) {
 			result = saveChooseEntry();
-		else
+		} else if (_startSlot >= 0 && args[1] == kMenuVertical) {
+			// Restore, in the menu of the title
+			_icpScript.setCommonVariable(kCommonMenuSelection, 1);
+			result = kKeyReturn;
+		} else {
 			result = menuRun(args[0], args[1], args[2], args[3], (int16)args[4]);
+		}
 		break;
 	case 0x6B:
 		result = inputWaitTimeout(args[0]);

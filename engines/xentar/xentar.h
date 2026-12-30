@@ -138,6 +138,7 @@ private:
 	uint _backBuffer;		///< which one of the back buffers is used
 	Graphics::ManagedSurface _swappedBuffer;
 	Graphics::ManagedSurface _saveBackground;	///< screen before the menu of the saved games
+	int _startSlot;					///< saved game to load at the start, or -1
 	Graphics::Surface _savePicture;		///< for the next saved game
 	Common::String _saveDescription;
 	Common::RandomSource _random;

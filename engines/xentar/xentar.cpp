@@ -21,6 +21,7 @@
 
 #include "common/ptr.h"
 #include "common/stream.h"
+#include "common/config-manager.h"
 #include "engines/util.h"
 
 #include "xentar/detection.h"
@@ -41,7 +42,7 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_animSet(0), _anims(this), _lastFrame(0), _partyTrail(), _isNewView(false), _lastStepTime(0), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _boxColor(7),
 	_openWindows(0), _windowFieldWidth(0), _windowFixedWidth(false), _shownPortrait(-1), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
-	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0) {
+	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0), _startSlot(-1) {
 }
 
 XentarEngine::~XentarEngine() {
@@ -166,6 +167,13 @@ Common::Error XentarEngine::run() {
 
 	_systemTexts.open(_volumes, 0x88);
 	txtLoadBiosFont();
+
+	// Without the intro, the script of the title comes first. It restores the game as if the player chose it
+	if (ConfMan.hasKey("save_slot"))
+		_startSlot = ConfMan.getInt("save_slot");
+	if (_startSlot >= 0)
+		_icpScript.setCommonByte(kCommonPlayIntro, 0);
+
 	icpRunScript(0x8A, 0);
 
 	while (!shouldQuit())
