@@ -192,6 +192,29 @@ void XentarEngine::txtSelectWindowFont() {
 		txtSetProportional();
 }
 
+// ICP host function 0x104
+// Load another font of the messages, for the ending
+void XentarEngine::fontLoadExtra(uint font) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(_volumes.load(kVolDat, font + 2));
+	if (stream)
+		_extraFont.load(*stream);
+}
+
+// ICP host function 0x105
+void XentarEngine::fontFreeExtra() {
+	_useExtraFont = false;
+	_extraFont.unload();
+}
+
+// ICP host function 0x108
+void XentarEngine::fontUseExtra() {
+	if (!_extraFont.isLoaded())
+		return;
+
+	_useExtraFont = true;
+	txtSelectWindowFont();
+}
+
 // ICP host function 0x36.
 // The cursor goes to the top left corner
 void XentarEngine::txtSetWindow(int x, int y, int width, int height) {
@@ -221,7 +244,7 @@ void XentarEngine::txtClearRun(int width) {
 	}
 
 	if (width > 0)
-		boxFillRect(x, _textCursor.y, width, SystemFont::kLineHeight, _textBackground);
+		boxFillRect(x, _textCursor.y, width, _useExtraFont ? (int)MessageFont::kLineHeight : (int)SystemFont::kLineHeight, _textBackground);
 }
 
 // ICP host function 0x3C
@@ -235,6 +258,12 @@ void XentarEngine::txtClearSpan(int width, bool keepCursor) {
 void XentarEngine::txtPuts(const Common::String &text) {
 	// TODO: The control characters, the end of the line and the double-byte characters
 	Graphics::ManagedSurface &page = getPage(_vramPage);
+	if (_useExtraFont) {
+		for (uint i = 0; i < text.size(); ++i)
+			_textCursor.x += _extraFont.drawShadowedChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground, _textShadowColor);
+		return;
+	}
+
 	const byte *glyphs = _useBiosFont && !_biosFont.empty() ? _biosFont.data() : nullptr;
 	for (uint i = 0; i < text.size(); ++i)
 		_textCursor.x += SystemFont::drawChar(text[i], page, _textCursor, _textStyle, _textColor, _textBackground, glyphs);
@@ -243,7 +272,7 @@ void XentarEngine::txtPuts(const Common::String &text) {
 // ICP host function 0x3A
 // Draw a text in a part of the line. The cursor goes to the end of this part.
 void XentarEngine::txtPutsAligned(const Common::String &text, int width, uint align) {
-	const int textWidth = SystemFont::getTextWidth(text, _textStyle);
+	const int textWidth = _useExtraFont ? _extraFont.getTextWidth(text, _textStyle) : SystemFont::getTextWidth(text, _textStyle);
 	const int space = width - textWidth;
 
 	int before = 0;

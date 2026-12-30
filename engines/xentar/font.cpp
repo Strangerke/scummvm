@@ -94,16 +94,42 @@ void MessageFont::drawLine(const char *&text, Graphics::Surface &dst, int y, byt
 		++text;
 }
 
-void MessageFont::drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color) const {
+void MessageFont::drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color, int rows) const {
 	const byte *src = &_data[kCharCount + c * kLineHeight * 2];
 
-	for (int row = 0; row < kLineHeight; ++row) {
+	for (int row = 0; row < rows; ++row) {
 		const uint16 bits = READ_BE_UINT16(src + row * 2);
 		for (int i = 0; i < 16 && x + i < dst.w; ++i) {
 			if (bits & (0x8000 >> i))
 				dst.setPixel(x + i, y + row, color);
 		}
 	}
+}
+
+uint MessageFont::getCharWidth(byte c, uint style) const {
+	return (_data[c] ? _data[c] : (byte)kSpaceWidth) + ((style & kTextShadow) ? 1 : 0);
+}
+
+uint MessageFont::getTextWidth(const Common::String &text, uint style) const {
+	uint width = 0;
+	for (uint i = 0; i < text.size(); ++i)
+		width += getCharWidth(text[i], style) + (i ? kCharSpacing : 0);
+
+	return width;
+}
+
+// Draw a character with its background. The shadow is one pixel below, on the right.
+// Return the distance to the next character
+uint MessageFont::drawShadowedChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background, byte shadow) const {
+	const uint advance = getCharWidth(c, style) + kCharSpacing;
+	const bool hasShadow = (style & kTextShadow) != 0;
+
+	dst.fillRect(Common::Rect(pos.x, pos.y, pos.x + advance, pos.y + kLineHeight + (hasShadow ? 1 : 0)), background);
+	if (hasShadow)
+		drawChar(c, *dst.surfacePtr(), pos.x + 1, pos.y + 1, shadow, kLineHeight - 1);
+	drawChar(c, *dst.surfacePtr(), pos.x, pos.y, color);
+
+	return advance;
 }
 
 uint SystemFont::getCharWidth(byte c, uint style) {

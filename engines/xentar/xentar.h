@@ -34,6 +34,7 @@
 #include "graphics/screen.h"
 
 #include "xentar/anim.h"
+#include "xentar/font.h"
 #include "xentar/gph.h"
 #include "xentar/icpscript.h"
 #include "xentar/text.h"
@@ -100,7 +101,6 @@ enum DirtyFlag {
 	kDirty3dView = 0x100
 };
 
-class MessageFont;
 
 class XentarEngine : public Engine {
 public:
@@ -180,6 +180,9 @@ private:
 	Common::Array<byte> _biosFont;
 	byte _textColor;
 	byte _textBackground;
+	byte _textShadowColor;
+	MessageFont _extraFont;
+	bool _useExtraFont;
 	byte _boxColor;
 	enum {
 		kColorStackSize = 8,
@@ -252,6 +255,7 @@ private:
 	void inputWaitRelease();
 	void inputWaitAny();
 	uint inputWaitTimeout(uint duration);
+	byte inputPollChar();
 	void mouseSetPos(const Common::Point &pos);
 	void mouseSetRange(const Common::Rect &range);
 
@@ -318,6 +322,9 @@ private:
 	void txtResetStyle();
 	void txtSetProportional();
 	void txtSelectWindowFont();
+	void fontLoadExtra(uint font);
+	void fontFreeExtra();
+	void fontUseExtra();
 	void txtPushCursor();
 	void txtPopCursor();
 	void txtSetWindow(int x, int y, int width, int height);

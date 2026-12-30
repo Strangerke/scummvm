@@ -349,8 +349,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		txtPutsAligned(_icpScript.getString(args[0]), (int16)args[1], args[2]);
 		break;
 	case 0x3B:
-		// TODO: args[2], the color of the shadow of the text
 		txtSetFgBg(args[0], args[1]);
+		_textShadowColor = args[2];
 		break;
 	case 0x3C:
 		txtClearSpan((int16)args[0], args[1] != 0);
@@ -492,6 +492,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x6B:
 		result = inputWaitTimeout(args[0]);
+		break;
+	case 0x6C:
+		result = inputPollChar();
 		break;
 	case 0x6D:
 		inputWaitRelease();
@@ -864,11 +867,23 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x103:
 		result = heroIsFacing(kDirectionRight);
 		break;
+	case 0x104:
+		fontLoadExtra(args[0]);
+		break;
+	case 0x105:
+		fontFreeExtra();
+		break;
 	case 0x106:
 		result = volOpenEntry(args[0], args[1]);
 		break;
 	case 0x107:
 		// Close a file. Nothing to do, see volOpenEntry()
+		break;
+	case 0x108:
+		fontUseExtra();
+		break;
+	case 0x109:
+		_useExtraFont = false;
 		break;
 	case 0x1000:
 	case 0x1001: {

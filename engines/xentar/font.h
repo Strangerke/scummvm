@@ -45,7 +45,11 @@ public:
 	};
 
 	void load(Common::SeekableReadStream &stream);
+	void unload() { _data.clear(); }
+	bool isLoaded() const { return !_data.empty(); }
 	void drawLine(const char *&text, Graphics::Surface &dst, int y, byte color) const;
+	uint getTextWidth(const Common::String &text, uint style) const;
+	uint drawShadowedChar(byte c, Graphics::ManagedSurface &dst, const Common::Point &pos, uint style, byte color, byte background, byte shadow) const;
 
 private:
 	enum {
@@ -54,7 +58,8 @@ private:
 		kCharSpacing = 1
 	};
 
-	void drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color) const;
+	uint getCharWidth(byte c, uint style) const;
+	void drawChar(byte c, Graphics::Surface &dst, int x, int y, byte color, int rows = kLineHeight) const;
 
 	Common::Array<byte> _data;
 };
@@ -62,6 +67,7 @@ private:
 // Style of the texts drawn with SystemFont
 enum TextStyle {
 	kTextProportional = 1,
+	kTextShadow = 4,		///< only in the ending
 	kTextHalftone = 0x20	///< every other pixel, for what can't be used
 };
 

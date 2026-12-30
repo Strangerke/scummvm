@@ -206,6 +206,12 @@ void XentarEngine::inputWaitAny() {
 		waitVRetrace();
 }
 
+// ICP host function 0x6C
+// Get the character of the next key, or 0
+byte XentarEngine::inputPollChar() {
+	return _keys.empty() ? 0 : (_keys.pop().ascii & 0xFF);
+}
+
 // ICP host function 0x6B
 // Wait for a key or a click, but not more than a number of tenths of a second. Give 0 when nothing happened
 uint XentarEngine::inputWaitTimeout(uint duration) {
@@ -217,8 +223,8 @@ uint XentarEngine::inputWaitTimeout(uint duration) {
 		gameIdle();
 
 		uint result = takeClicks(_leftClicks);
-		if (!result && !_keys.empty())
-			result = _keys.pop().ascii & 0xFF;
+		if (!result)
+			result = inputPollChar();
 		if (result)
 			return result;
 	}
