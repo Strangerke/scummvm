@@ -80,6 +80,7 @@ enum CommonOffset {
 	kCommonFightDelay = 0x0804,		///< the same for the fights
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
+	kCommonEffectsEnabled = 0x0810,	///< byte, a choice of the settings
 	kCommon3dMode = 0x0811,			///< the map is drawn in perspective, a choice of the settings
 	kCommonStopAfterFight = 0x0812,	///< byte, a choice of the settings
 	kCommonSceneText = 0x081E,		///< last message given by XentarEngine::msgGetScene()

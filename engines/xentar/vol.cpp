@@ -32,7 +32,7 @@ namespace Xentar {
 static const char *const volumeNames[kVolCount] = {
 	"CEL", "MAP", "SEQ", "CHP", "DAT", "FACE", "OPEN", "END", "ENM", "ETC",
 	"EMI", "ICP", "TXE", "ASQ", "PICA", "PIC1", "PIC2", "PIC3", "PIC4", "OPENF",
-	"DEMOF", "PIC", "PICA", "ASQ", "KEY"
+	"DEMOF", "PIC", "PICA", "ASQ", "KEY", "EFF0", "EFF1"
 };
 
 Common::SeekableReadStream *VolumeManager::open(uint volume, bool useRatedArt, bool quiet) const {

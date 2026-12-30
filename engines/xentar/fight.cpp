@@ -41,7 +41,9 @@ enum {
 	kCastPictures = 0x7F,	///< pictures from kFighterCastPicture, instead of an animation
 
 	kLastEnemy = 0x2F,		///< its picture is the place
-	kFleeingEnemy = 0x36	///< the party has to let it go
+	kFleeingEnemy = 0x36,	///< the party has to let it go
+
+	kDeathSound = 0x42		///< of a member of the party, then the one of an enemy
 };
 
 // Time that the original needs to draw a tile of the fighters, in microseconds. Measured on a video of the original
@@ -543,8 +545,7 @@ void XentarEngine::fightAttack(uint16 fighter, uint16 target) {
 		return;
 	}
 
-	// TODO: Play this sound of kStatAttackSounds
-	_icpScript.nextRandom();
+	soundPlayEffect(_icpScript.getByte(fightGetStats(fighter) + kStatAttackSounds + (_icpScript.nextRandom() & 3)));
 
 	int power = _icpScript.getByte(fighter + kFighterAttack);
 	const int minDamage = MAX(power >> 3, 5);
@@ -584,7 +585,7 @@ void XentarEngine::fightDamage(uint16 fighter, int16 damage) {
 	} else {
 		fightChangeFlags(fighter, 0, kFighterDying);
 		_icpScript.setByte(fighter + kFighterDeathDelay, 6);
-		// TODO: Play a sound
+		soundPlayEffect(_icpScript.getByte(fighter + kFighterIsEnemy) + kDeathSound);
 	}
 
 	const uint index = _icpScript.getByte(fighter + kFighterIndex);

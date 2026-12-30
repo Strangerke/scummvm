@@ -288,12 +288,13 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		break;
 	case 0x15:
 	case 0xEB:
-	case 0x17:
-		// TODO: Wait for the end of the voice, or of the sound effect
+		soundStop();
 		break;
 	case 0x16:
-		// TODO: 1 while a voice or a sound effect is played
-		result = 0;
+		result = soundIsPlaying();
+		break;
+	case 0x17:
+		soundWait();
 		break;
 	case 0x18:
 		// TODO: Play a voice
@@ -812,8 +813,11 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		result = saveFile(_icpScript.getString(args[0]), args[1], args[2], (args[3] << 16) | args[4]);
 		break;
 	case 0xEA:
+		result = soundPlayEffect(args[0]);
+		break;
 	case 0xF4:
-		// TODO: Play a sound effect, and wait for its end
+		soundPlayEffect(args[0]);
+		soundWait();
 		break;
 	case 0xEC:
 		logoShow(args[0]);

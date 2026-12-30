@@ -22,6 +22,7 @@
 #ifndef XENTAR_XENTAR_H
 #define XENTAR_XENTAR_H
 
+#include "audio/mixer.h"
 #include "common/array.h"
 #include "common/keyboard.h"
 #include "common/queue.h"
@@ -168,6 +169,8 @@ private:
 	AnimPlayer _anims;
 	Common::Rect _titleRect;
 	uint32 _lastFrame;
+	Audio::SoundHandle _soundHandle;	///< sound effect or voice
+	bool _isSoundStarted;				///< until something notices its end
 
 	enum {
 		kTrailSize = 11,
@@ -537,6 +540,11 @@ private:
 	bool fileExists(const Common::String &name) const;
 	bool saveIsBefore(uint16 entry, bool byDate) const;
 	void saveSortList(uint16 list, uint count, uint order);
+
+	void soundStop();
+	bool soundIsPlaying();
+	void soundWait();
+	bool soundPlayEffect(uint effect);
 
 	void randomFillSeeded(uint16 values, uint16 seed);
 	uint16 volOpenEntry(uint volume, uint entry);

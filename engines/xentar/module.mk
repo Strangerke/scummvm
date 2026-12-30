@@ -17,6 +17,7 @@ MODULE_OBJS = \
 	metaengine.o \
 	save.o \
 	screen.o \
+	sound.o \
 	status.o \
 	text.o \
 	textbox.o \
