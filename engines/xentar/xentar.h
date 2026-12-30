@@ -26,6 +26,7 @@
 #include "common/keyboard.h"
 #include "common/queue.h"
 #include "common/random.h"
+#include "common/savefile.h"
 #include "common/stack.h"
 #include "common/str-array.h"
 #include "engines/engine.h"
@@ -111,6 +112,8 @@ public:
 
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
 	Common::Array<byte> *getFarBlock(uint16 segment);
+	void scriptCalled(uint script);
+	void saveGetPicture(Graphics::Surface &picture);
 
 	uint16 getTicks() const;
 	uint16 getAnimInterval() const { return _icpScript.getCommonWord(kCommonAnimInterval); }
@@ -134,6 +137,7 @@ private:
 	Graphics::ManagedSurface _backBuffers[2];
 	uint _backBuffer;		///< which one of the back buffers is used
 	Graphics::ManagedSurface _swappedBuffer;
+	Graphics::Surface _savePicture;		///< for the next saved game
 	Common::RandomSource _random;
 	uint _dimChannel;		///< next component for palDimRotate()
 
@@ -478,6 +482,8 @@ private:
 	uint fightRun();
 
 	uint saveListFiles();
+	static uint32 saveGetDate(Common::InSaveFile &file);
+	void saveTakePicture();
 	uint saveCheckHeader(uint16 segment);
 	void saveWriteHeader(uint16 segment);
 	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size);

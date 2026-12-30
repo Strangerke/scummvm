@@ -25,6 +25,7 @@
 #include "common/savefile.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "engines/metaengine.h"
 
 #include "xentar/format.h"
 #include "xentar/map.h"
@@ -117,6 +118,9 @@ uint32 XentarEngine::loadFile(const Common::String &name, uint16 segment, uint16
 	Common::ScopedPtr<Common::SeekableReadStream> file;
 	if (isSaveName(name)) {
 		file.reset(_system->getSavefileManager()->openForLoading(getSaveFileName(name)));
+		ExtendedSavegameHeader header;
+		if (file && MetaEngine::readSavegameHeader(file.get(), &header))
+			setTotalPlayTime(header.playtime);
 	} else {
 		file.reset(SearchMan.createReadStreamForMember(getPath(name)));
 	}

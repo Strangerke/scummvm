@@ -33,6 +33,10 @@ public:
 		*engine = new Xentar::XentarEngine(syst, desc);
 		return Common::kNoError;
 	}
+
+	void getSavegameThumbnail(Graphics::Surface &thumb) override {
+		static_cast<Xentar::XentarEngine *>(g_engine)->saveGetPicture(thumb);
+	}
 };
 
 #if PLUGIN_ENABLED_DYNAMIC(XENTAR)

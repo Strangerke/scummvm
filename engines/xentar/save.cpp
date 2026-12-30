@@ -24,6 +24,8 @@
 #include "common/savefile.h"
 #include "common/str-array.h"
 #include "common/system.h"
+#include "engines/metaengine.h"
+#include "graphics/scaler.h"
 
 #include "xentar/xentar.h"
 
@@ -79,14 +81,18 @@ uint XentarEngine::saveListFiles() {
 		name.toUppercase();
 
 		byte header[kSaveHeaderSize] = { 0 };
+		uint32 date = 0;
 		Common::ScopedPtr<Common::InSaveFile> file(saveFiles->openForLoading(names[i]));
-		if (file)
+		if (file) {
 			file->read(header, sizeof(header));
+			date = saveGetDate(*file);
+		}
 
 		for (uint j = 0; j < kSaveEntrySize; ++j)
 			_icpScript.setByte(entry + j, j < name.size() ? name[j] : 0);
 		_icpScript.setByte(entry + kSaveEntryMap, header[kSaveHeaderMap]);
-		// TODO: The date. It will be in the data that ScummVM adds after the original ones
+		_icpScript.setWord(entry + kSaveEntryDate, date & 0xFFFF);
+		_icpScript.setWord(entry + kSaveEntryDate + 2, date >> 16);
 
 		entry += kSaveEntrySize;
 		++count;
@@ -98,6 +104,35 @@ uint XentarEngine::saveListFiles() {
 		saveSortList(list, count, order - 1);
 
 	return count;
+}
+
+// Get the date of a saved game, packed as DOS does. It's 0 for the ones of the original, which have no ScummVM data
+uint32 XentarEngine::saveGetDate(Common::InSaveFile &file) {
+	const uint kFirstYear = 1980;
+
+	ExtendedSavegameHeader header;
+	if (!MetaEngine::readSavegameHeader(&file, &header))
+		return 0;
+
+	uint16 year;
+	uint8 month, day, hour, minute;
+	MetaEngine::decodeSavegameDate(&header, year, month, day);
+	MetaEngine::decodeSavegameTime(&header, hour, minute);
+
+	return ((year - kFirstYear) << 25) | (month << 21) | (day << 16) | (hour << 11) | (minute << 5);
+}
+
+// Keep a picture of the game before the menu of the saved games covers it
+void XentarEngine::saveTakePicture() {
+	_savePicture.free();
+	createThumbnailFromScreen(&_savePicture);
+}
+
+void XentarEngine::saveGetPicture(Graphics::Surface &picture) {
+	if (_savePicture.getPixels())
+		picture.copyFrom(_savePicture);
+	else
+		createThumbnailFromScreen(&picture);
 }
 
 /**
@@ -204,7 +239,8 @@ void XentarEngine::saveWriteHeader(uint16 segment) {
  * ICP host function 0xE9
  * Save a block given by farAlloc() in the ScummVM saves directory.
  * Unlike the original, only the names from KOX00 to KOX99 are accepted, because
- * ScummVM gives a number to each saved game.
+ * ScummVM gives a number to each saved game. The original ignores the data that ScummVM adds
+ * at the end: the date, the playing time, a description and a picture.
  *
  * @return the number of bytes written, 0 when it fails
  */
@@ -224,7 +260,7 @@ uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16
 		return 0;
 
 	const uint32 written = file->write(block->data() + offset, size);
-	file->finalize();
+	getMetaEngine()->appendExtendedSave(file.get(), getTotalPlayTime(), Common::String(name.c_str(), name.findFirstOf('.')), false);
 	return file->err() ? 0 : written;
 }
 

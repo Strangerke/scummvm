@@ -28,6 +28,11 @@
 
 namespace Xentar {
 
+enum {
+	kScriptNewGame = 0x39,
+	kScriptSavedGames = 0x92
+};
+
 XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc) :
 	Engine(syst), _gameDescription(gameDesc), _volumes((gameDesc->desc.flags & ADGF_DEMO) != 0),
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
@@ -41,6 +46,7 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 
 XentarEngine::~XentarEngine() {
 	delete _screen;
+	_savePicture.free();
 }
 
 bool XentarEngine::hasFeature(EngineFeature f) const {
@@ -108,6 +114,20 @@ bool XentarEngine::gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode)
 bool XentarEngine::textLoadForScript(uint script) {
 	_scriptHasTexts = _scriptTexts.open(_volumes, script);
 	return _scriptHasTexts;
+}
+
+// Called before a script runs another one
+void XentarEngine::scriptCalled(uint script) {
+	switch (script) {
+	case kScriptNewGame:
+		setTotalPlayTime(0);
+		break;
+	case kScriptSavedGames:
+		saveTakePicture();
+		break;
+	default:
+		break;
+	}
 }
 
 void XentarEngine::icpRunScript(uint script, uint16 arg) {

@@ -848,6 +848,7 @@ bool IcpScript::callBuiltin(byte number, uint16 args, uint argsSize) {
 	switch (number) {
 	case kBuiltinCallScript:
 		// The first argument is the file, which is always 0 for the ICP volume
+		_engine->scriptCalled(readData16(kDataSegment, args + 4));
 		callScript(readData16(kDataSegment, args + 4), readData16(kDataSegment, args + 8));
 		return false;
 	case kBuiltinChainScript:
