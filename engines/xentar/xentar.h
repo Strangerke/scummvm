@@ -103,6 +103,21 @@ enum DirtyFlag {
 };
 
 
+/** A setting that the original keeps in KX.CFG, and an option of ScummVM */
+struct Setting {
+	const char *configOption;
+	const char *label;
+	const char *tooltip;
+	uint16 variable;	///< common variable
+	bool isByte;
+	int defaultValue;
+	const char *values[11];	///< names of the values from 0, then nullptr
+};
+
+extern const Setting kSettings[];
+/** @return the value of a setting in a domain of the configuration, or its default value */
+int settingGet(const Setting &setting, const Common::String &domain);
+
 class XentarEngine : public Engine {
 public:
 	XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc);
@@ -514,6 +529,8 @@ private:
 	void saveWriteHeader(uint16 segment);
 	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size);
 	uint saveDelete(const Common::String &name);
+	void settingsLoad();
+	void settingsSave();
 	Common::String saveGetFreeName() const;
 	static bool isSaveName(const Common::String &name);
 	static Common::String getSaveFileName(const Common::String &name);

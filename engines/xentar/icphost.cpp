@@ -785,7 +785,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		result = itemHaveSpecial();
 		break;
 	case 0xE0:
-		// TODO: Save the settings of the System command. They will be ScummVM options
+		settingsSave();
 		break;
 	case 0xE1:
 		result = randomSpread(args[0]);

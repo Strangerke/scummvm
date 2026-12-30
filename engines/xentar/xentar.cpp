@@ -142,6 +142,28 @@ void XentarEngine::icpRunScript(uint script, uint16 arg) {
 		error("ICP Execution Error %XH at %4XH in script %02X", result, _icpScript.getErrorPos(), script);
 }
 
+// The scripts find the delays from the speeds, when a game starts or when it's restored
+void XentarEngine::settingsLoad() {
+	for (const Setting *setting = kSettings; setting->configOption; ++setting) {
+		const int value = settingGet(*setting, ConfMan.getActiveDomainName());
+		if (setting->isByte)
+			_icpScript.setCommonByte(setting->variable, value);
+		else
+			_icpScript.setCommonVariable(setting->variable, value);
+	}
+}
+
+// ICP host function 0xE0
+// Save the settings of the System command. The original writes them in KX.CFG.
+// TODO: Save the settings of the music, the voices and the sound effects
+void XentarEngine::settingsSave() {
+	for (const Setting *setting = kSettings; setting->configOption; ++setting) {
+		const int value = setting->isByte ? _icpScript.getCommonByte(setting->variable) : _icpScript.getCommonWord(setting->variable);
+		ConfMan.setInt(setting->configOption, value);
+	}
+	ConfMan.flushToDisk();
+}
+
 Common::Error XentarEngine::run() {
 	if (_gameDescription->desc.flags & ADGF_DEMO) {
 		// TODO: The demo has no script, its sequence is in the executable
@@ -158,6 +180,7 @@ Common::Error XentarEngine::run() {
 	for (uint i = 0; i < ARRAYSIZE(_backBuffers); ++i)
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
+	settingsLoad();
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 
 	// The CD version checks that a file of the CD is there

@@ -74,11 +74,14 @@ enum CommonOffset {
 	kCommonRepelSteps = 0x07EC,		///< steps before the monsters can attack again
 	kCommonFightLimit = 0x07F0,		///< a fight starts when kCommonFightCounter reaches it
 	kCommonFightCounter = 0x07F2,
+	kCommonWalkSpeed = 0x07FE,		///< from 0 (fast) to 9 (slow)
 	kCommonFrameDelay = 0x0800,		///< in ms, when the characters move
+	kCommonFightSpeed = 0x0802,		///< from 0 (fast) to 9 (slow)
 	kCommonFightDelay = 0x0804,		///< the same for the fights
 	kCommonSaveOrder = 0x0806,		///< of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
 	kCommon3dMode = 0x0811,			///< the map is drawn in perspective, a choice of the settings
+	kCommonStopAfterFight = 0x0812,	///< byte, a choice of the settings
 	kCommonSceneText = 0x081E,		///< last message given by XentarEngine::msgGetScene()
 	kCommonSystemText = 0x0A1E,		///< last system message
 	kCommonRepelText = 0x0A38,		///< shown at the end of kCommonRepelSteps
