@@ -137,6 +137,7 @@ uint32 XentarEngine::saveGetDate(Common::InSaveFile &file) {
 void XentarEngine::saveTakePicture() {
 	_savePicture.free();
 	createThumbnailFromScreen(&_savePicture);
+	_saveBackground.copyFrom(*_screen);
 }
 
 void XentarEngine::saveGetPicture(Graphics::Surface &picture) {
@@ -165,15 +166,18 @@ int XentarEngine::saveDialog(bool isSaving) {
  * To save, the script only has to do it with the name that is set here. To load, it calls saveChooseEntry().
  *
  * @param first	line of the first command
+ * @param isCancelled	set when the menu has to be shown again, like the original does
  * @return the line that the script has to use, or -1
  */
-int XentarEngine::saveChooseCommand(int choice, int first) {
+int XentarEngine::saveChooseCommand(int choice, int first, bool &isCancelled) {
 	switch (choice - first) {
 	case kFileSaveTo:
 	case kFileSaveAs: {
 		const int slot = saveDialog(true);
-		if (slot < 0)
+		if (slot < 0) {
+			isCancelled = true;
 			return -1;
+		}
 		_icpScript.setString(IcpScript::getCommonPointer(kCommonSaveName), Common::String::format("KOX%02d", slot));
 		return first + kFileSaveCurrent;
 	}
@@ -193,6 +197,9 @@ int XentarEngine::saveChooseCommand(int choice, int first) {
 uint XentarEngine::saveChooseEntry() {
 	const uint kFirstLine = 2;	// after the two arrows
 	const uint kKeyEscape = 0x20;
+
+	// The script has just drawn its list
+	_screen->blitFrom(_saveBackground);
 
 	const int slot = saveDialog(false);
 	if (slot < 0)

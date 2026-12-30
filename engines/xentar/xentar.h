@@ -137,6 +137,7 @@ private:
 	Graphics::ManagedSurface _backBuffers[2];
 	uint _backBuffer;		///< which one of the back buffers is used
 	Graphics::ManagedSurface _swappedBuffer;
+	Graphics::ManagedSurface _saveBackground;	///< screen before the menu of the saved games
 	Graphics::Surface _savePicture;		///< for the next saved game
 	Common::String _saveDescription;
 	Common::RandomSource _random;
@@ -486,7 +487,7 @@ private:
 	static uint32 saveGetDate(Common::InSaveFile &file);
 	void saveTakePicture();
 	int saveDialog(bool isSaving);
-	int saveChooseCommand(int choice, int first);
+	int saveChooseCommand(int choice, int first, bool &isCancelled);
 	uint saveChooseEntry();
 	uint saveCheckHeader(uint16 segment);
 	void saveWriteHeader(uint16 segment);

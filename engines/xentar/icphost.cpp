@@ -564,11 +564,17 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		sceneSetBackground(args[0]);
 		break;
 	case 0x91:
-		result = menuChoose(args[0], args[1], args[2], args[3], (int16)args[4]);
-		// The File menu. Its first line is the name of the current saved game, when there is one
-		if (args[1] == kFileMenuText && !ConfMan.getBool("originalsaveload"))
-			result = saveChooseCommand((int16)result, args[1] - args[0]);
+	{
+		bool isCancelled;
+		do {
+			isCancelled = false;
+			result = menuChoose(args[0], args[1], args[2], args[3], (int16)args[4]);
+			// The File menu. Its first line is the name of the current saved game, when there is one
+			if (args[1] == kFileMenuText && !ConfMan.getBool("originalsaveload"))
+				result = saveChooseCommand((int16)result, args[1] - args[0], isCancelled);
+		} while (isCancelled && !shouldQuit());
 		break;
+	}
 	case 0x92:
 		menuBuildFromTexts(args[2], args[3], args[4], (int16)args[7]);
 		msgwinLayout((int16)args[0], (int16)args[1], IcpScript::getCommonPointer(kCommonMenuText), args[5],
