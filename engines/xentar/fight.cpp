@@ -30,16 +30,12 @@
 
 namespace Xentar {
 
-/** The tiles of a fight have 4 layers: the place, then up to 3 fighters */
 enum {
 	kFightWidth = 36,
 	kFightHeight = 13,
-	kLayerCount = 4,
-	kCellSize = kLayerCount * 2,
 	kRowSize = kFightWidth * kCellSize,
 	kFightTilesSize = kFightHeight * kRowSize,
 
-	kNoTile = 0xFFFF,
 	kNoPicture = 0xFF,
 	kFirstEffect = 0xC0,
 	kCastPictures = 0x7F,	///< pictures from kFighterCastPicture, instead of an animation
@@ -108,14 +104,6 @@ void XentarEngine::fightHideEffects() {
 	}
 }
 
-byte *XentarEngine::fightGetTiles(uint16 variable) {
-	Common::Array<byte> *block = getFarBlock(_icpScript.getCommonWord(variable));
-	if (!block || block->size() < kFightTilesSize)
-		error("XentarEngine::fightGetTiles: The tiles aren't allocated");
-
-	return block->data();
-}
-
 // Add the tiles of a fighter, in the first free layer of each cell. The original doesn't check the bottom of the view.
 void XentarEngine::fightAddFighter(byte *tiles, uint16 fighter) {
 	const uint kPictureCount = 0x40;
@@ -158,47 +146,6 @@ void XentarEngine::fightAddFighter(byte *tiles, uint16 fighter) {
 			}
 		}
 	}
-}
-
-// Draw the cells that have changed. As on the map, the place can hide the fighters.
-void XentarEngine::fightDrawTiles() {
-	const byte kTransparentColor = 8;
-	const byte kInFront = 8;
-
-	const byte *tiles = fightGetTiles(kCommonFightTiles);
-	byte *shownTiles = fightGetTiles(kCommonFightShownTiles);
-	for (uint i = 0; i < kFightWidth * kFightHeight; ++i) {
-		const byte *cell = tiles + i * kCellSize;
-		if (!memcmp(cell, shownTiles + i * kCellSize, kCellSize))
-			continue;
-
-		const int left = kMapViewX + i % kFightWidth * kTileSize;
-		const int top = kMapViewY + i / kFightWidth * kTileSize;
-		for (uint layer = 0; layer < kLayerCount; ++layer) {
-			uint tile = READ_LE_UINT16(cell + layer * 2);
-			if (tile == kNoTile)
-				continue;
-			tile &= kTileMask;
-			const uint place = READ_LE_UINT16(cell) & kTileMask;
-			if (tile >= kTileMax || place >= kTileMax)
-				error("XentarEngine::fightDrawTiles: Wrong tile %u", tile);
-
-			for (int y = 0; y < kTileSize; ++y) {
-				const Graphics::ManagedSurface &pictures = _backBuffers[_backBuffer];
-				const byte *src = (const byte *)pictures.getBasePtr(tile % kTilesPerRow * kTileSize, tile / kTilesPerRow * kTileSize + y);
-				const byte *mask = (const byte *)pictures.getBasePtr(place % kTilesPerRow * kTileSize, place / kTilesPerRow * kTileSize + y);
-				byte *dst = (byte *)_screen->getBasePtr(left, top + y);
-				for (int x = 0; x < kTileSize; ++x) {
-					if (!layer)
-						dst[x] = src[x] & ~kInFront;
-					else if (src[x] != kTransparentColor && !(mask[x] & kInFront))
-						dst[x] = src[x];
-				}
-			}
-		}
-	}
-	_screen->addDirtyRect(Common::Rect(kMapViewX, kMapViewY, kMapViewX + kFightWidth * kTileSize, kMapViewY + kFightHeight * kTileSize));
-	memcpy(shownTiles, tiles, kFightTilesSize);
 }
 
 // Draw the points lost or won by the fighters.
@@ -266,7 +213,7 @@ void XentarEngine::fightDrawScreen() {
 	// The party is drawn between the enemies
 	static const byte kDrawOrder[kFighterCount] = { 0, 1, 6, 2, 3, 7, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 };
 
-	byte *tiles = fightGetTiles(kCommonFightTiles);
+	byte *tiles = layersGet(kCommonFightTiles, kFightTilesSize);
 	const uint16 map = _icpScript.getCommonWord(kCommonFightMap);
 	const uint mapWidth = _icpScript.getWord(map);
 	memset(tiles, 0xFF, kFightTilesSize);
@@ -279,7 +226,7 @@ void XentarEngine::fightDrawScreen() {
 	for (uint i = 0; i < kFighterCount; ++i)
 		fightAddFighter(tiles, fighters + kDrawOrder[i] * kFighterSize);
 
-	const byte *shownTiles = fightGetTiles(kCommonFightShownTiles);
+	const byte *shownTiles = layersGet(kCommonFightShownTiles, kFightTilesSize);
 	uint changedTiles = 0;
 	for (uint i = 0; i < kFightTilesSize; i += kCellSize) {
 		if (memcmp(tiles + i, shownTiles + i, kCellSize))
@@ -287,7 +234,7 @@ void XentarEngine::fightDrawScreen() {
 	}
 
 	cursorHide();
-	fightDrawTiles();
+	layersDraw(Common::Point(kMapViewX, kMapViewY), kFightWidth, kFightHeight);
 	fightDrawNumbers();
 	cursorRestore();
 

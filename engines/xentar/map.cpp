@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/endian.h"
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
@@ -572,6 +573,110 @@ void XentarEngine::mapCopyTiles(const Common::Rect &src, uint x, uint y) {
 	}
 
 	setDirtyFlags(kDirtyMoves);
+}
+
+byte *XentarEngine::layersGet(uint16 variable, uint size) {
+	Common::Array<byte> *block = getFarBlock(_icpScript.getCommonWord(variable));
+	if (!block || block->size() < size)
+		error("XentarEngine::layersGet: The tiles aren't allocated");
+
+	return block->data();
+}
+
+// Draw the cells that have changed. As on the map, the place can hide the characters.
+void XentarEngine::layersDraw(const Common::Point &pos, uint width, uint height) {
+	const byte kTransparentColor = 8;
+	const byte kInFront = 8;
+
+	const uint size = width * height * kCellSize;
+	const byte *tiles = layersGet(kCommonFightTiles, size);
+	byte *shownTiles = layersGet(kCommonFightShownTiles, size);
+	for (uint i = 0; i < width * height; ++i) {
+		const byte *cell = tiles + i * kCellSize;
+		if (!memcmp(cell, shownTiles + i * kCellSize, kCellSize))
+			continue;
+
+		const int left = pos.x + i % width * kTileSize;
+		const int top = pos.y + i / width * kTileSize;
+		for (uint layer = 0; layer < kLayerCount; ++layer) {
+			uint tile = READ_LE_UINT16(cell + layer * 2);
+			if (tile == kNoTile)
+				continue;
+			tile &= kTileMask;
+			const uint place = READ_LE_UINT16(cell) & kTileMask;
+			if (tile >= kTileMax || place >= kTileMax)
+				error("XentarEngine::layersDraw: Wrong tile %u", tile);
+
+			for (int y = 0; y < kTileSize; ++y) {
+				const Graphics::ManagedSurface &pictures = _backBuffers[_backBuffer];
+				const byte *src = (const byte *)pictures.getBasePtr(tile % kTilesPerRow * kTileSize, tile / kTilesPerRow * kTileSize + y);
+				const byte *mask = (const byte *)pictures.getBasePtr(place % kTilesPerRow * kTileSize, place / kTilesPerRow * kTileSize + y);
+				byte *dst = (byte *)_screen->getBasePtr(left, top + y);
+				for (int x = 0; x < kTileSize; ++x) {
+					if (!layer)
+						dst[x] = src[x] & ~kInFront;
+					else if (src[x] != kTransparentColor && !(mask[x] & kInFront))
+						dst[x] = src[x];
+				}
+			}
+		}
+	}
+	_screen->addDirtyRect(Common::Rect(pos, width * kTileSize, height * kTileSize));
+	memcpy(shownTiles, tiles, size);
+}
+
+// Add the tiles of an object of the ending. The original doesn't check the bottom of the screen.
+void XentarEngine::mapAddObject(byte *tiles, uint16 object) {
+	const uint16 data = mapGetObjectSequence(object);
+	const int width = _icpScript.getWord(data);
+	const int height = _icpScript.getWord(data + 2);
+	const int left = (int16)(_icpScript.getWord(object + kObjectX) - _icpScript.getCommonWord(kCommonMapViewX));
+	const int top = (int16)(_icpScript.getWord(object + kObjectY) - _icpScript.getCommonWord(kCommonMapViewY));
+	const int right = _icpScript.getCommonWord(kCommonMapViewEndX) - _icpScript.getCommonWord(kCommonMapViewX);
+	if (top < 0)
+		return;
+
+	for (int y = 0; y < height && top + y < kScreenRows; ++y) {
+		for (int x = MAX(-left, 0); x < width && left + x < right; ++x) {
+			byte *cell = tiles + ((top + y) * kScreenColumns + left + x) * kCellSize;
+			uint layer = 1;
+			while (layer < kLayerCount - 1 && READ_LE_UINT16(cell + layer * 2) != kNoTile)
+				++layer;
+			WRITE_LE_UINT16(cell + layer * 2, _icpScript.getWord(data + 4 + (y * width + x) * 2));
+		}
+	}
+}
+
+// ICP host function 0xE6
+// Draw the map and its objects on the whole screen, for the ending.
+void XentarEngine::mapRedrawObjects() {
+	const uint kTilesSize = kScreenColumns * kScreenRows * kCellSize;
+
+	const uint flags = _icpScript.getCommonWord(kCommonDirtyFlags);
+	if (flags & kDirtyObjects) {
+		memset(layersGet(kCommonFightShownTiles, kTilesSize), 0xFF, kTilesSize);
+		_icpScript.setCommonVariable(kCommonDirtyFlags, flags & ~kDirtyObjects);
+	}
+
+	byte *tiles = layersGet(kCommonFightTiles, kTilesSize);
+	const uint mapWidth = _icpScript.getCommonWord(kCommonMapWidth);
+	const uint16 map = IcpScript::kMapStart + (_icpScript.getCommonWord(kCommonMapViewY) * mapWidth + _icpScript.getCommonWord(kCommonMapViewX)) * 2;
+	memset(tiles, 0xFF, kTilesSize);
+	for (uint y = 0; y < kScreenRows; ++y) {
+		for (uint x = 0; x < kScreenColumns; ++x)
+			WRITE_LE_UINT16(tiles + (y * kScreenColumns + x) * kCellSize, _icpScript.getWord(map + (y * mapWidth + x) * 2));
+	}
+
+	for (int i = _icpScript.getCommonWord(kCommonObjectCount) - 1; i >= 0; --i) {
+		const uint16 object = mapGetObject(i);
+		const byte objectFlags = _icpScript.getByte(object + kObjectFlags);
+		if (!(objectFlags & kObjectHidden) && (objectFlags & kObjectVisible))
+			mapAddObject(tiles, object);
+	}
+
+	layersDraw(Common::Point(0, 0), kScreenColumns, kScreenRows);
+	_icpScript.setCommonByte(kCommonAnimPaused, 1);
+	_icpScript.setCommonByte(kCommonMessageFlags, 0);
 }
 
 } // End of namespace Xentar

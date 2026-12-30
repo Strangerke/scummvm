@@ -799,6 +799,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0xE5:
 		fightCopyMap(args[0]);
 		break;
+	case 0xE6:
+		mapRedrawObjects();
+		break;
 	case 0xE8:
 		randomFillSeeded(args[0], args[1]);
 		break;

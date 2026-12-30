@@ -389,6 +389,10 @@ private:
 	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
 	void mapScrollView();
+	byte *layersGet(uint16 variable, uint size);
+	void layersDraw(const Common::Point &pos, uint width, uint height);
+	void mapAddObject(byte *tiles, uint16 object);
+	void mapRedrawObjects();
 	void screenUpdate();
 	void screenUpdateMoves();
 	bool heroIsFacing(byte direction, byte key = 0) const;
@@ -454,9 +458,7 @@ private:
 
 	void fightDrawEnemyBars(uint16 mask);
 	void fightHideEffects();
-	byte *fightGetTiles(uint16 variable);
 	void fightAddFighter(byte *tiles, uint16 fighter);
-	void fightDrawTiles();
 	void fightDrawNumbers();
 	void fightDrawParty();
 	void fightDrawScreen();

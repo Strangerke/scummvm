@@ -37,6 +37,17 @@ enum {
 	kMapViewY = 40
 };
 
+/** In the fights and the ending, the tiles have 4 layers: the place, then up to 3 characters */
+enum {
+	kLayerCount = 4,
+	kCellSize = kLayerCount * 2,
+
+	kNoTile = 0xFFFF,
+
+	kScreenColumns = 40,	///< of the map of the ending
+	kScreenRows = 25
+};
+
 /** Characters and objects of the map, in the memory of the scripts. The first three are the hero and the companions. */
 enum {
 	kObjectTable = 0x057A,
