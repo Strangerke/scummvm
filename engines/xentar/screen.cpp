@@ -320,13 +320,19 @@ void XentarEngine::palFade(const byte *to, const byte *from, uint step, uint del
 
 // ICP host function 0x72
 void XentarEngine::palFadeIn() {
+	// Don't show the title when a game is loaded from the launcher
+	if (_startSlot >= 0)
+		return;
+	_isStartHidden = false;
+
 	palFade(_gph.getScenePalette(), kBlackPalette, 4, 2);
 	_gph.showScenePalette();
 }
 
 // ICP host function 0x73
 void XentarEngine::palFadeOut() {
-	palFade(kBlackPalette, _gph.getShownPalette(), 4, 2);
+	if (!_isStartHidden)
+		palFade(kBlackPalette, _gph.getShownPalette(), 4, 2);
 	palSetCurrent();
 }
 

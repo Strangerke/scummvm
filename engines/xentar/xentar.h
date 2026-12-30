@@ -139,6 +139,7 @@ private:
 	Graphics::ManagedSurface _swappedBuffer;
 	Graphics::ManagedSurface _saveBackground;	///< screen before the menu of the saved games
 	int _startSlot;					///< saved game to load at the start, or -1
+	bool _isStartHidden;			///< the screen stays black until this saved game appears
 	Graphics::Surface _savePicture;		///< for the next saved game
 	Common::String _saveDescription;
 	Common::RandomSource _random;
