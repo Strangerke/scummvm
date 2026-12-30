@@ -661,7 +661,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		pageSelect(kPageBack);
 		break;
 	case 0xA9:
-		// TODO: Switch between the normal view of the map and the 3D one
+		map3dToggle();
 		break;
 	case 0xAF:
 		pageSelect(kPageBack2);

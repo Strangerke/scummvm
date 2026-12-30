@@ -37,6 +37,12 @@ enum {
 	kMapViewY = 40
 };
 
+/** Side of the 3D view that stays in place, when the hero is too far from the center. 0 = the center */
+enum {
+	kPivotLeft = -18,
+	kPivotRight = 16
+};
+
 /** In the fights and the ending, the tiles have 4 layers: the place, then up to 3 characters */
 enum {
 	kLayerCount = 4,

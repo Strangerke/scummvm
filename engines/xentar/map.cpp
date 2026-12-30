@@ -325,15 +325,84 @@ void XentarEngine::mapDrawTiles() {
 	}
 }
 
+// Position in the 3D view of a point of the flat one, in pixels
+int XentarEngine::map3dGetX(int x, int y, int pivot) const {
+	int origin = _mapTiles.w / 2;
+	if (pivot)
+		origin = pivot < 0 ? 0 : _mapTiles.w;
+
+	const int distance = ABS(x - origin);
+	const int newDistance = distance + distance * y / 512;
+	return x < origin ? origin - newDistance : origin + newDistance;
+}
+
+// Choose the side that stays in place, so that the hero is visible
+int XentarEngine::map3dGetPivot() const {
+	const int kMargin = 16;
+
+	if (!mapIs3d())
+		return 0;
+
+	const uint16 hero = _icpScript.getCommonWord(kCommonHero);
+	const int x = (int16)(_icpScript.getWord(hero + kObjectX) - _icpScript.getCommonWord(kCommonMapViewX)) * kTileSize;
+	const int y = (int16)(_icpScript.getWord(hero + kObjectY) - _icpScript.getCommonWord(kCommonMapViewY)) * kTileSize;
+	const int newX = map3dGetX(x, y, 0);
+	if (newX < kMargin)
+		return kPivotLeft;
+
+	return newX > _mapTiles.w - 2 * kMargin ? kPivotRight : 0;
+}
+
+// ICP host function 0xA9
+void XentarEngine::map3dToggle() {
+	const bool was3d = mapIs3d();
+	if (was3d) {
+		const int bottom = _icpScript.getCommonWord(kCommonMapHeight) - kMapViewHeight;
+		if ((int16)_icpScript.getCommonWord(kCommonMapViewY) > bottom)
+			_icpScript.setCommonVariable(kCommonMapViewY, bottom);
+	}
+
+	_mapPivot = 0;
+	_icpScript.setCommonByte(kCommon3dMode, !was3d);
+	setDirtyFlags(kDirtyScroll | kDirtyView | kDirtyTiles | kDirty3dView);
+}
+
+// Draw the tiles in perspective: the lines are wider and wider, on both sides of the pivot.
+void XentarEngine::map3dDraw() {
+	const int kUnit = 4096;
+	const int origin = _mapTiles.w / 2 + _mapPivot * kTileSize;
+
+	for (int y = 0; y < _mapTiles.h; ++y) {
+		const byte *src = (const byte *)_mapTiles.getBasePtr(0, y);
+		byte *dst = (byte *)_map3dTiles.getBasePtr(0, y);
+		for (int step = -1; step <= 1; step += 2) {
+			int srcX = step < 0 ? origin - 1 : origin;
+			int error = 0;
+			bool isRepeated = false;
+			for (int x = srcX; x >= 0 && x < _mapTiles.w; x += step) {
+				dst[x] = src[srcX];
+				if (!isRepeated)
+					error += y * 8;
+				isRepeated = error >= kUnit;
+				if (isRepeated)
+					error -= kUnit;
+				else
+					srcX += step;
+			}
+		}
+	}
+}
+
 /**
  * Copy the tiles to the picture where the characters are drawn. The fourth bit of the colors
  * isn't shown: it marks the pixels that are in front of the characters.
  */
 void XentarEngine::mapPrepareView() {
 	const byte kColorMask = 7;
+	const Graphics::ManagedSurface &tiles = mapIs3d() ? _map3dTiles : _mapTiles;
 
 	for (int y = 0; y < _mapTiles.h; ++y) {
-		const byte *src = (const byte *)_mapTiles.getBasePtr(0, y);
+		const byte *src = (const byte *)tiles.getBasePtr(0, y);
 		byte *dst = (byte *)_mapView.getBasePtr(0, y);
 		for (int x = 0; x < _mapTiles.w; ++x)
 			dst[x] = src[x] & kColorMask;
@@ -374,18 +443,27 @@ void XentarEngine::mapDrawObject(uint16 object) {
 	const byte kTransparentColor = 8;
 	const byte kInFront = 8;	// bit of the tiles that hide the characters
 
-	// TODO: Move the object horizontally in the 3D view
 	const Common::Point pos = mapGetObjectPosition(object);
 	const uint16 data = mapGetObjectSequence(object);
 	const uint rowSize = _icpScript.getWord(data);
 	const Common::Rect view(_mapView.w, _mapView.h);
+	const Graphics::ManagedSurface &tiles = mapIs3d() ? _map3dTiles : _mapTiles;
+
+	// In the 3D view, the whole object moves, by 8 pixels at least
+	int shift = 0;
+	if (mapIs3d() && pos.y > 0) {
+		const int x = MAX<int>(pos.x, 0);
+		shift = ((map3dGetX(x, pos.y, _mapPivot) + 4) & ~7) - x;
+	}
 
 	const int width = _icpScript.getWord(object + kObjectWidth);
 	const int height = _icpScript.getWord(object + kObjectHeight);
 	for (int row = 0; row < height; ++row) {
 		for (int column = 0; column < width; ++column) {
 			const Common::Rect tileRect(Common::Point(pos.x + column * kTileSize, pos.y + row * kTileSize), kTileSize, kTileSize);
-			const Common::Rect rect = tileRect.findIntersectingRect(view);
+			Common::Rect rect = tileRect.findIntersectingRect(view);
+			rect.translate(shift, 0);
+			rect = rect.findIntersectingRect(view);
 			if (rect.isEmpty())
 				continue;
 
@@ -393,11 +471,11 @@ void XentarEngine::mapDrawObject(uint16 object) {
 			if (tile >= kTileMax)
 				error("XentarEngine::mapDrawObject: Wrong tile %u", tile);
 
-			const int srcX = tile % kTilesPerRow * kTileSize + rect.left - tileRect.left;
+			const int srcX = tile % kTilesPerRow * kTileSize + rect.left - shift - tileRect.left;
 			const int srcY = tile / kTilesPerRow * kTileSize + rect.top - tileRect.top;
 			for (int y = 0; y < rect.height(); ++y) {
 				const byte *src = (const byte *)_backBuffers[_backBuffer].getBasePtr(srcX, srcY + y);
-				const byte *mask = (const byte *)_mapTiles.getBasePtr(rect.left, rect.top + y);
+				const byte *mask = (const byte *)tiles.getBasePtr(rect.left, rect.top + y);
 				byte *dst = (byte *)_mapView.getBasePtr(rect.left, rect.top + y);
 				for (int x = 0; x < rect.width(); ++x) {
 					if (src[x] != kTransparentColor && !(mask[x] & kInFront))
@@ -412,10 +490,31 @@ void XentarEngine::mapCopyView(uint page) {
 	getPage(page).blitFrom(_mapView, Common::Point(kMapViewX, kMapViewY));
 }
 
+void XentarEngine::mapScrollLeft() {
+	const int x = (int16)_icpScript.getCommonWord(kCommonMapViewX);
+	if (x > (int16)_icpScript.getCommonWord(kCommonMapLeft)) {
+		_icpScript.setCommonVariable(kCommonMapViewX, x - 1);
+		_mapPivot = 0;
+	} else if (!_mapPivot) {
+		_mapPivot = kPivotLeft;
+	}
+}
+
+void XentarEngine::mapScrollRight() {
+	const int x = (int16)_icpScript.getCommonWord(kCommonMapViewX);
+	if (_mapPivot < 0) {
+		_mapPivot = 0;
+	} else if (x < (int16)_icpScript.getCommonWord(kCommonMapRight) + 1 - kMapViewWidth) {
+		_icpScript.setCommonVariable(kCommonMapViewX, x + 1);
+		_mapPivot = 0;
+	} else if (!_mapPivot) {
+		_mapPivot = kPivotRight;
+	}
+}
+
 // ICP host function 0x7D
-// Move the view by one tile when the hero is near its border.
+// Move the view by one tile when the hero is near its border. The 3D view can turn instead.
 void XentarEngine::mapScrollView() {
-	// TODO: The view turns in the 3D dungeons
 	const int kMarginX = 8;
 	const int kMarginY = 4;
 
@@ -425,33 +524,70 @@ void XentarEngine::mapScrollView() {
 	const int heroY = (int16)_icpScript.getWord(hero + kObjectY);
 	const int endX = (int16)_icpScript.getCommonWord(kCommonMapViewEndX);
 	const int endY = (int16)_icpScript.getCommonWord(kCommonMapViewEndY);
-	const int oldX = (int16)_icpScript.getCommonWord(kCommonMapViewX);
-	const int oldY = (int16)_icpScript.getCommonWord(kCommonMapViewY);
-	int x = oldX;
-	int y = oldY;
+	const int oldPivot = _mapPivot;
+	const int pivot = map3dGetPivot();
+	bool isMoved = false;
 
-	if ((keys & kKeyRight) && endX <= (int16)_icpScript.getCommonWord(kCommonMapRight) && endX - heroX <= kMarginX)
-		++x;
-	if ((keys & kKeyLeft) && x > (int16)_icpScript.getCommonWord(kCommonMapLeft) && heroX - x <= kMarginX)
-		--x;
-	if ((keys & kKeyDown) && endY <= (int16)_icpScript.getCommonWord(kCommonMapBottom) && endY - heroY <= kMarginY)
-		++y;
-	if ((keys & kKeyUp) && y > (int16)_icpScript.getCommonWord(kCommonMapTop) && heroY - y <= kMarginY)
-		--y;
+	for (byte key = kKeyRight; key; key >>= 1) {
+		if (!(keys & key))
+			continue;
 
-	if (x == oldX && y == oldY)
-		return;
+		const int x = (int16)_icpScript.getCommonWord(kCommonMapViewX);
+		const int y = (int16)_icpScript.getCommonWord(kCommonMapViewY);
+		const bool canLeft = x > (int16)_icpScript.getCommonWord(kCommonMapLeft);
+		const bool canRight = endX <= (int16)_icpScript.getCommonWord(kCommonMapRight);
+		const bool isNearLeft = heroX - x <= kMarginX;
+		const bool isNearRight = endX - heroX <= kMarginX;
 
-	_icpScript.setCommonVariable(kCommonMapViewX, x);
-	_icpScript.setCommonVariable(kCommonMapViewY, y);
+		byte side = key;
+		if (key == kKeyUp) {
+			if (y > (int16)_icpScript.getCommonWord(kCommonMapTop) && heroY - y <= kMarginY) {
+				_icpScript.setCommonVariable(kCommonMapViewY, y - 1);
+				isMoved = true;
+			}
+			continue;
+		} else if (key == kKeyDown) {
+			if (endY <= (int16)_icpScript.getCommonWord(kCommonMapBottom) && endY - heroY <= kMarginY) {
+				_icpScript.setCommonVariable(kCommonMapViewY, y + 1);
+				isMoved = true;
+				continue;
+			}
+			// In the 3D view, the hero also goes away from the center
+			if (!pivot)
+				continue;
+			side = pivot > 0 ? kKeyRight : kKeyLeft;
+		}
 
-	// The view moves by a whole tile, so the party does too
-	for (uint i = 0; i < 3; ++i) {
-		const uint16 object = hero + i * kObjectSize;
-		_icpScript.setByte(object + kObjectState, _icpScript.getByte(object + kObjectState) & ~kStateHalfTile);
-		_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+		if (side == kKeyRight) {
+			if (canRight && (isNearRight || pivot > 0)) {
+				mapScrollRight();
+				isMoved = true;
+			} else if (pivot >= 0 && !isNearLeft && pivot != _mapPivot) {
+				_mapPivot = pivot;
+				isMoved = true;
+			}
+		} else {
+			if (canLeft && (isNearLeft || pivot < 0)) {
+				mapScrollLeft();
+				isMoved = true;
+			} else if (pivot <= 0 && !isNearRight && pivot != _mapPivot) {
+				_mapPivot = pivot;
+				isMoved = true;
+			}
+		}
 	}
-	setDirtyFlags(kDirtyScroll);
+
+	if (isMoved) {
+		// The view moves by a whole tile, so the party does too
+		for (uint i = 0; i < 3; ++i) {
+			const uint16 object = hero + i * kObjectSize;
+			_icpScript.setByte(object + kObjectState, _icpScript.getByte(object + kObjectState) & ~kStateHalfTile);
+			_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
+		}
+		setDirtyFlags(kDirtyScroll);
+	}
+	if (_mapPivot != oldPivot)
+		setDirtyFlags(kDirtyPivot);
 }
 
 // ICP host function 0x7F
@@ -528,10 +664,14 @@ void XentarEngine::screenUpdateParts(uint flags) {
 		cursorRestore();
 	}
 
-	// TODO: Draw the 3D view of the dungeons
-
-	if (!_icpScript.getCommonByte(kCommonNoMapView) && !_icpScript.getCommonByte(kCommonNoFrame) &&
-			((flags & kDirtyScroll) || _icpScript.getCommonByte(kCommonHeroKeys))) {
+	const bool hasMap = !_icpScript.getCommonByte(kCommonNoMapView) && !_icpScript.getCommonByte(kCommonNoFrame);
+	if (hasMap && mapIs3d() && (flags & kDirty3dView)) {
+		const int pivot = map3dGetPivot();
+		if (pivot != _mapPivot) {
+			_mapPivot = pivot;
+			flags |= kDirtyPivot;
+		}
+	} else if (hasMap && ((flags & kDirtyScroll) || _icpScript.getCommonByte(kCommonHeroKeys))) {
 		mapScrollView();
 		flags = _icpScript.getCommonWord(kCommonDirtyFlags);
 	}
@@ -541,12 +681,16 @@ void XentarEngine::screenUpdateParts(uint flags) {
 		mapDrawTiles();
 		_isNewView = true;
 	}
+	if (mapIs3d() && (flags & (kNewView | kDirtyPivot))) {
+		map3dDraw();
+		_isNewView = true;
+	}
 
 	mapPrepareView();
 	mapDrawObjects();
 
 	cursorHide();
-	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles))) {
+	if (!(flags & kDirtyScreen) && (flags & (kDirtyObjects | kDirtyTiles | (mapIs3d() ? kDirtyView : 0)))) {
 		mapCopyView(kPageHidden);
 		mapDissolveView();
 	} else {

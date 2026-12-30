@@ -98,6 +98,7 @@ enum DirtyFlag {
 	kDirtyTiles = 0x10,		///< another map
 	kDirtyScreen = 0x20,	///< everything, with the frame and the palette
 	kDirtyStatus = 0x40,	///< status panel
+	kDirtyPivot = 0x80,		///< the 3D view turns
 	kDirty3dView = 0x100
 };
 
@@ -171,6 +172,8 @@ private:
 	uint32 _lastStepTime;
 	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];
 	Graphics::ManagedSurface _mapTiles;
+	Graphics::ManagedSurface _map3dTiles;	///< _mapTiles in perspective
+	int _mapPivot;							///< of the 3D view, see map.h
 	Graphics::ManagedSurface _mapView;
 
 	Common::Point _textCursor;
@@ -390,11 +393,18 @@ private:
 	void mapUpdateViewEnd();
 	void mapResetView();
 	void mapDrawTiles();
+	bool mapIs3d() const { return _icpScript.getCommonByte(kCommon3dMode) != 0; }
+	int map3dGetX(int x, int y, int pivot) const;
+	int map3dGetPivot() const;
+	void map3dToggle();
+	void map3dDraw();
 	void mapPrepareView();
 	void mapDrawObjects();
 	void mapDrawObject(uint16 object);
 	Common::Point mapGetObjectPosition(uint16 object) const;
 	void mapCopyView(uint page);
+	void mapScrollLeft();
+	void mapScrollRight();
 	void mapScrollView();
 	byte *layersGet(uint16 variable, uint size);
 	void layersDraw(const Common::Point &pos, uint width, uint height);
