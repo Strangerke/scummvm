@@ -48,6 +48,9 @@ enum {
 	kFleeingEnemy = 0x36	///< the party has to let it go
 };
 
+// Time that the original needs to draw a tile of the fighters, in microseconds. Measured on a video of the original
+static const uint kFightTileDuration = 800;
+
 /** Result of a round, and of the fight. From kFightCommand, the player has chosen a command of the panel. */
 enum FightResult {
 	kFightContinue = 0,
@@ -276,6 +279,13 @@ void XentarEngine::fightDrawScreen() {
 	for (uint i = 0; i < kFighterCount; ++i)
 		fightAddFighter(tiles, fighters + kDrawOrder[i] * kFighterSize);
 
+	const byte *shownTiles = fightGetTiles(kCommonFightShownTiles);
+	uint changedTiles = 0;
+	for (uint i = 0; i < kFightTilesSize; i += kCellSize) {
+		if (memcmp(tiles + i, shownTiles + i, kCellSize))
+			++changedTiles;
+	}
+
 	cursorHide();
 	fightDrawTiles();
 	fightDrawNumbers();
@@ -291,6 +301,10 @@ void XentarEngine::fightDrawScreen() {
 		palFadeIn();
 	_icpScript.setCommonVariable(kCommonFightDirtyFlags, 0);
 	gameIdle();
+
+	// The scripts wait after the drawing. The first one, with the whole scenery, isn't slowed down
+	if (changedTiles < kFightWidth * kFightHeight)
+		delay(changedTiles * kFightTileDuration / 1000);
 }
 
 // ICP host function 0xE3
