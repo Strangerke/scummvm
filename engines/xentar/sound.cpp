@@ -24,7 +24,9 @@
 #include "audio/decoders/raw.h"
 #include "audio/decoders/voc.h"
 #include "audio/mixer.h"
-#include "common/stream.h"
+#include "common/memstream.h"
+#include "common/ptr.h"
+#include "common/textconsole.h"
 
 #include "xentar/xentar.h"
 
@@ -33,6 +35,87 @@ namespace Xentar {
 enum {
 	kFirstEffectOfBank1 = 0x4A
 };
+
+/** Blocks of a VOC file */
+enum VocBlock {
+	kVocEnd = 0,
+	kVocSound = 1,
+	kVocMoreSound = 2,
+	kVocSilence = 3,
+	kVocRepeat = 6,
+	kVocRepeatEnd = 7
+};
+
+// Decode a whole VOC file. The decoder of ScummVM ignores the silences and the repeated parts, which some effects need.
+static Audio::AudioStream *makeVocStream(Common::SeekableReadStream &file) {
+	Common::MemoryWriteStreamDynamic samples(DisposeAfterUse::NO);
+	int rate = 0;
+	int64 repeatStart = 0;
+	uint repeatCount = 0;
+
+	file.seek(20);
+	file.seek(file.readUint16LE());
+
+	byte type;
+	while ((type = file.readByte()) != kVocEnd) {
+		uint32 size = file.readUint16LE();
+		size |= file.readByte() << 16;
+		const int64 next = file.pos() + size;
+		// The last block of a voice is cut
+		if (next > file.size())
+			break;
+
+		switch (type) {
+		case kVocSound: {
+			// All the sounds of a file have the same rate, and they aren't compressed
+			const int soundRate = Audio::getSampleRateFromVOCRate(file.readByte());
+			file.skip(1);
+			// A silence before them can have a lower one
+			if (rate) {
+				for (uint i = samples.size() * soundRate / rate - samples.size(); i > 0; --i)
+					samples.writeByte(0x80);
+			}
+			rate = soundRate;
+			samples.writeStream(&file, size - 2);
+			break;
+		}
+		case kVocMoreSound:
+			samples.writeStream(&file, size);
+			break;
+		case kVocSilence: {
+			const uint length = file.readUint16LE() + 1;
+			const int silenceRate = Audio::getSampleRateFromVOCRate(file.readByte());
+			// Without a sound before, the rate of the file isn't known yet
+			if (!rate)
+				rate = silenceRate;
+			for (uint i = length * rate / silenceRate; i > 0; --i)
+				samples.writeByte(0x80);
+			break;
+		}
+		case kVocRepeat:
+			repeatCount = file.readUint16LE();
+			repeatStart = next;
+			break;
+		case kVocRepeatEnd:
+			if (repeatCount) {
+				--repeatCount;
+				file.seek(repeatStart);
+				continue;
+			}
+			break;
+		default:
+			warning("makeVocStream: Block %d is ignored", type);
+			break;
+		}
+
+		file.seek(next);
+	}
+
+	if (!samples.size())
+		return nullptr;
+
+	return Audio::makeRawStream(samples.getData(), samples.size(), rate, Audio::FLAG_UNSIGNED);
+}
 
 // ICP host functions 0x15 and 0xEB
 // Stop the sound effect or the voice.
@@ -73,9 +156,8 @@ bool XentarEngine::soundPlayEffect(uint effect) {
 		effect -= kFirstEffectOfBank1;
 	}
 
-	// TODO: Play the silences and the repeated parts of the VOC files, that the decoder ignores
-	Common::SeekableReadStream *file = _volumes.load(volume, effect);
-	Audio::AudioStream *stream = file ? Audio::makeVOCStream(file, Audio::FLAG_UNSIGNED, DisposeAfterUse::YES) : nullptr;
+	Common::ScopedPtr<Common::SeekableReadStream> file(_volumes.load(volume, effect));
+	Audio::AudioStream *stream = file ? makeVocStream(*file) : nullptr;
 	if (stream) {
 		_mixer->playStream(Audio::Mixer::kSFXSoundType, &_soundHandle, stream);
 		_isSoundStarted = true;
