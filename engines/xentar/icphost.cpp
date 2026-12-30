@@ -20,6 +20,7 @@
  */
 
 #include "common/array.h"
+#include "common/config-manager.h"
 #include "common/file.h"
 #include "common/ptr.h"
 #include "common/savefile.h"
@@ -471,7 +472,11 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		menuDrawHighlight();
 		break;
 	case 0x6A:
-		result = menuRun(args[0], args[1], args[2], args[3], (int16)args[4]);
+		// Only the list of the saved games has these flags
+		if (args[1] == (kMenuCancel | kMenuOtherArrows) && _icpScript.getCommonWord(kCommonSaveList) && !ConfMan.getBool("originalsaveload"))
+			result = saveChooseEntry();
+		else
+			result = menuRun(args[0], args[1], args[2], args[3], (int16)args[4]);
 		break;
 	case 0x6B:
 		result = inputWaitTimeout(args[0]);

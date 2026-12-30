@@ -41,7 +41,7 @@ const XentarGameDescription gameDescriptions[] = {
 			Common::EN_ANY,
 			Common::kPlatformDOS,
 			ADGF_UNSTABLE | ADGF_CD,
-			GUIO1(GUIO_NOMIDI)
+			GUIO2(GUIO_NOMIDI, GAMEOPTION_ORIGINAL_SAVELOAD)
 		},
 		GF_CD
 	},
@@ -58,7 +58,7 @@ const XentarGameDescription gameDescriptions[] = {
 			Common::EN_ANY,
 			Common::kPlatformDOS,
 			ADGF_UNSTABLE | ADGF_CD,
-			GUIO1(GUIO_NOMIDI)
+			GUIO2(GUIO_NOMIDI, GAMEOPTION_ORIGINAL_SAVELOAD)
 		},
 		GF_CD | GF_NR18
 	},
@@ -75,7 +75,7 @@ const XentarGameDescription gameDescriptions[] = {
 			Common::EN_ANY,
 			Common::kPlatformDOS,
 			ADGF_UNSTABLE | ADGF_CD,
-			GUIO1(GUIO_NOMIDI)
+			GUIO2(GUIO_NOMIDI, GAMEOPTION_ORIGINAL_SAVELOAD)
 		},
 		GF_CD | GF_NR18 | GF_OLD_SCRIPTS
 	},
@@ -91,7 +91,7 @@ const XentarGameDescription gameDescriptions[] = {
 			Common::EN_ANY,
 			Common::kPlatformDOS,
 			ADGF_UNSTABLE,
-			GUIO2(GUIO_NOMIDI, GUIO_NOSPEECH)
+			GUIO3(GUIO_NOMIDI, GUIO_NOSPEECH, GAMEOPTION_ORIGINAL_SAVELOAD)
 		},
 		0
 	},
@@ -108,7 +108,7 @@ const XentarGameDescription gameDescriptions[] = {
 			Common::EN_ANY,
 			Common::kPlatformDOS,
 			ADGF_UNSTABLE,
-			GUIO2(GUIO_NOMIDI, GUIO_NOSPEECH)
+			GUIO3(GUIO_NOMIDI, GUIO_NOSPEECH, GAMEOPTION_ORIGINAL_SAVELOAD)
 		},
 		GF_NR18
 	},

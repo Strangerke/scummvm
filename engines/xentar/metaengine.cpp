@@ -19,9 +19,27 @@
  *
  */
 
+#include "common/savefile.h"
+#include "common/system.h"
+#include "common/translation.h"
 #include "engines/advancedDetector.h"
 #include "xentar/detection.h"
 #include "xentar/xentar.h"
+
+static const ADExtraGuiOptionsMap optionsList[] = {
+	{
+		GAMEOPTION_ORIGINAL_SAVELOAD,
+		{
+			_s("Use original save/load screens"),
+			_s("Use the original save/load screens instead of the ScummVM ones"),
+			"originalsaveload",
+			false,
+			0,
+			0
+		}
+	},
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
 
 class XentarMetaEngine : public AdvancedMetaEngine<Xentar::XentarGameDescription> {
 public:
@@ -32,6 +50,42 @@ public:
 	Common::Error createInstance(OSystem *syst, Engine **engine, const Xentar::XentarGameDescription *desc) const override {
 		*engine = new Xentar::XentarEngine(syst, desc);
 		return Common::kNoError;
+	}
+
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override {
+		return optionsList;
+	}
+
+	bool hasFeature(MetaEngineFeature f) const override {
+		// TODO: Load a saved game from the launcher
+		return f != kSimpleSavesNames && f != kSupportsLoadingDuringStartup && AdvancedMetaEngine::hasFeature(f);
+	}
+
+	int getMaximumSaveSlot() const override {
+		return 99;
+	}
+
+	// The names are valid for the original too
+	Common::String getSavegameFile(int saveGameIdx, const char *target) const override {
+		return saveGameIdx == kSavegameFilePattern ? "kox##.rec" : Common::String::format("kox%02d.rec", saveGameIdx);
+	}
+
+	SaveStateList listSaves(const char *target) const override {
+		SaveStateList saves;
+		for (int slot = 0; slot <= getMaximumSaveSlot(); ++slot) {
+			const SaveStateDescriptor desc = querySaveMetaInfos(target, slot);
+			if (desc.getSaveSlot() != -1)
+				saves.push_back(desc);
+		}
+		return saves;
+	}
+
+	SaveStateDescriptor querySaveMetaInfos(const char *target, int slot) const override {
+		const SaveStateDescriptor desc = AdvancedMetaEngine::querySaveMetaInfos(target, slot);
+		// The saved games of the original only have a name
+		if (desc.getSaveSlot() == -1 && g_system->getSavefileManager()->exists(getSavegameFile(slot, target)))
+			return SaveStateDescriptor(this, slot, Common::String::format("KOX%02d", slot));
+		return desc;
 	}
 
 	void getSavegameThumbnail(Graphics::Surface &thumb) override {

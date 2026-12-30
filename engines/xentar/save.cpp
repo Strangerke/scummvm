@@ -20,12 +20,14 @@
  */
 
 #include "common/algorithm.h"
+#include "common/config-manager.h"
 #include "common/ptr.h"
 #include "common/savefile.h"
 #include "common/str-array.h"
 #include "common/system.h"
 #include "engines/metaengine.h"
 #include "graphics/scaler.h"
+#include "gui/saveload.h"
 
 #include "xentar/xentar.h"
 
@@ -133,6 +135,39 @@ void XentarEngine::saveGetPicture(Graphics::Surface &picture) {
 		picture.copyFrom(_savePicture);
 	else
 		createThumbnailFromScreen(&picture);
+}
+
+/** @return the number of the saved game chosen in the ScummVM dialog, or -1 */
+int XentarEngine::saveDialog(bool isSaving) {
+	GUI::SaveLoadChooser dialog(isSaving);
+	PauseToken pause = pauseEngine();
+	return dialog.runModalWithCurrentTarget();
+}
+
+/**
+ * Replace the original list, when the script waits for a choice in it.
+ *
+ * @return the key that the script expects. The selected line is set like the original does
+ */
+uint XentarEngine::saveChooseEntry() {
+	const uint kFirstLine = 2;	// after the two arrows
+	const uint kKeyEscape = 0x20;
+
+	const int slot = saveDialog(false);
+	if (slot < 0)
+		return kKeyEscape;
+
+	// Some saved games may have been deleted in the dialog
+	const uint count = saveListFiles();
+	const uint16 list = _icpScript.getCommonWord(kCommonSaveList);
+	const Common::String name = Common::String::format("KOX%02d", slot);
+	for (uint i = 0; i < count; ++i) {
+		if (_icpScript.getString(list + i * kSaveEntrySize) == name) {
+			_icpScript.setCommonVariable(kCommonMenuSelection, kFirstLine + i);
+			return kKeyReturn;
+		}
+	}
+	return kKeyEscape;
 }
 
 /**

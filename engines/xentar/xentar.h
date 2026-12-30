@@ -484,6 +484,8 @@ private:
 	uint saveListFiles();
 	static uint32 saveGetDate(Common::InSaveFile &file);
 	void saveTakePicture();
+	int saveDialog(bool isSaving);
+	uint saveChooseEntry();
 	uint saveCheckHeader(uint16 segment);
 	void saveWriteHeader(uint16 segment);
 	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size);

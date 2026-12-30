@@ -43,6 +43,8 @@ struct XentarGameDescription {
 	uint32 features;
 };
 
+#define GAMEOPTION_ORIGINAL_SAVELOAD	GUIO_GAMEOPTIONS1
+
 extern const PlainGameDescriptor xentarGames[];
 extern const XentarGameDescription gameDescriptions[];
 
