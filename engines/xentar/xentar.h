@@ -370,6 +370,7 @@ private:
 	int msgInputString(int x, int y, uint message, uint16 text, uint maxLength);
 	void strCapitalize(uint16 text);
 	void msgStartSpeaker();
+	bool msgPlaySound();
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();
 	void msgDrawFrame(int portrait);

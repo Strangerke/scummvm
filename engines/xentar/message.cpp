@@ -49,6 +49,10 @@ enum {
 	kArrowDown = 2
 };
 
+enum {
+	kWaitForSound = 0x8000	///< in kCommonMessageSound
+};
+
 /** Added after the name of the speaker */
 static const char *const kSpeakerSuffix = " . . . .";
 
@@ -134,7 +138,10 @@ void XentarEngine::msgFormat(TextBank &texts, uint message, Common::StringArray 
 		}
 
 		if (*src && (src[1] == '#' || src[1] == '!')) {
-			// TODO: Play a sound effect with the message
+			uint16 sound = _icpScript.getCommonWord(kCommonMessageSounds + (src[0] - '1') * 2);
+			if (src[1] == '#')
+				sound |= kWaitForSound;
+			_icpScript.setCommonVariable(kCommonMessageSound, sound);
 			src += 2;
 		}
 
@@ -427,8 +434,20 @@ void XentarEngine::msgScroll(const Graphics::ManagedSurface &text, const Common:
 	line += step;
 }
 
+// Play the sound effect of a message.
+// Return true when the message has to stay on the screen until its end.
+bool XentarEngine::msgPlaySound() {
+	const uint16 sound = _icpScript.getCommonWord(kCommonMessageSound);
+	if (!(sound & kWaitForSound))
+		return sound && soundPlayEffect(sound);
+
+	soundPlayEffect(sound & ~kWaitForSound);
+	soundWait();
+	return false;
+}
+
 /**
- * Show the text of a message, and wait for the player or for the duration in kCommonMessageDuration.
+ * Show the text of a message, and wait for the player, for the duration in kCommonMessageDuration or for the end of its sound effect.
  *
  * @param arrows near pointer to the rectangles of the arrows
  * @param window whether it's in the frame that msgDrawFrame() has drawn
@@ -437,6 +456,7 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 	const uint shownLines = rect.height() / MessageFont::kLineHeight;
 
 	// TODO: Play the voice. The message then stays until its end
+	const bool hasSound = msgPlaySound();
 	if (window) {
 		pageSelect(kPageHidden);
 		_hiddenPage.blitFrom(text, Common::Rect(rect.width(), rect.height()), rect.origin());
@@ -473,7 +493,7 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 
 		int step = 0;
 		if (duration) {
-			if (_system->getMillis() - start >= duration)
+			if (_system->getMillis() - start >= duration && !soundIsPlaying())
 				break;
 		} else {
 			const uint kFlags = kMenuCancel | kMenuCancelSelects | kMenuOtherArrows | kMenuNoSelection | kMenuPollOnce;
@@ -491,7 +511,7 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 					step = 1;
 				else
 					break;
-			} else if (key & ~(uint)kKeyArrows) {
+			} else if ((key & ~(uint)kKeyArrows) && !(hasSound && soundIsPlaying())) {
 				break;
 			}
 		}
@@ -508,9 +528,14 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 
 		gameIdle();
 		_anims.update();
+
+		if (hasSound && !soundIsPlaying())
+			break;
 	}
 
+	_icpScript.setCommonVariable(kCommonMessageSound, 0);
 	mouseHide();
+	soundStop();
 	_anims.playWait(_icpScript.getCommonWord(kCommonSpeakerSlot));
 	if (!window)
 		msgEffectClear();
@@ -521,6 +546,7 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 /**
  * Show a message. On the map, it stays on the screen until the next screenUpdate().
  *
+ * @param message its number, or 0 for the text that the script has put in kCommonSystemText
  * @param portrait number of the portrait on the map, unless the message gives one. 0 when there is none
  */
 void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) {
@@ -533,7 +559,18 @@ void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) 
 	txtSetProportional();
 
 	Common::StringArray paragraphs;
-	msgFormat(_scriptTexts, message, paragraphs);
+	if (message) {
+		msgFormat(_scriptTexts, message, paragraphs);
+	} else {
+		// The script has put together several messages, such as random directions
+		uint16 text = IcpScript::getCommonPointer(kCommonSystemText);
+		do {
+			Common::String paragraph;
+			while (const byte c = _icpScript.getByte(text++))
+				paragraph += (char)c;
+			paragraphs.push_back(paragraph);
+		} while (_icpScript.getByte(text));
+	}
 	if (paragraphs.size() == 1 && paragraphs[0].empty())
 		return;
 

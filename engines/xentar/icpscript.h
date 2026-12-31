@@ -148,9 +148,11 @@ enum CommonOffset {
 	kCommonClock1024 = 0x1442,
 	kCommonAnimInterval = 0x1452,	///< ticks between two frames of the animations
 	kCommonHealedMember = 0x1454,	///< chosen by the player: near pointer to a fighter, or 0 for all of them
+	kCommonMessageSound = 0x1464,	///< effect played with the next message, or before it with kWaitForSound
 	kCommonMessagePortrait = 0x1466,	///< given by the last message: 0 when it has none, or -1 to hide it
 	kCommonPlaces = 0x146A,			///< near pointer to the events of a script, or 0
 	kCommonEnemiesLeft = 0x146C,	///< found by XentarEngine::fightFindEnemy()
+	kCommonMessageSounds = 0x146E,	///< effects for the messages that start with a number and # or !
 	kCommonFastAnim = 0x1480,		///< byte, the picture of the objects changes at each step
 	kCommonHeroMoved = 0x148B,		///< byte, set by the last step
 	kCommonAnimSteps = 0x148E,		///< byte, from 0 to 7
