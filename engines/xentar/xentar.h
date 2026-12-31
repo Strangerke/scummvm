@@ -376,7 +376,7 @@ private:
 	void msgDrawFrame(int portrait);
 	void msgDrawArrows(uint16 arrows, uint enabled, bool window);
 	void msgScroll(const Graphics::ManagedSurface &text, const Common::Rect &rect, uint &line, int step);
-	void msgShowText(const Graphics::ManagedSurface &text, uint lineCount, const Common::Rect &rect, uint16 arrows, bool window);
+	void msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window);
 	void msgShow(uint message, const MessageFont &font, int portrait);
 	bool msgSayRange(uint first, uint last, int portrait);
 

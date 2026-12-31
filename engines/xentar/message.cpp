@@ -447,26 +447,49 @@ bool XentarEngine::msgPlaySound() {
 }
 
 /**
- * Show the text of a message, and wait for the player, for the duration in kCommonMessageDuration or for the end of its sound effect.
+ * Draw the text of a message in a buffer, show it, and wait for the player, for the duration in
+ * kCommonMessageDuration or for the end of its sound effect.
  *
+ * @param text   near pointer to its paragraphs, with a 0 after each and one more at the end
  * @param arrows near pointer to the rectangles of the arrows
  * @param window whether it's in the frame that msgDrawFrame() has drawn
  */
-void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCount, const Common::Rect &rect, uint16 arrows, bool window) {
+void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window) {
+	// Size of the buffer of the original, with 8 pixels in a byte
+	const uint kBufferSize = 16000;
 	const uint shownLines = rect.height() / MessageFont::kLineHeight;
 
 	// TODO: Play the voice. The message then stays until its end
 	const bool hasSound = msgPlaySound();
+
+	Graphics::ManagedSurface buffer(rect.width(), kBufferSize / (rect.width() / 8), Graphics::PixelFormat::createFormatCLUT8());
+	const uint maxLines = buffer.h / MessageFont::kLineHeight;
+	uint lineCount = 0;
+	do {
+		const Common::String paragraph = _icpScript.getString(text);
+		const char *cur = paragraph.c_str();
+		do {
+			// The original doesn't check this
+			if (lineCount == maxLines)
+				error("XentarEngine::msgShowPage: The message is too long");
+
+			font.drawLine(cur, *buffer.surfacePtr(), lineCount * MessageFont::kLineHeight, kMessageColor);
+			++lineCount;
+		} while (*cur);
+		text += paragraph.size() + 1;
+	} while (_icpScript.getByte(text));
+
+	mouseHide();
 	if (window) {
 		pageSelect(kPageHidden);
-		_hiddenPage.blitFrom(text, Common::Rect(rect.width(), rect.height()), rect.origin());
+		_hiddenPage.blitFrom(buffer, Common::Rect(rect.width(), rect.height()), rect.origin());
 		msgStartSpeaker();
 		screenDissolveView();
 		pageSelect(kPageVram);
 	} else {
 		pageSelect(kPageVram);
 		msgStartSpeaker();
-		msgEffectWipe(text);
+		msgEffectWipe(buffer);
 	}
 
 	inputWaitRelease();
@@ -521,7 +544,7 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
 			cursorHide();
 			menuDrawHighlight();
 			_icpScript.setCommonVariable(kCommonMenuSelection, 0xFFFF);
-			msgScroll(text, rect, line, step);
+			msgScroll(buffer, rect, line, step);
 			cursorRestore();
 			drawArrows = true;
 		}
@@ -550,28 +573,15 @@ void XentarEngine::msgShowText(const Graphics::ManagedSurface &text, uint lineCo
  * @param portrait number of the portrait on the map, unless the message gives one. 0 when there is none
  */
 void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) {
-	// Size of the buffer of the original, with 8 pixels in a byte
-	const uint kBufferSize = 16000;
 	const int kLastPortrait = 0x25;
 
 	txtSetFgBg(kMessageColor, 0);
 	// It stays for the texts drawn after the message, such as the title menu
 	txtSetProportional();
 
-	Common::StringArray paragraphs;
-	if (message) {
-		msgFormat(_scriptTexts, message, paragraphs);
-	} else {
-		// The script has put together several messages, such as random directions
-		uint16 text = IcpScript::getCommonPointer(kCommonSystemText);
-		do {
-			Common::String paragraph;
-			while (const byte c = _icpScript.getByte(text++))
-				paragraph += (char)c;
-			paragraphs.push_back(paragraph);
-		} while (_icpScript.getByte(text));
-	}
-	if (paragraphs.size() == 1 && paragraphs[0].empty())
+	// For 0, the script has put together several messages, such as random directions
+	const uint16 text = message ? msgGetScene(message) : IcpScript::getCommonPointer(kCommonSystemText);
+	if (!_icpScript.getWord(text))
 		return;
 
 	const bool window = isAnimPaused();
@@ -590,27 +600,12 @@ void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) 
 		arrowRects = portrait ? kPortraitArrows : kPlainArrows;
 	}
 
-	Graphics::ManagedSurface text(rect.width(), kBufferSize / (rect.width() / 8), Graphics::PixelFormat::createFormatCLUT8());
-	const uint maxLines = text.h / MessageFont::kLineHeight;
-	uint lineCount = 0;
-	for (uint i = 0; i < paragraphs.size(); ++i) {
-		const char *cur = paragraphs[i].c_str();
-		do {
-			// The original doesn't check this
-			if (lineCount == maxLines)
-				error("XentarEngine::msgShow: The message %u is too long", message);
-
-			font.drawLine(cur, *text.surfacePtr(), lineCount * MessageFont::kLineHeight, kMessageColor);
-			++lineCount;
-		} while (*cur);
-	}
-
 	// The menu functions need the rectangles in the memory of the scripts
 	const uint16 arrows = _icpScript.nearAlloc(sizeof(kMessageArrows));
 	for (uint i = 0; i < ARRAYSIZE(kMessageArrows); ++i)
 		_icpScript.setWord(arrows + i * 2, arrowRects[i]);
 
-	msgShowText(text, lineCount, rect, arrows, window);
+	msgShowPage(text, font, rect, arrows, window);
 	_icpScript.nearFree(arrows);
 }
 
