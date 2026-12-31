@@ -304,7 +304,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		soundWait();
 		break;
 	case 0x18:
-		// TODO: Play a voice
+		result = soundPlayVoice(args[0]);
 		break;
 	case 0x19:
 		timerSet(args[0], args[1]);

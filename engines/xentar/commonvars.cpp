@@ -122,7 +122,7 @@ static const CommonVariable kCommonWords[] = {
 	{ kCommonLanguage, 'E' },
 	{ 0x0018, 0x0003 },
 	{ 0x001A, 0x0001 },
-	{ 0x07D8, 0xFFFF },
+	{ kCommonScript, 0xFFFF },
 	{ kCommonWalkSpeed, 0x0004 },	// configuration
 	{ 0x0800, 0x0050 },
 	{ kCommonFightSpeed, 0x0004 },

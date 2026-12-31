@@ -76,6 +76,7 @@ public:
 	VolumeManager(bool isDemo) : _isDemo(isDemo) {}
 
 	Common::SeekableReadStream *load(uint volume, uint entry, bool useRatedArt = false) const;
+	Common::SeekableReadStream *loadVoice(uint directory, const char *name, uint entry) const;
 	Common::SeekableReadStream *openEntry(uint volume, uint entry, bool useRatedArt, uint32 &size, bool quiet = false) const;
 
 private:

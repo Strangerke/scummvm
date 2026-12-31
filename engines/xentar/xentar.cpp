@@ -134,6 +134,7 @@ void XentarEngine::scriptCalled(uint script) {
 
 void XentarEngine::icpRunScript(uint script, uint16 arg) {
 	textLoadForScript(script);
+	_icpScript.setCommonVariable(kCommonScript, script);
 
 	const IcpError result = _icpScript.run(script, arg);
 

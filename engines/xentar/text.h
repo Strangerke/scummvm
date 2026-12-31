@@ -43,6 +43,7 @@ public:
 
 	bool open(const VolumeManager &volumes, uint entry);
 	void getText(uint message, Common::Array<char> &text);
+	void getSameMessages(uint message, Common::Array<uint16> &same) const;
 
 private:
 	enum {

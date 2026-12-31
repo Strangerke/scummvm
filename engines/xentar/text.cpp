@@ -83,6 +83,21 @@ void TextBank::getText(uint message, Common::Array<char> &text) {
 	}
 }
 
+// Get the numbers of all the messages with the same text, in their order.
+void TextBank::getSameMessages(uint message, Common::Array<uint16> &same) const {
+	uint index = 0;
+	while (index < _messages.size() && _messages[index] != message)
+		++index;
+
+	if (index == _messages.size())
+		return;
+
+	for (uint i = 0; i < _offsets.size(); ++i) {
+		if (_offsets[i] == _offsets[index])
+			same.push_back(_messages[i]);
+	}
+}
+
 void TextBank::readTable(Common::Array<uint16> &table, uint16 offset, uint count) {
 	table.resize(count);
 	_stream->seek(offset);

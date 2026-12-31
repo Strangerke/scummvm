@@ -110,4 +110,29 @@ Common::SeekableReadStream *VolumeManager::load(uint volume, uint entry, bool us
 	return stream->readStream(size);
 }
 
+/**
+ * Load an entry of a volume of voices.
+ *
+ * @return the entry, or nullptr when there is no such voice. To be deleted by the caller.
+ */
+Common::SeekableReadStream *VolumeManager::loadVoice(uint directory, const char *name, uint entry) const {
+	Common::File file;
+	if (!file.open(Common::Path(Common::String::format("KXV%u/KX%s.VOL", directory, name))))
+		return nullptr;
+
+	if (entry + 1 >= file.readUint32LE() / 4)
+		return nullptr;
+
+	file.seek(entry * 4);
+	const uint32 start = file.readUint32LE();
+	const uint32 end = file.readUint32LE();
+	if (start == 0 || end <= start)
+		return nullptr;
+
+	debug(2, "Loading voice %u of volume %s, %u bytes", entry, name, end - start);
+
+	file.seek(start);
+	return file.readStream(end - start);
+}
+
 } // End of namespace Xentar

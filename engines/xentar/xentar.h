@@ -554,6 +554,8 @@ private:
 	bool soundIsPlaying();
 	void soundWait();
 	bool soundPlayEffect(uint effect);
+	void soundPlay(Common::SeekableReadStream &file, Audio::Mixer::SoundType type);
+	bool soundPlayVoice(uint message);
 
 	void randomFillSeeded(uint16 values, uint16 seed);
 	uint16 volOpenEntry(uint volume, uint entry);
