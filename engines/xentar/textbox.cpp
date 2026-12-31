@@ -28,13 +28,6 @@
 
 namespace Xentar {
 
-/** For XentarEngine::txtPutsAligned(). The text is on the left when it's 0 */
-enum TextAlign {
-	kAlignCenter = 1,
-	kAlignRight = 2,
-	kAlignClear = 4		///< also draw the background on both sides
-};
-
 // The boxes and the texts are always drawn in the VRAM. While a back buffer is selected,
 // they go to the last page of the VRAM that was used.
 

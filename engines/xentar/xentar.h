@@ -90,6 +90,13 @@ enum MenuClick {
 	kMenuRightClick = 0x200
 };
 
+/** For XentarEngine::txtPutsAligned(). The text is on the left when it's 0 */
+enum TextAlign {
+	kAlignCenter = 1,
+	kAlignRight = 2,
+	kAlignClear = 4		///< also draw the background on both sides
+};
+
 /** Parts of the screen to draw again */
 enum DirtyFlag {
 	kDirtyMoves = 0x01,		///< objects that moved
@@ -127,6 +134,7 @@ public:
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
 
+	void formatNumber(uint16 number);
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
 	Common::Array<byte> *getFarBlock(uint16 segment);
 	void scriptCalled(uint script);

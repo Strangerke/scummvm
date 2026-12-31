@@ -122,6 +122,7 @@ enum CommonOffset {
 	kCommonMessageDuration = 0x13A0,	///< in ms, or 0 to wait for the player
 	kCommonMessageStep = 0x13A2,	///< between the numbers of two messages
 	kCommonEnemyType = 0x137C,
+	kCommonKnowledge = 0x137E,		///< of this type of enemy, up to 100. The scripts increase it after each fight
 	kCommonFightTiles = 0x13A4,		///< segment, see XentarEngine::layersDraw()
 	kCommonFightShownTiles = 0x13A6,	///< segment, the same tiles on the screen
 	kCommonFightSequence = 0x13A8,	///< near pointers

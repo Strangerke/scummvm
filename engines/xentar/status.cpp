@@ -42,6 +42,8 @@ enum {
 	kPanelHeight = 72,
 	kBottomLineY = 358,
 
+	kMessageKnowledge = 0x187E,
+
 	kGaugeColor = 6,
 	kEmptyColor = 2	
 };
@@ -583,6 +585,13 @@ void XentarEngine::statusDrawCommandLine(uint firstMessage, uint count) {
 	txtSelectWindowFont();
 	statusSetTextColors();
 	boxFillRect(kPanelX, kBottomLineY, kPanelWidth, 18, 0);
+
+	// What the party knows about the enemies, on the right
+	if (_icpScript.getCommonByte(kCommonNoFadeIn)) {
+		_textCursor = Common::Point(kPanelX, kBottomLineY);
+		formatNumber(_icpScript.getCommonWord(kCommonKnowledge));
+		txtPutsAligned(_icpScript.getString(msgGetSystem(kMessageKnowledge)), kPanelWidth, kAlignRight);
+	}
 
 	const uint enabled = _icpScript.getCommonWord(kCommonEnabledCommands);
 	uint16 rect = IcpScript::getCommonPointer(kCommonCommandRects);

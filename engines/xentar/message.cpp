@@ -408,6 +408,7 @@ void XentarEngine::msgDrawArrows(uint16 arrows, uint enabled, bool window) {
 	}
 
 	txtSetFgBg(7, 1);
+	_useExtraFont = false;
 	txtSetProportional();
 	for (int i = 0; i < 2; ++i) {
 		_textCursor = getScriptRect(arrows, i).origin();
@@ -416,6 +417,8 @@ void XentarEngine::msgDrawArrows(uint16 arrows, uint enabled, bool window) {
 		else
 			txtClearSpan(8, true);
 	}
+	txtResetStyle();
+	fontUseExtra();
 	statusSetTextColors();
 }
 

@@ -215,6 +215,13 @@ void XentarEngine::randomFillSeeded(uint16 values, uint16 seed) {
 	}
 }
 
+// ICP host function 0xA1
+// Prepare a number for the messages with @SS.
+void XentarEngine::formatNumber(uint16 number) {
+	// TODO: The other languages have another format
+	_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), Common::String::format("%u", number));
+}
+
 /**
  * Functions of the engine that the scripts can call.
  *
@@ -453,7 +460,6 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x68:
 		gameIdle();
 		break;
-	case 0x69:
 	case 0x7D:
 		mapScrollView();
 		break;
@@ -475,6 +481,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 	case 0x8F:
 		memberChooseTarget(args[0]);
 		break;
+	case 0x69:
 	case 0x97:
 		menuDrawHighlight();
 		break;
@@ -622,8 +629,7 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		fightDamage(args[0], args[1]);
 		break;
 	case 0xA1:
-		// TODO: The other languages have another format
-		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), Common::String::format("%u", args[0]));
+		formatNumber(args[0]);
 		break;
 	case 0x9D:
 		fightDrawScreen();
