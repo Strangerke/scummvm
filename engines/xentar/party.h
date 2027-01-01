@@ -32,7 +32,7 @@ enum {
 	kMemberSize = 56,
 	kMemberCount = 3,
 
-	kMemberExperience = 0,	// 32 bits
+	kMemberExperience = 0,
 	kMemberMaxHp = 4,
 	kMemberHp = 6,
 	kMemberMaxMp = 8,
@@ -55,17 +55,17 @@ enum {
 	kFighterSize = 48,
 
 	kFighterFlags = 0,
-	kFighterX = 2,			// in tiles
+	kFighterX = 2,
 	kFighterY = 3,
 	kFighterPicture = 4,
 	kFighterFirstPicture = 5,
-	kFighterTurn = 6,		// the fighter acts when it reaches the speed of the fastest one
+	kFighterTurn = 6,
 	kFighterIndex = 7,
 	kFighterCastPicture = 8,
 	kFighterAnimPos = 10,
 	kFighterGauge = 11,
-	kFighterSpell = 12,		// from kFirstSpell
-	kFighterNumberType = 13,	// see FighterNumber
+	kFighterSpell = 12,
+	kFighterNumberType = 13,
 	kFighterAccuracy = 14,
 	kFighterAttack = 16,
 	kFighterSpeed = 17,
@@ -76,13 +76,13 @@ enum {
 	kFighterHp = 24,
 	kFighterMp = 26,
 	kFighterMaxHp = 28,
-	kFighterNumber = 32,	// shown over the fighter
+	kFighterNumber = 32,
 	kFighterHitDelay = 36,
 	kFighterDeathDelay = 37,
 	kFighterCastDelay = 38,
 	kFighterNumberDelay = 39,
-	kFighterWait = 40,		// of an enemy, before its first attack
-	kFighterFleeSteps = 41,	// the enemies use it to count the attacks
+	kFighterWait = 40,
+	kFighterFleeSteps = 41,
 	kFighterIsEnemy = 42
 };
 
@@ -107,7 +107,7 @@ enum FighterStat {
 	kStatHitPicture = 53,
 	kStatDodgePicture = 55,
 	kStatFleeAnim = 56,
-	kStatBehavior = 57,		// of the enemies, see EnemyBehavior
+	kStatBehavior = 57,		// of the enemies
 	kStatCastAnim = 60,
 	kStatWaitAnim = 64,
 	kStatAttackAnim = 72,
@@ -117,8 +117,8 @@ enum FighterStat {
 
 enum EnemyBehavior {
 	kEnemyHitsMagician = 0x01,	// the third member of the party doesn't defend better
-	kEnemyHealsAll = 0x02,		// half of the time
-	kEnemyAttacksAll = 0x04,	// the same for the other spells
+	kEnemyHealsAll = 0x02,
+	kEnemyAttacksAll = 0x04,
 	kEnemyCastsTogether = 0x08	// even when another enemy is preparing a spell
 };
 
