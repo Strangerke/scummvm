@@ -49,7 +49,7 @@ struct XentarGameDescription;
 /** Where to draw */
 enum Page {
 	kPageVram = 0,
-	kPageHidden = 1,	///< second page of the VRAM
+	kPageHidden = 1,	// second page of the VRAM
 	kPageBack = 2,
 	kPageBack2 = 3
 };
@@ -67,20 +67,20 @@ enum KeyValue {
 
 /** What XentarEngine::msgwinLayout() does */
 enum WindowFlag {
-	kWindowAbove = 1,	///< the position is the bottom of the window
-	kWindowInput = 2,	///< a line has a field for a text: [     ]
-	kWindowMarker = 4	///< the same, but only the position of the line is needed
+	kWindowAbove = 1,	// the position is the bottom of the window
+	kWindowInput = 2,	// a line has a field for a text: [     ]
+	kWindowMarker = 4	// the same, but only the position of the line is needed
 };
 
 /** What XentarEngine::menuRun() does */
 enum MenuFlag {
-	kMenuHorizontal = 0x01,		///< the left and right arrows move the selection
-	kMenuVertical = 0x02,		///< the same for the up and down ones
-	kMenuCancel = 0x04,			///< Escape, Space and the right button leave the menu
-	kMenuCancelSelects = 0x08,	///< they select like Return
-	kMenuOtherArrows = 0x10,	///< the arrows that don't move the selection leave the menu
-	kMenuNoSelection = 0x20,	///< there can be no item selected
-	kMenuPollOnce = 0x40,		///< don't wait
+	kMenuHorizontal = 0x01,		// the left and right arrows move the selection
+	kMenuVertical = 0x02,		// the same for the up and down ones
+	kMenuCancel = 0x04,			// Escape, Space and the right button leave the menu
+	kMenuCancelSelects = 0x08,	// they select like Return
+	kMenuOtherArrows = 0x10,	// the arrows that don't move the selection leave the menu
+	kMenuNoSelection = 0x20,	// there can be no item selected
+	kMenuPollOnce = 0x40,		// don't wait
 	kMenuLeaveOnChange = 0x80,
 	kMenuNoFirstHighlight = 0x100
 };
@@ -95,26 +95,26 @@ enum MenuClick {
 enum MessageSound {
 	kMessageSoundNone,
 	kMessageSoundVoice,
-	kMessageSoundEffect	///< the player can't close the message before its end
+	kMessageSoundEffect	// the player can't close the message before its end
 };
 
 /** For XentarEngine::txtPutsAligned(). The text is on the left when it's 0 */
 enum TextAlign {
 	kAlignCenter = 1,
 	kAlignRight = 2,
-	kAlignClear = 4		///< also draw the background on both sides
+	kAlignClear = 4		// also draw the background on both sides
 };
 
 /** Parts of the screen to draw again */
 enum DirtyFlag {
-	kDirtyMoves = 0x01,		///< objects that moved
+	kDirtyMoves = 0x01,		// objects that moved
 	kDirtyObjects = 0x02,
-	kDirtyScroll = 0x04,	///< the hero moved
-	kDirtyView = 0x08,		///< the party is somewhere else
-	kDirtyTiles = 0x10,		///< another map
-	kDirtyScreen = 0x20,	///< everything, with the frame and the palette
-	kDirtyStatus = 0x40,	///< status panel
-	kDirtyPivot = 0x80,		///< the 3D view turns
+	kDirtyScroll = 0x04,	// the hero moved
+	kDirtyView = 0x08,		// the party is somewhere else
+	kDirtyTiles = 0x10,		// another map
+	kDirtyScreen = 0x20,	// everything, with the frame and the palette
+	kDirtyStatus = 0x40,	// status panel
+	kDirtyPivot = 0x80,		// the 3D view turns
 	kDirty3dView = 0x100
 };
 
@@ -124,10 +124,10 @@ struct Setting {
 	const char *configOption;
 	const char *label;
 	const char *tooltip;
-	uint16 variable;	///< common variable
+	uint16 variable;	// common variable
 	bool isByte;
 	int defaultValue;
-	const char *values[11];	///< names of the values from 0, then nullptr
+	const char *values[11];	// names of the values from 0, then nullptr
 };
 
 extern const Setting kSettings[];
@@ -161,38 +161,38 @@ private:
 	const XentarGameDescription *_gameDescription;
 	VolumeManager _volumes;
 	GphDecoder _gph;
-	bool _gphHeaderOnly;	///< load the palette and the position of the pictures, but don't draw them
+	bool _gphHeaderOnly;	// load the palette and the position of the pictures, but don't draw them
 	IcpScript _icpScript;
 	TextBank _systemTexts;
 	TextBank _scriptTexts;
-	bool _scriptHasTexts;	///< the voices of a script need its texts
+	bool _scriptHasTexts;	// the voices of a script need its texts
 	Graphics::Screen *_screen;
 	Graphics::ManagedSurface _hiddenPage;
 	Graphics::ManagedSurface _backBuffers[2];
-	uint _backBuffer;		///< which one of the back buffers is used
+	uint _backBuffer;		// which one of the back buffers is used
 	Graphics::ManagedSurface _swappedBuffer;
-	Graphics::ManagedSurface _saveBackground;	///< screen before the menu of the saved games
-	int _startSlot;					///< saved game to load at the start, or -1
-	bool _isStartHidden;			///< the screen stays black until this saved game appears
-	Graphics::Surface _savePicture;		///< for the next saved game
+	Graphics::ManagedSurface _saveBackground;	// screen before the menu of the saved games
+	int _startSlot;					// saved game to load at the start, or -1
+	bool _isStartHidden;			// the screen stays black until this saved game appears
+	Graphics::Surface _savePicture;		// for the next saved game
 	Common::String _saveDescription;
 	Common::RandomSource _random;
 	uint _dimChannel;
 
 	uint _drawPage;
-	uint _vramPage;			///< last one of the VRAM pages that was used
+	uint _vramPage;			// last one of the VRAM pages that was used
 	Common::Stack<byte> _pages;
-	uint _animSet;			///< animations of the last picture from kVolPic1 to kVolPic4
+	uint _animSet;			// animations of the last picture from kVolPic1 to kVolPic4
 	AnimPlayer _anims;
 	Common::Rect _titleRect;
 	uint32 _lastFrame;
-	MdpcDriver *_mdpc;		///< null without music
-	Audio::SoundHandle _soundHandle;	///< sound effect or voice
-	bool _isSoundStarted;				///< until something notices its end
+	MdpcDriver *_mdpc;		// null without music
+	Audio::SoundHandle _soundHandle;	// sound effect or voice
+	bool _isSoundStarted;				// until something notices its end
 
 	enum {
 		kTrailSize = 11,
-		kMapViewWidth = 36,		///< part of the map on the screen, in tiles
+		kMapViewWidth = 36,		// part of the map on the screen, in tiles
 		kMapViewHeight = 15
 	};
 
@@ -208,8 +208,8 @@ private:
 	uint32 _lastStepTime;
 	uint16 _shownTiles[kMapViewHeight][kMapViewWidth];
 	Graphics::ManagedSurface _mapTiles;
-	Graphics::ManagedSurface _map3dTiles;	///< _mapTiles in perspective
-	int _mapPivot;							///< of the 3D view, see map.h
+	Graphics::ManagedSurface _map3dTiles;	// _mapTiles in perspective
+	int _mapPivot;							// of the 3D view, see map.h
 	Graphics::ManagedSurface _mapView;
 
 	Common::Point _textCursor;
@@ -253,7 +253,7 @@ private:
 	Common::Queue<Common::KeyState> _keys;
 	uint32 _heldKeys;
 	byte _modifiers;
-	bool _keyboardUsed;		///< a key was pressed or released since inputFlush()
+	bool _keyboardUsed;		// a key was pressed or released since inputFlush()
 	uint _leftClicks;
 	uint _rightClicks;
 	Common::Point _mousePos;

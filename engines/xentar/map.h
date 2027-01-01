@@ -33,7 +33,7 @@ enum {
 	kTileMax = 1000,
 	kTileMask = 0x0FFF,
 
-	kMapViewX = 32,			///< position of the view on the screen
+	kMapViewX = 32,			// position of the view on the screen
 	kMapViewY = 40
 };
 
@@ -50,7 +50,7 @@ enum {
 
 	kNoTile = 0xFFFF,
 
-	kScreenColumns = 40,	///< of the map of the ending
+	kScreenColumns = 40,	// of the map of the ending
 	kScreenRows = 25
 };
 
@@ -77,16 +77,16 @@ enum {
 };
 
 enum ObjectFlag {
-	kObjectActive = 0x01,	///< it can move
+	kObjectActive = 0x01,	// it can move
 	kObjectVisible = 0x02,
 	kObjectUseKeys = 0x04,
 	kObjectHidden = 0x80
 };
 
 enum ObjectState {
-	kStateHalfTile = 0x01,	///< between two tiles
-	kStateHalfStep = 0x02,	///< the same for an object that stays on its tile
-	kStateAnimated = 0x10	///< its picture changes, even when it doesn't move
+	kStateHalfTile = 0x01,	// between two tiles
+	kStateHalfStep = 0x02,	// the same for an object that stays on its tile
+	kStateAnimated = 0x10	// its picture changes, even when it doesn't move
 };
 
 enum {
@@ -102,7 +102,7 @@ enum {
  */
 enum {
 	kViewDuration = 60,
-	kWholeViewDuration = 110	///< when all the tiles are copied to the screen
+	kWholeViewDuration = 110	// when all the tiles are copied to the screen
 };
 
 /** The offsets in the data of a sequence start before the data */

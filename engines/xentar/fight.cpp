@@ -38,12 +38,12 @@ enum {
 
 	kNoPicture = 0xFF,
 	kFirstEffect = 0xC0,
-	kCastPictures = 0x7F,	///< pictures from kFighterCastPicture, instead of an animation
+	kCastPictures = 0x7F,	// pictures from kFighterCastPicture, instead of an animation
 
-	kLastEnemy = 0x2F,		///< its picture is the place
-	kFleeingEnemy = 0x36,	///< the party has to let it go
+	kLastEnemy = 0x2F,		// its picture is the place
+	kFleeingEnemy = 0x36,	// the party has to let it go
 
-	kDeathSound = 0x42		///< of a member of the party, then the one of an enemy
+	kDeathSound = 0x42		// of a member of the party, then the one of an enemy
 };
 
 // Time that the original needs to draw a tile of the fighters, in microseconds. Measured on a video of the original
@@ -58,7 +58,7 @@ enum FightResult {
 	kFightSpell = 4,
 	kFightWon = 5,
 	kFightFled = 6,
-	kFightMemberDead = 7,	///< then one for each member of the party
+	kFightMemberDead = 7,	// then one for each member of the party
 	kFightCommand = 9
 };
 

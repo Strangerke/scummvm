@@ -22,7 +22,11 @@
 #ifndef XENTAR_MDPC_H
 #define XENTAR_MDPC_H
 
-#include "common/scummsys.h"
+#include "common/array.h"
+
+namespace Common {
+class SeekableReadStream;
+}
 
 namespace OPL {
 class OPL;
@@ -37,14 +41,46 @@ public:
 	~MdpcDriver();
 
 	bool init();
+	void loadVoices(Common::SeekableReadStream &stream);
 
 private:
+	enum {
+		kChannelCount = 9,
+		kVoiceSize = 32,
+		kProgramCount = 128,
+		kNoVoice = 0xFF
+	};
+
+	struct Channel {
+		uint16 mask;
+		byte index;
+		byte modulator;		// offset of its registers. The ones of the carrier are 3 further
+		byte volume;
+		byte note;			// 0 when there is none
+		bool isKeyOn;
+	};
+
+	void clearVoices();
+	void indexVoices();
+
+	void noteOff(Channel &channel);
+	void keyOff(const Channel &channel);
+	void silenceOps(const Channel &channel);
+
 	void resetChip();
 	void resetShadow();
+	void rewriteChip();
+	void rewriteOpPair(byte reg);
+	void rewriteReg(byte reg);
+	void writeLevelReg(byte reg, byte value);
 	void writeReg(byte reg, byte value);
 
 	OPL::OPL *_opl;
-	byte _registers[256];	///< last values written to the chip
+	byte _registers[256];	// last values written to the chip
+	uint _trackCount;		// of the song
+	Channel _channels[kChannelCount];
+	Common::Array<byte> _voices;
+	byte _programs[kProgramCount];	// voice of each program
 };
 
 } // End of namespace Xentar

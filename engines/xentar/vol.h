@@ -58,7 +58,7 @@ enum VolumeId {
 	kVolPicA2 = 22,
 	kVolAsq2 = 23,
 	kVolKey = 24,
-	kVolEff0 = 25,	///< sound effects. The original opens these two without the table
+	kVolEff0 = 25,	// sound effects. The original opens these two without the table
 	kVolEff1 = 26,
 	kVolCount = 27
 };

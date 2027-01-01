@@ -27,7 +27,7 @@ namespace Xentar {
 
 struct ItemData {
 	uint16 flags;
-	byte stats[4];	///< TODO: find the meaning of each one
+	byte stats[4];	// TODO: find the meaning of each one
 	uint16 price;
 };
 

@@ -31,11 +31,11 @@ namespace Xentar {
 enum ObjectMove {
 	kMoveRestart = 0,
 	kMoveIdle = 5,
-	kMoveHero = 6,			///< it follows the arrows of the player
+	kMoveHero = 6,			// it follows the arrows of the player
 	kMoveWait = 7,
 
 	// In the lists only
-	kMoveCompanion = 12,	///< it follows the hero
+	kMoveCompanion = 12,	// it follows the hero
 	kMoveRandom = 14,
 	kMoveCommand = 15,
 	kMoveListEnd = 0xFF
@@ -59,8 +59,8 @@ static const struct {
 
 enum {
 	kNoEvent = 0xFFFF,
-	kPlaceEvents = 100,		///< first event of the places of a sequence
-	kCommandEvents = 200,	///< first event of the commands of the player
+	kPlaceEvents = 100,		// first event of the places of a sequence
+	kCommandEvents = 200,	// first event of the commands of the player
 	kFightEvent = 0xF0
 };
 

@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/ptr.h"
+#include "common/stream.h"
 #include "common/textconsole.h"
 
 #include "xentar/mdpc.h"
@@ -26,14 +28,19 @@
 
 namespace Xentar {
 
-// Start the driver of the music
+// Start the driver, and load the voices of its instruments
 void XentarEngine::musicInit() {
 	_mdpc = new MdpcDriver();
 	if (!_mdpc->init()) {
 		warning("XentarEngine::musicInit: No OPL emulator, the game has no music");
 		delete _mdpc;
 		_mdpc = nullptr;
+		return;
 	}
+
+	Common::ScopedPtr<Common::SeekableReadStream> voices(_volumes.load(kVolEmi, 0));
+	if (voices)
+		_mdpc->loadVoices(*voices);
 }
 
 } // End of namespace Xentar

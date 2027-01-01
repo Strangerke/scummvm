@@ -35,7 +35,7 @@ static const byte kBlackPalette[kPackedPaletteSize] = {};
 
 /** Where the pictures are, from their global number */
 static const struct {
-	uint16 last;	///< number of the last picture of the volume
+	uint16 last;	// number of the last picture of the volume
 	byte volume;
 } kPictureVolumes[] = {
 	{ 15, kVolCel }, { 162, kVolChp }, { 207, kVolEnm }, { 303, kVolPic1 }, { 325, kVolOpen },
@@ -56,7 +56,7 @@ struct XentarEngine::Sparkle {
 	int16 stepX, stepY;
 	bool swapped;
 
-	uint16 delay;			///< passes to wait before moving
+	uint16 delay;			// passes to wait before moving
 	byte speed;
 	byte speedCounter;
 	byte position;

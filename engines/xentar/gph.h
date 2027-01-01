@@ -45,8 +45,8 @@ enum {
 
 /** What to do with the palette of a picture */
 enum PaletteMode {
-	kPaletteShow = 0,	///< store it as the scene palette, and show it
-	kPaletteStore = 1,	///< store it as the scene palette only
+	kPaletteShow = 0,	// store it as the scene palette, and show it
+	kPaletteStore = 1,	// store it as the scene palette only
 	kPaletteIgnore = 2
 };
 
@@ -123,8 +123,8 @@ private:
 
 	void writePixels(uint count);
 
-	byte *const _scenePalette;	///< last palette stored by a picture
-	byte *const _shownPalette;	///< palette to show on screen
+	byte *const _scenePalette;	// last palette stored by a picture
+	byte *const _shownPalette;	// palette to show on screen
 
 	Common::Rect _rect;
 	uint16 _distances[256];

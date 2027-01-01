@@ -34,9 +34,9 @@ namespace Xentar {
 
 enum {
 	kFirstEffectOfBank1 = 0x4A,
-	kFirstMessage = 100,	///< of a script, the next ones have 10 more
-	kLastScriptWithTexts = 0x8A,	///< the voices of the next ones have no message
-	kFirstScriptOfVoices2 = 0x43,	///< in the directory KXV2
+	kFirstMessage = 100,	// of a script, the next ones have 10 more
+	kLastScriptWithTexts = 0x8A,	// the voices of the next ones have no message
+	kFirstScriptOfVoices2 = 0x43,	// in the directory KXV2
 	kFirstScriptOfVoices3 = 0x75
 };
 

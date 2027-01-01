@@ -50,7 +50,7 @@ enum {
 };
 
 enum {
-	kWaitForSound = 0x8000	///< in kCommonMessageSound
+	kWaitForSound = 0x8000	// in kCommonMessageSound
 };
 
 /** Added after the name of the speaker */

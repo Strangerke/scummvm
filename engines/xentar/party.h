@@ -32,7 +32,7 @@ enum {
 	kMemberSize = 56,
 	kMemberCount = 3,
 
-	kMemberExperience = 0,	///< 32 bits
+	kMemberExperience = 0,	// 32 bits
 	kMemberMaxHp = 4,
 	kMemberHp = 6,
 	kMemberMaxMp = 8,
@@ -41,9 +41,9 @@ enum {
 	kMemberFlags = 14,
 	kMemberLevel = 16,
 	kMemberGaugeLevel = 17,
-	kMemberGauge = 18,		///< size of the attack gauge, from 1 to 8
+	kMemberGauge = 18,		// size of the attack gauge, from 1 to 8
 	kMemberTactic = 19,
-	kMemberTarget = 20,		///< which enemy is attacked
+	kMemberTarget = 20,		// which enemy is attacked
 	kMemberName = 40
 };
 
@@ -55,34 +55,34 @@ enum {
 	kFighterSize = 48,
 
 	kFighterFlags = 0,
-	kFighterX = 2,			///< in tiles
+	kFighterX = 2,			// in tiles
 	kFighterY = 3,
 	kFighterPicture = 4,
 	kFighterFirstPicture = 5,
-	kFighterTurn = 6,		///< the fighter acts when it reaches the speed of the fastest one
+	kFighterTurn = 6,		// the fighter acts when it reaches the speed of the fastest one
 	kFighterIndex = 7,
 	kFighterCastPicture = 8,
 	kFighterAnimPos = 10,
 	kFighterGauge = 11,
-	kFighterSpell = 12,		///< from kFirstSpell
-	kFighterNumberType = 13,	///< see FighterNumber
+	kFighterSpell = 12,		// from kFirstSpell
+	kFighterNumberType = 13,	// see FighterNumber
 	kFighterAccuracy = 14,
 	kFighterAttack = 16,
 	kFighterSpeed = 17,
 	kFighterDefense = 18,
 	kFighterEvasion = 20,
-	kFighterSpells = 21,	///< of an enemy, a bit for each one
-	kFighterCritical = 23,	///< chance of a double attack, in percent
+	kFighterSpells = 21,	// of an enemy, a bit for each one
+	kFighterCritical = 23,	// chance of a double attack, in percent
 	kFighterHp = 24,
 	kFighterMp = 26,
 	kFighterMaxHp = 28,
-	kFighterNumber = 32,	///< shown over the fighter
+	kFighterNumber = 32,	// shown over the fighter
 	kFighterHitDelay = 36,
 	kFighterDeathDelay = 37,
 	kFighterCastDelay = 38,
 	kFighterNumberDelay = 39,
-	kFighterWait = 40,		///< of an enemy, before its first attack
-	kFighterFleeSteps = 41,	///< the enemies use it to count the attacks
+	kFighterWait = 40,		// of an enemy, before its first attack
+	kFighterFleeSteps = 41,	// the enemies use it to count the attacks
 	kFighterIsEnemy = 42
 };
 
@@ -93,11 +93,11 @@ enum FighterNumber {
 
 /** Parts of the screen to draw again during a fight */
 enum FightDirtyFlag {
-	kFightDirtyHp = 0x01,	///< a bit for each member of the party
+	kFightDirtyHp = 0x01,	// a bit for each member of the party
 	kFightDirtyMp = 0x08,
-	kFightDirtyGauge = 0x10,	///< a bit for each of the first two members
+	kFightDirtyGauge = 0x10,	// a bit for each of the first two members
 	kFightDirtyCommands = 0x80,
-	kFightDirtyEnemy = 0x0100,	///< a bit for each one
+	kFightDirtyEnemy = 0x0100,	// a bit for each one
 	kFightDirtyEnemies = 0x3F00,
 	kFightDirtyPalette = 0x8000
 };
@@ -107,19 +107,19 @@ enum FighterStat {
 	kStatHitPicture = 53,
 	kStatDodgePicture = 55,
 	kStatFleeAnim = 56,
-	kStatBehavior = 57,		///< of the enemies, see EnemyBehavior
+	kStatBehavior = 57,		// of the enemies, see EnemyBehavior
 	kStatCastAnim = 60,
 	kStatWaitAnim = 64,
 	kStatAttackAnim = 72,
 	kStatAttackSounds = 80,
-	kStatSpellChance = 92	///< in percent
+	kStatSpellChance = 92	// in percent
 };
 
 enum EnemyBehavior {
-	kEnemyHitsMagician = 0x01,	///< the third member of the party doesn't defend better
-	kEnemyHealsAll = 0x02,		///< half of the time
-	kEnemyAttacksAll = 0x04,	///< the same for the other spells
-	kEnemyCastsTogether = 0x08	///< even when another enemy is preparing a spell
+	kEnemyHitsMagician = 0x01,	// the third member of the party doesn't defend better
+	kEnemyHealsAll = 0x02,		// half of the time
+	kEnemyAttacksAll = 0x04,	// the same for the other spells
+	kEnemyCastsTogether = 0x08	// even when another enemy is preparing a spell
 };
 
 enum FighterFlag {
@@ -143,7 +143,7 @@ enum {
 static const byte kSpellCosts[kSpellCount] = { 5, 3, 4, 5 };
 
 enum MemberFlag {
-	kMemberMagic = 0x04,	///< fights with magic only
+	kMemberMagic = 0x04,	// fights with magic only
 	kMemberPresent = 0x80
 };
 

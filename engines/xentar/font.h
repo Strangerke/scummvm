@@ -67,8 +67,8 @@ private:
 // Style of the texts drawn with SystemFont
 enum TextStyle {
 	kTextProportional = 1,
-	kTextShadow = 4,		///< only in the ending
-	kTextHalftone = 0x20	///< every other pixel, for what can't be used
+	kTextShadow = 4,		// only in the ending
+	kTextHalftone = 0x20	// every other pixel, for what can't be used
 };
 
 // Small font of the menus. Its characters have 16 lines of 8 pixels.
@@ -96,7 +96,7 @@ private:
 		kSymbolCount = 14,
 		kSymbolWidth = 16,
 		kSpaceWidth = 4,
-		kCharSpacing = 1	///< only when the text is proportional
+		kCharSpacing = 1	// only when the text is proportional
 	};
 
 	static uint getCharWidth(byte c, uint style);

@@ -58,7 +58,7 @@ public:
 private:
 	enum {
 		kFormatLeft = 0x01,
-		kFormatPrefix = 0x02,		///< 0x before the hexadecimal numbers
+		kFormatPrefix = 0x02,		// 0x before the hexadecimal numbers
 		kFormatThousands = 0x08,
 		kFormatPlus = 0x40
 	};
@@ -81,7 +81,7 @@ private:
 	const Common::Array<uint16> &_args;
 	uint _nextArg;
 	uint16 _dest;
-	Common::String *_text;	///< used instead of _dest, unless it's nullptr
+	Common::String *_text;	// used instead of _dest, unless it's nullptr
 	uint16 _count;
 	byte _flags;
 	char _pad;

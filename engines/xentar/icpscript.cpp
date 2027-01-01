@@ -36,34 +36,34 @@ namespace Xentar {
 
 /** Tokens of the expressions. The ones below 0x80 are operands. */
 enum {
-	kTokenMul = 0x80,			///< first of the binary operators
-	kTokenIndex = 0x8C,			///< [
+	kTokenMul = 0x80,			// first of the binary operators
+	kTokenIndex = 0x8C,			// [
 	kTokenAssign = 0x90,
-	kTokenMulAssign = 0x91,		///< first of the compound assignments
-	kTokenLess = 0xA0,			///< first of the comparisons
+	kTokenMulAssign = 0x91,		// first of the compound assignments
+	kTokenLess = 0xA0,			// first of the comparisons
 	kTokenLogicalAnd = 0xA6,
 	kTokenLogicalOr = 0xA7,
-	kTokenDereference = 0xB0,	///< first of the prefix operators
+	kTokenDereference = 0xB0,	// first of the prefix operators
 	kTokenAddressOf = 0xB1,
 	kTokenNegate = 0xB2,
 	kTokenNot = 0xB3,
 	kTokenLogicalNot = 0xB4,
 	kTokenIncrement = 0xB5,
 	kTokenDecrement = 0xB6,
-	kTokenCast = 0xB7,			///< last of the prefix operators, but for the unary plus
+	kTokenCast = 0xB7,			// last of the prefix operators, but for the unary plus
 	kTokenUnaryPlus = 0xB8,
 	kTokenEnd = 0xBC,
 	kTokenNextArg = 0xBD,
-	kTokenOpen = 0xC0,			///< (
+	kTokenOpen = 0xC0,			// (
 	kTokenCall = 0xC1,
-	kTokenClose = 0xC2,			///< )
-	kTokenCloseIndex = 0xC3,	///< ]
+	kTokenClose = 0xC2,			// )
+	kTokenCloseIndex = 0xC3,	// ]
 	kTokenEndCall = 0xC4,
 	kTokenCallBuiltin = 0xC5,
 	kTokenEndCallBuiltin = 0xC6,
-	kTokenCondition = 0xC7,		///< ?
-	kTokenElse = 0xC8,			///< :
-	kTokenStart = 0xCC			///< only on the stack
+	kTokenCondition = 0xC7,		// ?
+	kTokenElse = 0xC8,			// :
+	kTokenStart = 0xCC			// only on the stack
 };
 
 /** Size of the operands, by type. The first 8 are also the sizes of the elements. */
@@ -84,7 +84,7 @@ enum {
 enum {
 	kBuiltinCallScript = 0x01,
 	kBuiltinChainScript = 0x03,
-	kBuiltinCallHost = 0x19,	///< its first argument is the number of a host function
+	kBuiltinCallHost = 0x19,	// its first argument is the number of a host function
 	kBuiltinRandom = 0x50,
 	kBuiltinStrcpy = 0x51,
 	kBuiltinStrcat = 0x52,
@@ -101,7 +101,7 @@ static const uint kBinaryCount = 12;
 
 /** Bits of the priorities */
 enum {
-	kPriorityLevel = 0x0F,		///< 1 is applied first
+	kPriorityLevel = 0x0F,		// 1 is applied first
 	kPriorityPrefix = 0x10,
 	kPriorityRightToLeft = 0x40
 };

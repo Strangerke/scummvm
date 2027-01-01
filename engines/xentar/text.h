@@ -48,7 +48,7 @@ public:
 private:
 	enum {
 		kNoEntry = 0xFFFF,
-		kMaxTexts = 0x1FF,	///< size of the tables of the original
+		kMaxTexts = 0x1FF,	// size of the tables of the original
 		kMaxTextSize = 0x200
 	};
 

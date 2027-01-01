@@ -20,6 +20,7 @@
  */
 
 #include "audio/fmopl.h"
+#include "common/stream.h"
 
 #include "xentar/mdpc.h"
 
@@ -28,27 +29,88 @@ namespace Xentar {
 enum {
 	kRegTest = 0x01,
 	kRegCsm = 0x08,
+	kRegOperator = 0x20,	// first of the 4 groups that a voice sets
 	kRegLevel = 0x40,
+	kRegFrequency = 0xA0,
+	kRegKeyOn = 0xB0,
+	kRegRhythm = 0xBD,
+	kRegFeedback = 0xC0,
+	kRegWaveform = 0xE0,
 
-	kWaveformSelect = 0x20,	///< in kRegTest
-	kLevelMask = 0x3F		///< in kRegLevel, 0x3F is silent
+	kWaveformSelect = 0x20,	// in kRegTest
+	kLevelMask = 0x3F,		// in kRegLevel, 0x3F is silent
+	kKeyOn = 0x20,			// in kRegKeyOn
+
+	kCarrier = 3,
+	kVoiceProgram = 0x10	// in a voice
 };
 
-MdpcDriver::MdpcDriver() : _opl(nullptr), _registers() {
+static const byte kModulators[] = { 0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12 };
+
+MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _trackCount(6), _channels() {
+	clearVoices();
 }
 
 MdpcDriver::~MdpcDriver() {
 	delete _opl;
 }
 
+// The original also has ten voices of its own, but the ones of the game replace them
 bool MdpcDriver::init() {
 	_opl = OPL::Config::create();
 	if (!_opl || !_opl->init())
 		return false;
 
+	for (uint i = 0; i < kChannelCount; ++i) {
+		_channels[i].mask = 1 << i;
+		_channels[i].index = i;
+		_channels[i].modulator = kModulators[i];
+		_channels[i].volume = 0x40;
+	}
+
 	resetChip();
+	clearVoices();
+
+	for (uint i = 0; i < kChannelCount; ++i) {
+		noteOff(_channels[i]);
+		silenceOps(_channels[i]);
+	}
 
 	return true;
+}
+
+void MdpcDriver::loadVoices(Common::SeekableReadStream &stream) {
+	clearVoices();
+
+	_voices.resize(stream.size() / kVoiceSize * kVoiceSize);
+	_voices.resize(stream.read(_voices.data(), _voices.size()) / kVoiceSize * kVoiceSize);
+	indexVoices();
+}
+
+void MdpcDriver::clearVoices() {
+	_voices.clear();
+	memset(_programs, kNoVoice, sizeof(_programs));
+}
+
+void MdpcDriver::indexVoices() {
+	for (uint i = 0; i < _voices.size() / kVoiceSize; ++i)
+		_programs[_voices[i * kVoiceSize + kVoiceProgram] % kProgramCount] = i;
+}
+
+void MdpcDriver::noteOff(Channel &channel) {
+	channel.note = 0;
+	channel.isKeyOn = false;
+	keyOff(channel);
+}
+
+void MdpcDriver::keyOff(const Channel &channel) {
+	const byte reg = kRegKeyOn + channel.index;
+	writeReg(reg, _registers[reg] & ~kKeyOn);
+}
+
+void MdpcDriver::silenceOps(const Channel &channel) {
+	writeLevelReg(kRegLevel + kCarrier + channel.modulator, kLevelMask);
+	writeLevelReg(kRegLevel + channel.modulator, kLevelMask);
 }
 
 void MdpcDriver::resetChip() {
@@ -60,10 +122,44 @@ void MdpcDriver::resetChip() {
 	writeReg(kRegTest, kWaveformSelect);
 }
 
-// Forget the values of the registers
+// Forget the values of the registers, and silence the chip
 void MdpcDriver::resetShadow() {
 	memset(_registers, 0, sizeof(_registers));
 	memset(_registers + kRegLevel, kLevelMask, 0x20);
+	rewriteChip();
+}
+
+// Write the values of all the registers again
+void MdpcDriver::rewriteChip() {
+	for (uint i = 0; i < _trackCount; ++i) {
+		const Channel &channel = _channels[i];
+		const byte reg = kRegKeyOn + channel.index;
+		writeReg(reg, _registers[reg] & ~kKeyOn);
+
+		for (uint group = 0; group < 4; ++group)
+			rewriteOpPair(kRegOperator * (group + 1) + channel.modulator);
+		rewriteOpPair(kRegWaveform + channel.modulator);
+
+		rewriteReg(kRegFeedback + channel.index);
+		rewriteReg(kRegFrequency + channel.index);
+		rewriteReg(reg);
+	}
+
+	rewriteReg(kRegRhythm);
+}
+
+void MdpcDriver::rewriteOpPair(byte reg) {
+	rewriteReg(reg);
+	rewriteReg(reg + kCarrier);
+}
+
+void MdpcDriver::rewriteReg(byte reg) {
+	writeReg(reg, _registers[reg]);
+}
+
+// Change the level of an operator, and keep the other bits
+void MdpcDriver::writeLevelReg(byte reg, byte value) {
+	writeReg(reg, (_registers[reg] & ~kLevelMask) | value);
 }
 
 void MdpcDriver::writeReg(byte reg, byte value) {

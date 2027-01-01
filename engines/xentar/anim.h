@@ -64,16 +64,16 @@ private:
 
 	enum State {
 		kStateStopped = 0,
-		kStateOnce = 1,			///< stops at the next kOpEndOnce
+		kStateOnce = 1,			// stops at the next kOpEndOnce
 		kStateRunning = 0xFF
 	};
 
 	struct Slot {
 		byte state;
-		byte delay;				///< frames to wait
+		byte delay;				// frames to wait
 		uint16 start;
 		uint16 pos;
-		uint16 repeatPos[2];	///< two nested loops
+		uint16 repeatPos[2];	// two nested loops
 		byte repeatCount[2];
 	};
 
@@ -92,11 +92,11 @@ private:
 		kOpWait = 2,
 		kOpRestart = 3,
 		kOpStop2 = 4,
-		kOpRepeatStart = 5,		///< followed by the number of times
+		kOpRepeatStart = 5,		// followed by the number of times
 		kOpRepeatEnd = 6,
 		kOpRepeatStart2 = 7,
 		kOpRepeatEnd2 = 8,
-		kOpFirstFrame = 0x14,	///< from this one, draw a frame
+		kOpFirstFrame = 0x14,	// from this one, draw a frame
 		kOpEnd = 0xFF
 	};
 
