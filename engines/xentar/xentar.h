@@ -43,6 +43,7 @@
 
 namespace Xentar {
 
+class MdpcDriver;
 struct XentarGameDescription;
 
 /** Where to draw */
@@ -185,6 +186,7 @@ private:
 	AnimPlayer _anims;
 	Common::Rect _titleRect;
 	uint32 _lastFrame;
+	MdpcDriver *_mdpc;		///< null without music
 	Audio::SoundHandle _soundHandle;	///< sound effect or voice
 	bool _isSoundStarted;				///< until something notices its end
 
@@ -557,6 +559,8 @@ private:
 	bool fileExists(const Common::String &name) const;
 	bool saveIsBefore(uint16 entry, bool byDate) const;
 	void saveSortList(uint16 list, uint count, uint order);
+
+	void musicInit();
 
 	void soundStop();
 	bool soundIsPlaying();

@@ -26,6 +26,7 @@
 
 #include "xentar/detection.h"
 #include "xentar/debugger.h"
+#include "xentar/mdpc.h"
 #include "xentar/xentar.h"
 
 namespace Xentar {
@@ -40,13 +41,14 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_icpScript(this, _volumes), _scriptHasTexts(false), _screen(nullptr),
 	_gph(_icpScript.getCommonData(kCommonScenePalette), _icpScript.getCommonData(kCommonShownPalette)),
 	_gphHeaderOnly(false), _random("xentar"), _backBuffer(0), _dimChannel(0), _drawPage(kPageVram), _vramPage(kPageVram),
-	_animSet(0), _anims(this), _lastFrame(0), _isSoundStarted(false), _partyTrail(), _isNewView(false), _mapPivot(0), _lastStepTime(0), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _textShadowColor(0), _useExtraFont(false), _boxColor(7),
+	_animSet(0), _anims(this), _lastFrame(0), _mdpc(nullptr), _isSoundStarted(false), _partyTrail(), _isNewView(false), _mapPivot(0), _lastStepTime(0), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _textShadowColor(0), _useExtraFont(false), _boxColor(7),
 	_openWindows(0), _windowFieldWidth(0), _windowFixedWidth(false), _shownPortrait(-1), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0),
 	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0), _startSlot(-1), _isStartHidden(false) {
 }
 
 XentarEngine::~XentarEngine() {
+	delete _mdpc;
 	delete _screen;
 	_savePicture.free();
 }
@@ -185,6 +187,7 @@ Common::Error XentarEngine::run() {
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	settingsLoad();
+	musicInit();
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 
 	// The CD version checks that a file of the CD is there

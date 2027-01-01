@@ -13,9 +13,11 @@ MODULE_OBJS = \
 	icpscript.o \
 	input.o \
 	map.o \
+	mdpc.o \
 	menu.o \
 	message.o \
 	metaengine.o \
+	music.o \
 	save.o \
 	screen.o \
 	sound.o \
