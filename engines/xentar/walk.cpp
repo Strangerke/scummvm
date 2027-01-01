@@ -64,11 +64,25 @@ enum {
 	kFightEvent = 0xF0
 };
 
+static const uint16 kTileSolid = 0x8000;	// flag of a tile of the map
+
+/** Steps of the path to the place clicked by the player. The values below kPathDirections are directions, clockwise from the top */
+enum {
+	kPathDirections = 8,
+	kPathEnd = 0xFF
+};
+
+/** Cells of the map while the path is searched, or else the number of steps to the clicked place */
+enum {
+	kPathFree = 0xFE,
+	kPathWall = 0xFF
+};
+
 // ICP host function 0xFE
 void XentarEngine::mapStopWalk() {
 	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
 	_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
-	// TODO: Forget the path to the place clicked by the player
+	mapClearPath();
 }
 
 // The next object or place gives its event, even if it is the same as before
@@ -165,10 +179,17 @@ bool XentarEngine::mainLoopStep() {
 	}
 
 	// Without arrows, continue to the place clicked by the player
+	static const byte kPathKeys[kPathDirections] = {
+		kKeyUp, kKeyUp | kKeyRight, kKeyRight, kKeyDown | kKeyRight, kKeyDown, kKeyDown | kKeyLeft, kKeyLeft, kKeyUp | kKeyLeft
+	};
+	const byte step = _walkPath[_walkPathPos];
 	if (_icpScript.getCommonWord(kCommonWalkKeys)) {
 		_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
 	} else if (_icpScript.getCommonWord(kCommonMouseWalkKeys)) {
 		_icpScript.setCommonVariable(kCommonWalkKeys, _icpScript.getCommonWord(kCommonMouseWalkKeys));
+	} else if (step < kPathDirections) {
+		_icpScript.setCommonVariable(kCommonWalkKeys, kPathKeys[step]);
+		++_walkPathPos;
 	}
 
 	mapUpdateObjects();
@@ -250,7 +271,13 @@ void XentarEngine::mainLoopInput() {
 		}
 	} else if ((key & kKeyArrows) && area <= 0) {
 		_icpScript.setCommonVariable(kCommonWalkKeys, key);
+		mapClearPath();
 	}
+}
+
+void XentarEngine::mapClearPath() {
+	_walkPathPos = 0;
+	_walkPath[0] = kPathEnd;
 }
 
 /** Find the arrows that go the nearest to a place, and for how many steps */
@@ -293,20 +320,26 @@ static byte findWalkKeys(int dx, int dy, int &steps) {
 	return horizontal | vertical;
 }
 
-// The right button walks until something stops the hero,
+// The left button finds a path. The right one walks until something stops the hero,
 // and the middle one only for the distance of the click.
 void XentarEngine::mapHandleClick(uint buttons) {
+	mapClearPath();
+
 	const uint column = mapScreenToColumn(_mousePos);
 	const uint row = CLIP<int>(((_mousePos.y - kMapViewY) >> 4) + _icpScript.getCommonWord(kCommonMapViewY),
 		_icpScript.getCommonWord(kCommonMapTop), _icpScript.getCommonWord(kCommonMapBottom));
 
 	const uint16 hero = mapGetObject(0);
 	int steps;
-	const byte keys = findWalkKeys((int)column - _icpScript.getWord(hero + kObjectX), (int)row - _icpScript.getWord(hero + kObjectY), steps);
+	byte keys = findWalkKeys((int)column - _icpScript.getWord(hero + kObjectX), (int)row - _icpScript.getWord(hero + kObjectY), steps);
 
-	// TODO: With the left button, find a path
-	if (buttons & kMenuRightClick)
+	if (buttons & kMenuLeftClick) {
+		mapWalkTo(column, row);
+		if (_walkPath[0] < kPathDirections)
+			keys = 0;
+	} else if (buttons & kMenuRightClick) {
 		steps = -1;
+	}
 
 	_icpScript.setCommonVariable(kCommonMouseWalkKeys, keys);
 	_icpScript.setCommonVariable(kCommonMouseWalkSteps, steps);
@@ -324,6 +357,83 @@ uint XentarEngine::mapScreenToColumn(const Common::Point &pos) const {
 	return CLIP<int>((x >> 4) + _icpScript.getCommonWord(kCommonMapViewX),
 		_icpScript.getCommonWord(kCommonMapLeft), _icpScript.getCommonWord(kCommonMapRight));
 }
+
+bool XentarEngine::mapIsHeroAt(uint column, uint row) const {
+	const uint16 hero = mapGetObject(0);
+	return column == _icpScript.getWord(hero + kObjectX) && row == _icpScript.getWord(hero + kObjectY);
+}
+
+void XentarEngine::mapWalkTo(uint column, uint row) {
+	// TODO: Choose the best place near the clicked one
+	if (!mapIsHeroAt(column, row))
+		mapFindPath(column, row, kPathEnd);
+}
+
+// Give to each cell its distance from the place, until the hero is reached. The path then goes down
+// from the hero to the place. There is none when it's too far.
+void XentarEngine::mapFindPath(uint column, uint row, byte lastStep) {
+	const uint kBorder = 2;		// rows of walls above and below the map
+	const uint width = _icpScript.getCommonWord(kCommonMapWidth);
+	const uint height = _icpScript.getCommonWord(kCommonMapHeight) - 1;
+	const uint16 hero = mapGetObject(0);
+	const uint start = (_icpScript.getWord(hero + kObjectY) + kBorder) * width + _icpScript.getWord(hero + kObjectX);
+
+	// In the order of kPathKeys
+	const int offsets[kPathDirections] = {
+		-(int)width, 1 - (int)width, 1, (int)width + 1, (int)width, (int)width - 1, -1, -(int)width - 1
+	};
+
+	// The clicked row can be one of the two after the last one
+	Common::Array<byte> cells((height + kBorder * 2 + 1) * width, kPathWall);
+	for (uint y = 0; y < height; ++y) {
+		for (uint x = 0; x < width - 1; ++x) {
+			const uint16 tile = IcpScript::kMapStart + ((y + 1) * width + x) * 2;
+			if (!((_icpScript.getWord(tile) | _icpScript.getWord(tile + 2)) & kTileSolid))
+				cells[(y + kBorder) * width + x] = kPathFree;
+		}
+	}
+
+	Common::Array<uint> current;
+	current.push_back((row + kBorder) * width + column);
+	cells[current[0]] = 0;
+
+	for (uint distance = 1; distance <= kWalkPathMax; ++distance) {
+		Common::Array<uint> next;
+		for (uint i = 0; i < current.size(); ++i) {
+			for (uint direction = 0; direction < kPathDirections; ++direction) {
+				const uint cell = current[i] + offsets[direction];
+				if (cell == start) {
+					mapBuildPath(cells, offsets, start, distance, lastStep);
+					return;
+				}
+				if (cells[cell] != kPathWall && cells[cell] > distance) {
+					cells[cell] = distance;
+					next.push_back(cell);
+				}
+			}
+		}
+		current = next;
+	}
+}
+
+void XentarEngine::mapBuildPath(const Common::Array<byte> &cells, const int *offsets, uint cell, uint distance, byte lastStep) {
+	// The straight directions first
+	static const byte kOrder[kPathDirections] = { 0, 2, 4, 6, 1, 3, 5, 7 };
+
+	uint count = 0;
+	while (distance--) {
+		for (uint i = 0; i < kPathDirections; ++i) {
+			const uint next = cell + offsets[kOrder[i]];
+			if (cells[next] == distance) {
+				_walkPath[count++] = kOrder[i];
+				cell = next;
+				break;
+			}
+		}
+	}
+	_walkPath[count] = lastStep;
+}
+
 
 // ICP host function 0x0C
 // Do one step of all the objects.
@@ -525,7 +635,6 @@ int XentarEngine::mapFindTouched(uint16 object) const {
 }
 
 bool XentarEngine::mapIsBlocked(uint16 object) const {
-	const uint16 kTileSolid = 0x8000;
 	const uint kFirstFreeObject = 12;	// without the frame of the screen
 
 	// Only the feet of the characters are stopped by the tiles

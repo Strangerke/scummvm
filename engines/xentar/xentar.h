@@ -211,6 +211,11 @@ private:
 	Graphics::ManagedSurface _mapTiles;
 	Graphics::ManagedSurface _map3dTiles;	// _mapTiles in perspective
 	int _mapPivot;							// of the 3D view, see map.h
+	enum {
+		kWalkPathMax = 64
+	};
+	byte _walkPath[kWalkPathMax + 1];		// to the place clicked by the player, see XentarEngine::mapFindPath()
+	uint _walkPathPos;
 	Graphics::ManagedSurface _mapView;
 
 	Common::Point _textCursor;
@@ -461,8 +466,13 @@ private:
 	bool mainLoopStep();
 	void mainLoopInput();
 	void mapStopWalk();
+	void mapClearPath();
 	void mapHandleClick(uint buttons);
 	uint mapScreenToColumn(const Common::Point &pos) const;
+	void mapWalkTo(uint column, uint row);
+	bool mapIsHeroAt(uint column, uint row) const;
+	void mapFindPath(uint column, uint row, byte lastStep);
+	void mapBuildPath(const Common::Array<byte> &cells, const int *offsets, uint cell, uint distance, byte lastStep);
 	void mapForgetEvents();
 	uint16 mapUpdateObjects();
 	bool mapEndMove(uint16 object);
