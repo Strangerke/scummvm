@@ -88,7 +88,8 @@ enum MenuFlag {
 /** Values returned by menuRun() when a mouse button was used */
 enum MenuClick {
 	kMenuLeftClick = 0x100,
-	kMenuRightClick = 0x200
+	kMenuRightClick = 0x200,
+	kMenuMiddleClick = 0x400	// only on the map
 };
 
 /** What XentarEngine::msgPlaySound() has started */
@@ -256,6 +257,7 @@ private:
 	bool _keyboardUsed;		// a key was pressed or released since inputFlush()
 	uint _leftClicks;
 	uint _rightClicks;
+	uint _middleClicks;
 	Common::Point _mousePos;
 	Common::Rect _mouseRange;
 	Common::Point _leftClickPos;
@@ -459,6 +461,8 @@ private:
 	bool mainLoopStep();
 	void mainLoopInput();
 	void mapStopWalk();
+	void mapHandleClick(uint buttons);
+	uint mapScreenToColumn(const Common::Point &pos) const;
 	void mapForgetEvents();
 	uint16 mapUpdateObjects();
 	bool mapEndMove(uint16 object);

@@ -127,6 +127,9 @@ void XentarEngine::pollEvents() {
 		case Common::EVENT_RBUTTONUP:
 			++_rightClicks;
 			break;
+		case Common::EVENT_MBUTTONUP:
+			++_middleClicks;
+			break;
 		default:
 			break;
 		}

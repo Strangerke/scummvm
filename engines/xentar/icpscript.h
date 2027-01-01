@@ -101,6 +101,8 @@ enum CommonOffset {
 	kCommonEvent = 0x132C,			// what happened to the hero, see XentarEngine::mainLoop(), or -1
 	kCommonWalkKeys = 0x132E,		// arrows for the next step of the hero
 	kCommonDirtyFlags = 0x1330,		// what has to be drawn again, see DirtyFlag
+	kCommonMouseWalkKeys = 0x1334,	// the same, from a click on the map
+	kCommonMouseWalkSteps = 0x1336,	// left for the mouse, or -1 to walk until something stops the hero
 	kCommonPanelSelection = 0x1338,	// last selected area of the screen
 	kCommonFightSelection = 0x133A,
 	kCommonLastCommand = 0x133C,	// last selected command under the panel

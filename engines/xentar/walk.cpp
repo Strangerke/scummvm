@@ -66,8 +66,9 @@ enum {
 
 // ICP host function 0xFE
 void XentarEngine::mapStopWalk() {
-	// TODO: Forget the way to the place clicked by the player
 	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
+	_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
+	// TODO: Forget the path to the place clicked by the player
 }
 
 // The next object or place gives its event, even if it is the same as before
@@ -111,7 +112,7 @@ uint16 XentarEngine::mainLoop() {
 		if (mainLoopHasEvent())
 			break;
 
-		while (_icpScript.getCommonWord(kCommonWalkKeys) && _system->getMillis() - _lastStepTime < stepDuration && !shouldQuit())
+		while ((_icpScript.getCommonWord(kCommonWalkKeys) || _icpScript.getCommonWord(kCommonMouseWalkKeys)) && _system->getMillis() - _lastStepTime < stepDuration && !shouldQuit())
 			idle();
 
 		if (_system->getMillis() - _lastStepTime < stepDuration)
@@ -163,9 +164,21 @@ bool XentarEngine::mainLoopStep() {
 		return false;
 	}
 
-	// TODO: Without arrows, continue to the place clicked by the player
+	// Without arrows, continue to the place clicked by the player
+	if (_icpScript.getCommonWord(kCommonWalkKeys)) {
+		_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
+	} else if (_icpScript.getCommonWord(kCommonMouseWalkKeys)) {
+		_icpScript.setCommonVariable(kCommonWalkKeys, _icpScript.getCommonWord(kCommonMouseWalkKeys));
+	}
+
 	mapUpdateObjects();
 	_icpScript.setCommonVariable(kCommonWalkKeys, 0);
+
+	int steps = (int16)_icpScript.getCommonWord(kCommonMouseWalkSteps);
+	if (steps >= 0)
+		_icpScript.setCommonVariable(kCommonMouseWalkSteps, --steps);
+	if (!steps || !_icpScript.getCommonByte(kCommonHeroMoved))
+		_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
 
 	if (!_icpScript.getCommonByte(kCommonHeroMoved) || _icpScript.getCommonByte(kCommonNoFights) ||
 			_icpScript.getCommonByte(kCommonNoFightsItem) || _icpScript.getCommonByte(kCommonNoFightsSpell))
@@ -194,10 +207,12 @@ void XentarEngine::mainLoopInput() {
 	if (menuGetSelection() > 0)
 		flags |= kMenuHorizontal | kMenuVertical;
 
-	const uint key = menuRun(IcpScript::getCommonPointer(kCommonAreaRects), flags, _icpScript.getCommonWord(kCommonEnabledCommands),
+	uint key = menuRun(IcpScript::getCommonPointer(kCommonAreaRects), flags, _icpScript.getCommonWord(kCommonEnabledCommands),
 		0xFFFE, (int16)_icpScript.getCommonWord(kCommonPanelSelection));
 	const int area = menuGetSelection();
 	_icpScript.setCommonVariable(kCommonPanelSelection, area);
+	if (takeClicks(_middleClicks))
+		key |= kMenuMiddleClick;
 	if (area >= 8)
 		_icpScript.setCommonVariable(kCommonLastCommand, area);
 
@@ -218,19 +233,96 @@ void XentarEngine::mainLoopInput() {
 		}
 		_icpScript.setCommonVariable(kCommonPanelSelection, selection);
 		menuSetSelection(selection);
-	} else if (key & (kKeyReturn | kClicks)) {
+	} else if (key & (kKeyReturn | kClicks | kMenuMiddleClick)) {
 		if (area > 0) {
 			_icpScript.setCommonVariable(kCommonEvent, area + kCommandEvents);
-		} else if (!area) {
-			// TODO: Walk to the place clicked by the player
-			if (key & kKeyReturn)
+		} else if (key & kKeyReturn) {
+			if (!area) {
 				_icpScript.setCommonByte(kCommonHeroSearch, 1);
+				mapForgetEvents();
+			}
+		} else if (_icpScript.getCommonWord(kCommonMouseWalkKeys)) {
+			// A click stops the hero
+			_icpScript.setCommonVariable(kCommonMouseWalkKeys, 0);
+		} else if (!area) {
+			mapHandleClick(key);
 			mapForgetEvents();
 		}
 	} else if ((key & kKeyArrows) && area <= 0) {
-		mapStopWalk();
 		_icpScript.setCommonVariable(kCommonWalkKeys, key);
 	}
+}
+
+/** Find the arrows that go the nearest to a place, and for how many steps */
+static byte findWalkKeys(int dx, int dy, int &steps) {
+	// From the slope
+	static const struct {
+		uint16 slope;
+		uint16 factor;
+	} kDiagonals[] = {
+		{ 0x94, 0x29D }, { 0xC4, 0x200 }, { 0x100, 0x1A5 }, { 0x14E, 0x16A }, { 0x1BB, 0x143 }, { 0x26A, 0x128 }
+	};
+	const uint kSlopeMin = 0x6A;
+	const uint kSlopeMax = 0x26A;
+
+	// The hero fills two tiles in each direction
+	if (dx == 1)
+		dx = 0;
+	if (dy == 1)
+		dy = 0;
+
+	const byte horizontal = !dx ? 0 : (dx < 0) ? kKeyLeft : kKeyRight;
+	const byte vertical = !dy ? 0 : (dy < 0) ? kKeyUp : kKeyDown;
+	dx = ABS(dx);
+	dy = ABS(dy);
+
+	const uint slope = dx ? (dy << 8) / dx : kSlopeMax + 1;
+	if (slope < kSlopeMin) {
+		steps = dx * 2;
+		return horizontal;
+	}
+	if (slope > kSlopeMax) {
+		steps = dy * 2;
+		return vertical;
+	}
+
+	uint i = 0;
+	while (slope > kDiagonals[i].slope)
+		++i;
+	steps = (kDiagonals[i].factor * dy) >> 8;
+	return horizontal | vertical;
+}
+
+// The right button walks until something stops the hero,
+// and the middle one only for the distance of the click.
+void XentarEngine::mapHandleClick(uint buttons) {
+	const uint column = mapScreenToColumn(_mousePos);
+	const uint row = CLIP<int>(((_mousePos.y - kMapViewY) >> 4) + _icpScript.getCommonWord(kCommonMapViewY),
+		_icpScript.getCommonWord(kCommonMapTop), _icpScript.getCommonWord(kCommonMapBottom));
+
+	const uint16 hero = mapGetObject(0);
+	int steps;
+	const byte keys = findWalkKeys((int)column - _icpScript.getWord(hero + kObjectX), (int)row - _icpScript.getWord(hero + kObjectY), steps);
+
+	// TODO: With the left button, find a path
+	if (buttons & kMenuRightClick)
+		steps = -1;
+
+	_icpScript.setCommonVariable(kCommonMouseWalkKeys, keys);
+	_icpScript.setCommonVariable(kCommonMouseWalkSteps, steps);
+}
+
+uint XentarEngine::mapScreenToColumn(const Common::Point &pos) const {
+	int x = pos.x - kMapViewX;
+	if (_icpScript.getCommonByte(kCommon3dMode)) {
+		// The rows are larger at the bottom of the view
+		const int width = ((pos.y - kMapViewY) >> 3) + 64;
+		const int pivot = !_mapPivot ? _mapTiles.w / 2 : (_mapPivot > 0) ? _mapTiles.w : 0;
+		x = pivot + (x - pivot) * 64 / width;
+	}
+
+	return CLIP<int>((x >> 4) + _icpScript.getCommonWord(kCommonMapViewX),
+		_icpScript.getCommonWord(kCommonMapLeft), _icpScript.getCommonWord(kCommonMapRight));
 }
 
 // ICP host function 0x0C
