@@ -98,11 +98,14 @@ private:
 	void clearVoices();
 	void indexVoices();
 
+	void channelTick(Channel &channel);
+	bool commandLimit(Channel &channel);
 	bool channelFadeStart(Channel &channel, byte fade, uint16 speed);
 	void channelStop(Channel &channel);
 	void resetChannels(uint16 mask);
 	void computeTempo();
 	void updateVolume(Channel &channel);
+	bool isChannelPlaying(const Channel &channel) const { return (_playingMask & channel.mask) != 0; }
 	byte readByte(Channel &channel);
 	uint16 readWord(Channel &channel);
 	void skipBytes(Channel &channel, uint count);

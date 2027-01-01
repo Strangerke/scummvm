@@ -53,11 +53,17 @@ enum {
 	kPanCenter = 0x40,
 	kPanOfVoice = 0x80,
 	kFadeMax = 0x80,
-	kNoteCount = 0x60
+	kNoteCount = 0x60,
+
+	kTicksPerLength = 20,	// a quarter note has a length of 48
+	kMaxCommands = 0x40
 };
 
 static const byte kModulators[] = { 0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12 };
 static const uint16 kFNumbers[] = { 343, 363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647 };
+static const uint16 kLengths[] = {
+	3, 6, 12, 24, 48, 96, 192, 9, 18, 36, 72, 144, 2, 4, 8, 16, 32, 64, 42, 84, 168, 30, 60, 120, 384, 288, 240, 336
+};
 
 // Piano, for the programs from 0x80
 static const byte kDefaultVoice[] = {
@@ -125,6 +131,103 @@ void MdpcDriver::clearVoices() {
 void MdpcDriver::indexVoices() {
 	for (uint i = 0; i < _voices.size() / kVoiceSize; ++i)
 		_programs[_voices[i * kVoiceSize + kVoiceProgram] % kProgramCount] = i;
+}
+
+// Read the track until the next note, when the last one is over
+void MdpcDriver::channelTick(Channel &channel) {
+	uint16 ticks = _ticksPerStep;
+	if (channel.note) {
+		if (channel.keyCounter > ticks) {
+			channel.keyCounter -= ticks;
+			return;
+		}
+
+		if (channel.restCounter || !channel.isSustained)
+			noteOff(channel);
+		ticks -= channel.keyCounter;
+		channel.keyCounter = 0;
+	}
+
+	if (channel.restCounter > ticks) {
+		channel.restCounter -= ticks;
+		return;
+	}
+	channel.lateness = ticks - channel.restCounter;
+	channel.restCounter = 0;
+
+	uint16 duration;
+	while (true) {
+		byte value = readByte(channel);
+		if (value >= 0xA0) {
+			if (value != 0xED && commandLimit(channel))
+				return;
+
+			if (value >= 0xE4)
+				(this->*kCommands[value - 0xE4])(channel);
+			else if (value >= 0xD0)
+				cmdVelocity(channel, value - 0xD0);
+			else if (value >= 0xC8)
+				cmdGate(channel, value - 0xC8);
+
+			if (!isChannelPlaying(channel))
+				return;
+			continue;
+		}
+
+		channel.commandCount = 0;
+		uint16 length = channel.defaultLength;
+		if (value >= 0x9C) {
+			const bool isDefault = value == 0x9C;
+			length = 0;
+			do {
+				value = readByte(channel);
+				length += value;
+			} while (value == 0xFF);
+			if (isDefault)
+				channel.defaultLength = length;
+			value = readByte(channel);
+		} else if (value >= 0x80) {
+			length = kLengths[value - 0x80];
+			channel.defaultLength = length;
+			value = readByte(channel);
+		}
+
+		if (value) {
+			value += channel.transpose;
+			if (value > kNoteCount)
+				value = channel.transpose < 0 ? 1 : kNoteCount;
+		}
+		channel.note = value;
+
+		duration = length * kTicksPerLength;
+		if (duration > channel.lateness)
+			break;
+		channel.lateness -= duration;
+	}
+
+	duration -= channel.lateness;
+	channel.lateness = 0;
+
+	if (channel.note) {
+		noteOn(channel);
+		channel.restCounter = duration * (7 - channel.gate) / 8;
+		channel.keyCounter = duration - channel.restCounter;
+	} else {
+		channel.restCounter = duration;
+		channel.keyCounter = 0;
+	}
+
+	if (!channel.keyCounter && channel.isKeyOn)
+		noteOff(channel);
+}
+
+// Stop a track that has no note any more
+bool MdpcDriver::commandLimit(Channel &channel) {
+	if (++channel.commandCount < kMaxCommands)
+		return false;
+
+	cmdEnd(channel);
+	return true;
 }
 
 bool MdpcDriver::channelFadeStart(Channel &channel, byte fade, uint16 speed) {
