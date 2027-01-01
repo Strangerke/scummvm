@@ -21,6 +21,7 @@
 
 #include "audio/fmopl.h"
 #include "common/stream.h"
+#include "common/textconsole.h"
 
 #include "xentar/mdpc.h"
 
@@ -184,6 +185,86 @@ byte MdpcDriver::readByte(Channel &channel) {
 uint16 MdpcDriver::readWord(Channel &channel) {
 	const byte low = readByte(channel);
 	return low | (readByte(channel) << 8);
+}
+
+void MdpcDriver::cmdGate(Channel &channel, byte gate) {
+	channel.gate = gate;
+}
+
+void MdpcDriver::cmdVelocity(Channel &channel, byte velocity) {
+	channel.velocity = velocity * 8;
+	updateVolume(channel);
+}
+
+void MdpcDriver::cmdPan(Channel &channel) {
+	const byte pan = readByte(channel);
+	channel.pan = pan ? MIN<byte>(pan, kPanOfVoice) : kPanCenter;
+	updateVolume(channel);
+}
+
+void MdpcDriver::cmdProgramReset(Channel &channel) {
+	readByte(channel);
+	setProgramIfChanged(channel, 0);
+}
+
+void MdpcDriver::cmdDetune(Channel &channel) {
+	channel.detune = readByte(channel);
+}
+
+void MdpcDriver::cmdFadeOut(Channel &channel) {
+	const uint16 speed = readWord(channel);
+	if (_fadeMode != kFadeNone)
+		return;
+
+	if (speed < 2)
+		channel.fade = speed ? kFadeOut : kFadeNone;
+	else
+		channelFadeStart(channel, kFadeOut, speed);
+}
+
+void MdpcDriver::cmdTranspose(Channel &channel) {
+	channel.transpose = readByte(channel);
+}
+
+void MdpcDriver::cmdSetLoopPoint(Channel &channel) {
+	channel.loopPos = channel.pos;
+}
+
+void MdpcDriver::cmdMode(Channel &channel) {
+	const byte mode = readByte(channel);
+	if (mode == 4 || mode == 5) {
+		channel.isSustained = mode == 5;
+		return;
+	}
+
+	warning("MdpcDriver::cmdMode %d - STUB - Not used, please report it otherwise", mode);
+	// The others are markers, with a name
+	if (mode >= 6) {
+		while (channel.pos < kSongSize && readByte(channel))
+			;
+	}
+}
+
+void MdpcDriver::cmdVolume(Channel &channel) {
+	channel.volume = readByte(channel);
+	updateVolume(channel);
+}
+
+void MdpcDriver::cmdTempo(Channel &channel) {
+	_baseTempo = readByte(channel);
+	computeTempo();
+}
+
+void MdpcDriver::cmdProgram(Channel &channel) {
+	setProgramIfChanged(channel, readByte(channel));
+}
+
+void MdpcDriver::cmdLoop(Channel &channel) {
+	channel.pos = channel.loopPos;
+}
+
+void MdpcDriver::cmdEnd(Channel &channel) {
+	channelStop(channel);
 }
 
 void MdpcDriver::setProgramIfChanged(Channel &channel, byte program) {

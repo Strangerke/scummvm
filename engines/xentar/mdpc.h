@@ -103,6 +103,21 @@ private:
 	byte readByte(Channel &channel);
 	uint16 readWord(Channel &channel);
 
+	void cmdGate(Channel &channel, byte gate);
+	void cmdVelocity(Channel &channel, byte velocity);
+	void cmdPan(Channel &channel);
+	void cmdProgramReset(Channel &channel);
+	void cmdDetune(Channel &channel);
+	void cmdFadeOut(Channel &channel);
+	void cmdTranspose(Channel &channel);
+	void cmdSetLoopPoint(Channel &channel);
+	void cmdMode(Channel &channel);
+	void cmdVolume(Channel &channel);
+	void cmdTempo(Channel &channel);
+	void cmdProgram(Channel &channel);
+	void cmdLoop(Channel &channel);
+	void cmdEnd(Channel &channel);
+
 	void setProgramIfChanged(Channel &channel, byte program);
 	void setProgram(Channel &channel, byte program);
 	byte keyOffSave(const Channel &channel);
