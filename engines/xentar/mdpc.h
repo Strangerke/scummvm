@@ -60,6 +60,33 @@ private:
 		kNoVoice = 0xFF
 	};
 
+	enum LfoState {
+		kLfoStart = 0,
+		kLfoDelay = 1,
+		kLfoRunning = 2
+	};
+
+	/** Low frequency oscillator: vibrato and tremolo */
+	struct Lfo {
+		// From the voice
+		byte waveform;
+		byte delay;
+		uint16 rate;
+		int8 pitchDepth;
+		int8 volumeDepth;
+		byte pitchShift;
+		byte volumeShifts[2];
+
+		bool hasVibrato;
+		bool hasTremolo;
+		uint16 speed;
+		int16 pitchScale;
+		byte state;
+		uint16 counter;
+		int16 value;
+		int16 step;
+	};
+
 	struct Channel {
 		uint16 mask;
 		byte index;
@@ -92,6 +119,7 @@ private:
 		byte fadeLevel;
 		uint16 fadeSpeed;
 		uint16 fadeCounter;
+		Lfo lfo;
 	};
 
 	enum FadeMode {
@@ -153,6 +181,11 @@ private:
 	void cmdProgram(Channel &channel);
 	void cmdLoop(Channel &channel);
 	void cmdEnd(Channel &channel);
+
+	void lfoStart(Channel &channel);
+	void lfoTick(Channel &channel);
+	bool lfoDelay(Lfo &lfo);
+	void lfoRestart(Lfo &lfo);
 
 	void reloadPrograms();
 	void setProgramIfChanged(Channel &channel, byte program);

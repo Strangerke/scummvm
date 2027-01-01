@@ -49,8 +49,14 @@ enum {
 	// In a voice
 	kVoiceWaveforms = 8,
 	kVoiceFeedback = 0x0A,
+	kVoiceLfoWaveform = 0x0C,
+	kVoiceLfoDelay = 0x0D,
+	kVoiceLfoRate = 0x0E,
 	kVoiceProgram = 0x10,
 	kVoicePan = 0x11,
+	kVoicePitchDepth = 0x12,
+	kVoiceVolumeDepth = 0x13,
+	kVoicePitchShift = 0x14,
 
 	kPanCenter = 0x40,
 	kPanOfVoice = 0x80,
@@ -78,6 +84,10 @@ static const byte kDefaultVoice[] = {
 	0x21, 0x11, 0x4C, 0x00, 0xF1, 0xF2, 0x63, 0x72, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2E, 0x50, 0x69, 0x61, 0x6E, 0x6F, 0x20
 };
+
+static int lfoGetScale(byte shift) {
+	return MIN(1 << (shift & 0x0F), 0x7FFF);
+}
 
 const MdpcDriver::Command MdpcDriver::kCommands[] = {
 	/* 0xE4 */ &MdpcDriver::cmdPan, &MdpcDriver::cmdTempoOffset, &MdpcDriver::cmdPortamento, &MdpcDriver::cmdProgramReset,
@@ -261,7 +271,7 @@ void MdpcDriver::update() {
 
 		channelTick(_channels[i]);
 		channelFadeTick(_channels[i]);
-		// TODO: LFO
+		lfoTick(_channels[i]);
 	}
 }
 
@@ -431,6 +441,7 @@ void MdpcDriver::resetChannels(uint16 mask) {
 		channel.fadeLevel = kFadeMax;
 		channel.fadeSpeed = 0;
 		channel.fadeCounter = 0;
+		channel.lfo = Lfo();
 	}
 }
 
@@ -614,6 +625,65 @@ void MdpcDriver::cmdLfo(Channel &channel) {
 	skipBytes(channel, 7);
 }
 
+void MdpcDriver::lfoStart(Channel &channel) {
+	Lfo &lfo = channel.lfo;
+	lfo.hasVibrato = false;
+	lfo.hasTremolo = false;
+	lfo.state = kLfoStart;
+	lfo.value = 0;
+	lfo.counter = 0;
+	lfo.step = 1;
+	if (!lfo.rate)
+		return;
+
+	lfo.speed = MIN(lfo.rate + 1, 0xFFFF);
+	lfo.hasTremolo = lfo.volumeDepth != 0;
+	lfo.hasVibrato = lfo.pitchDepth != 0;
+	lfo.pitchScale = CLIP<int>(lfo.pitchDepth * lfoGetScale(lfo.pitchShift), -0x7FFF, 0x7FFF);
+}
+
+void MdpcDriver::lfoTick(Channel &channel) {
+	Lfo &lfo = channel.lfo;
+	if (!lfo.hasVibrato && !lfo.hasTremolo)
+		return;
+
+	if (lfo.state == kLfoStart) {
+		if (!lfoDelay(lfo))
+			return;
+	} else if (lfo.state == kLfoDelay) {
+		if (--lfo.counter)
+			return;
+		lfoRestart(lfo);
+	}
+
+	if (lfo.step) {
+		// TODO: Find the next value of the wave, and change the pitch and the volume of the note
+	}
+	++lfo.counter;
+}
+
+// Return true when there is nothing to wait for
+bool MdpcDriver::lfoDelay(Lfo &lfo) {
+	if (lfo.delay > 1) {
+		lfo.counter = lfo.delay - 1;
+		lfo.state = kLfoDelay;
+		return false;
+	}
+
+	if (lfo.delay)
+		lfoRestart(lfo);
+	lfo.state = kLfoRunning;
+	return true;
+}
+
+void MdpcDriver::lfoRestart(Lfo &lfo) {
+	const bool isFalling = lfo.waveform == 4;
+	lfo.counter = 0;
+	lfo.value = isFalling ? 0x7FFF : 0;
+	lfo.step = isFalling ? -1 : 1;
+	lfo.state = kLfoRunning;
+}
+
 // Write the voices and the levels of all the channels again
 void MdpcDriver::reloadPrograms() {
 	for (uint i = 0; i < _trackCount; ++i)
@@ -666,6 +736,19 @@ void MdpcDriver::writeVoice(Channel &channel, const byte *voice) {
 	const byte feedback = voice[kVoiceFeedback] & 0x0F;
 	writeReg(kRegFeedback + channel.index, feedback);
 	channel.isAdditive = (feedback & 1) != 0;
+
+	Lfo &lfo = channel.lfo;
+	lfo.waveform = voice[kVoiceLfoWaveform];
+	lfo.delay = voice[kVoiceLfoDelay];
+	lfo.rate = READ_LE_UINT16(voice + kVoiceLfoRate);
+	lfo.pitchDepth = voice[kVoicePitchDepth];
+	lfo.volumeDepth = voice[kVoiceVolumeDepth];
+	lfo.pitchShift = voice[kVoicePitchShift];
+	// The original takes these two at a wrong place: they come from the song instead of the voice
+	const byte *shifts = _song + 0x2A5 + channel.index * 0x82;
+	lfo.volumeShifts[0] = shifts[0];
+	lfo.volumeShifts[1] = shifts[1];
+	lfoStart(channel);
 }
 
 void MdpcDriver::writeOpPair(const Channel &channel, byte reg, const byte *values, byte mask) {
@@ -706,6 +789,7 @@ void MdpcDriver::noteOn(Channel &channel) {
 	const uint16 frequency = noteToFreq(channel, channel.pitch);
 	writeFreq(channel, frequency | (kKeyOn << 8));
 	channel.isKeyOn = true;
+	channel.lfo.state = kLfoStart;
 }
 
 uint16 MdpcDriver::noteToFreq(const Channel &channel, uint32 &pitch) const {
