@@ -24,6 +24,7 @@
 #include "audio/decoders/raw.h"
 #include "audio/decoders/voc.h"
 #include "audio/mixer.h"
+#include "common/config-manager.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/textconsole.h"
@@ -33,6 +34,9 @@
 namespace Xentar {
 
 enum {
+	kDefaultMusicVolume = 5,
+	kMaxMusicVolume = 9,
+	kDefaultMixerVolume = 192,
 	kFirstEffectOfBank1 = 0x4A,
 	kFirstMessage = 100,	// of a script, the next ones have 10 more
 	kLastScriptWithTexts = 0x8A,	// the voices of the next ones have no message
@@ -139,6 +143,52 @@ static Audio::AudioStream *makeVocStream(Common::SeekableReadStream &file) {
 		return nullptr;
 
 	return Audio::makeRawStream(samples.getData(), samples.size(), rate, Audio::FLAG_UNSIGNED);
+}
+
+// Volume of the music for the game, from the one of ScummVM. Their default values match:
+// the music would saturate with a simple proportion
+uint XentarEngine::soundGetMusicVolume() const {
+	const int kSteps = kMaxMusicVolume - kDefaultMusicVolume;
+	const int kRange = Audio::Mixer::kMaxMixerVolume - kDefaultMixerVolume;
+	const int mixerVolume = ConfMan.getInt("music_volume");
+
+	int volume;
+	if (mixerVolume <= kDefaultMixerVolume)
+		volume = (mixerVolume * kDefaultMusicVolume + kDefaultMixerVolume / 2) / kDefaultMixerVolume;
+	else
+		volume = kDefaultMusicVolume + ((mixerVolume - kDefaultMixerVolume) * kSteps + kRange / 2) / kRange;
+	return CLIP<int>(volume, 1, kMaxMusicVolume);
+}
+
+int XentarEngine::soundGetMixerVolume(uint volume) const {
+	if (volume <= kDefaultMusicVolume)
+		return volume * kDefaultMixerVolume / kDefaultMusicVolume;
+
+	return kDefaultMixerVolume + (volume - kDefaultMusicVolume) * (Audio::Mixer::kMaxMixerVolume - kDefaultMixerVolume) / (kMaxMusicVolume - kDefaultMusicVolume);
+}
+
+// Give the audio settings of ScummVM to the game: its System menu changes them too
+void XentarEngine::syncSoundSettings() {
+	Engine::syncSoundSettings();
+
+	_icpScript.setCommonByte(kCommonMusicEnabled, !ConfMan.getBool("music_mute"));
+	_icpScript.setCommonByte(kCommonVoicesEnabled, !ConfMan.getBool("speech_mute"));
+	_icpScript.setCommonByte(kCommonEffectsEnabled, !ConfMan.getBool("sfx_mute"));
+	_icpScript.setCommonVariable(kCommonMusicVolume, soundGetMusicVolume());
+	musicApplyVolume();
+}
+
+void XentarEngine::soundSaveSettings() {
+	ConfMan.setBool("music_mute", !_icpScript.getCommonByte(kCommonMusicEnabled));
+	ConfMan.setBool("speech_mute", !_icpScript.getCommonByte(kCommonVoicesEnabled));
+	ConfMan.setBool("sfx_mute", !_icpScript.getCommonByte(kCommonEffectsEnabled));
+
+	// The volume of ScummVM is more precise: keep it when it's still the same for the game
+	const uint volume = _icpScript.getCommonWord(kCommonMusicVolume);
+	if (volume != soundGetMusicVolume())
+		ConfMan.setInt("music_volume", soundGetMixerVolume(volume));
+
+	syncSoundSettings();
 }
 
 // ICP host functions 0x15 and 0xEB

@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/config-manager.h"
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
@@ -136,10 +137,11 @@ void XentarEngine::musicWaitFade() {
 }
 
 // ICP host function 0xE7
+// The lowest volume of the original is not silent, but the one of ScummVM is
 void XentarEngine::musicApplyVolume() {
-	const uint volume = _icpScript.getCommonWord(kCommonMusicVolume);
+	const uint volume = MIN<uint>(_icpScript.getCommonWord(kCommonMusicVolume), ARRAYSIZE(kMasterVolumes) - 1);
 	if (_mdpc)
-		_mdpc->masterFade(kMasterVolumes[MIN<uint>(volume, ARRAYSIZE(kMasterVolumes) - 1)], 0);
+		_mdpc->masterFade(ConfMan.getInt("music_volume") > 0 ? kMasterVolumes[volume] : 0, 0);
 }
 
 // ICP host function 0x26

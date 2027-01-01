@@ -145,6 +145,7 @@ public:
 	bool hasFeature(EngineFeature f) const override;
 	bool canSaveAutosaveCurrently() override;
 	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
+	void syncSoundSettings() override;
 
 	void formatNumber(uint16 number);
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
@@ -608,6 +609,9 @@ private:
 	void musicPlayArea(int song);
 	void musicPlayJingle(int song, bool push);
 
+	uint soundGetMusicVolume() const;
+	int soundGetMixerVolume(uint volume) const;
+	void soundSaveSettings();
 	void soundStop();
 	bool soundIsPlaying();
 	void soundWait();

@@ -82,7 +82,7 @@ enum CommonOffset {
 	kCommonFightSpeed = 0x0802,		// from 0 (fast) to 9 (slow)
 	kCommonFightDelay = 0x0804,		// the same for the fights
 	kCommonSaveOrder = 0x0806,		// of the list of saved games, 0 when it isn't sorted
-	kCommonMusicVolume = 0x0808,	// from 0 to 12
+	kCommonMusicVolume = 0x0808,	// from 1 to 9, a choice of the settings
 	kCommonMessageFont = 0x080A,
 	kCommonMusicEnabled = 0x080E,	// byte, a choice of the settings
 	kCommonVoicesEnabled = 0x080F,	// byte, a choice of the settings

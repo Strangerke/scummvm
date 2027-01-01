@@ -159,12 +159,12 @@ void XentarEngine::settingsLoad() {
 
 // ICP host function 0xE0
 // Save the settings of the System command. The original writes them in KX.CFG.
-// TODO: Save the settings of the music, the voices and the sound effects
 void XentarEngine::settingsSave() {
 	for (const Setting *setting = kSettings; setting->configOption; ++setting) {
 		const int value = setting->isByte ? _icpScript.getCommonByte(setting->variable) : _icpScript.getCommonWord(setting->variable);
 		ConfMan.setInt(setting->configOption, value);
 	}
+	soundSaveSettings();
 	ConfMan.flushToDisk();
 }
 
@@ -187,10 +187,8 @@ Common::Error XentarEngine::run() {
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	settingsLoad();
-	// TODO: Take the volume from the options
-	_icpScript.setCommonVariable(kCommonMusicVolume, 5);
 	musicInit();
-	musicApplyVolume();
+	syncSoundSettings();
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 
 	// The CD version checks that a file of the CD is there
