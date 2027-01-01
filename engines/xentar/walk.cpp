@@ -607,15 +607,21 @@ void XentarEngine::mapMoveObject(uint16 object) {
 
 	const byte move = _icpScript.getByte(object + kObjectMove) & 15;
 	const uint16 state = object + kObjectState;
-	if (kMoveKeys[move]) {
-		mapMoveKeys(object, kMoveKeys[move]);
+	byte keys = kMoveKeys[move];
+	// The characters of the demo go up instead of down. Its recorded keys need it
+	if (isDemo() && (keys & kKeyDown))
+		keys ^= kKeyUp | kKeyDown;
+
+	if (keys) {
+		mapMoveKeys(object, keys);
 	} else if (move == kMoveHero) {
 		mapMoveHero(object);
 	} else if (move == kMoveIdle || move == kMoveWait) {
 		if (move == kMoveIdle && (_icpScript.getCommonByte(kCommonFastAnim) ||
-				(_icpScript.getCommonByte(kCommonAnimStep) && (_icpScript.getByte(state) & kStateAnimated))))
+				(_icpScript.getCommonByte(kCommonAnimStep) && (isDemo() || (_icpScript.getByte(state) & kStateAnimated)))))
 			_icpScript.setByte(object + kObjectDirection, _icpScript.getByte(object + kObjectDirection) ^ 1);
-		_icpScript.setByte(state, _icpScript.getByte(state) ^ kStateHalfStep);
+		if (!isDemo())
+			_icpScript.setByte(state, _icpScript.getByte(state) ^ kStateHalfStep);
 	} else {
 		_icpScript.setByte(object + kObjectScriptPos, 0);
 		_icpScript.setByte(object + kObjectMoveCount, 0);
@@ -654,6 +660,13 @@ void XentarEngine::mapMoveHero(uint16 object) {
 bool XentarEngine::mapIsInLimits(uint16 object, uint direction) const {
 	const int x = (int16)_icpScript.getWord(object + kObjectX);
 	const int y = (int16)_icpScript.getWord(object + kObjectY);
+
+	// Only the sides of the whole map stop the characters of the demo
+	if (isDemo()) {
+		const Common::Point next(x + kSteps[direction].x, y + kSteps[direction].y);
+		return next.x >= 0 && next.y >= 0 && next.x < _icpScript.getCommonWord(kCommonMapWidth) &&
+			next.y < _icpScript.getCommonWord(kCommonMapHeight);
+	}
 
 	switch (direction) {
 	case kDirectionUp:

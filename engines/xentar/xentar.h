@@ -449,6 +449,8 @@ private:
 	void demoPlayVoice(uint volume, uint entry);
 	void demoWalk(uint number, const DemoMessage *messages);
 	void demoDrawParty();
+	bool demoStep(byte keys);
+	void demoScrollView();
 	
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 

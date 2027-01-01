@@ -39,7 +39,12 @@ enum {
 	kDemoVoicesStory = 0,
 	kDemoVoicesOpening = 1,
 
-	kDemoAllAnims = 0xFFFF
+	kDemoAllAnims = 0xFFFF,
+
+	kDemoKeyPause = 0xFE,
+	kDemoKeyEnd = 0xFF,
+
+	kDemoStepDuration = 55	// one tick of the clock of the PC
 };
 
 struct DemoOpening {
@@ -83,7 +88,7 @@ static const DemoMessage kDemoPicture12[] = { { 55, 13, { 0x8157 }, 15, kDemoAll
 static const DemoMessage kDemoPicture13[] = { { 31, 9, { 0x8150 }, 8, 2 }, {} };
 static const DemoMessage kDemoPicture14[] = { { 75, 14, { 0x0151, 0x816D }, 16, kDemoAllAnims }, {} };
 
-// Walk on a map
+// Walk on a map, with the recorded keys of a player
 struct DemoWalk {
 	byte map;
 	byte tiles;
@@ -375,14 +380,27 @@ void XentarEngine::demoWalk(uint number, const DemoMessage *messages) {
 	_icpScript.setCommonVariable(kCommonEntranceShiftX, 0);
 	mapDrawTiles();
 
-	mapPrepareView();
-	mapDrawObjects();
-	mapCopyView(kPageVram);
-	palFadeIn();
+	Common::ScopedPtr<Common::SeekableReadStream> keys(_volumes.load(kVolKey, number));
+	if (!keys)
+		return;
 
-	// TODO: Replay the recorded keys
-	while (messages->duration && !shouldQuit())
-		demoShowMessage(*messages++);
+	bool isFirst = true;
+	byte key = keys->readByte();
+	while (key != kDemoKeyEnd && !keys->eos() && !shouldQuit()) {
+		delay(kDemoStepDuration);
+		if (demoStep(key))
+			key = keys->readByte();
+		if (isFirst)
+			palFadeIn();
+		isFirst = false;
+
+		if (key == kDemoKeyPause) {
+			if (messages->duration)
+				demoShowMessage(*messages++);
+			inputWaitRelease();
+			key = keys->readByte();
+		}
+	}
 
 	delay(1000);
 	inputWaitRelease();
@@ -404,6 +422,79 @@ void XentarEngine::demoDrawParty() {
 		if (kParts[i].y >= 0)
 			copyArea(kPageBack, Common::Point(384, kParts[i].y), kPageBack, Common::Rect(384, 320, 640, 352), true);
 	}
+}
+
+// Move everything on the map, and return true when the hero has used the key
+bool XentarEngine::demoStep(byte keys) {
+	const uint16 hero = mapGetObject(0);
+	const uint16 x = _icpScript.getWord(hero + kObjectX);
+	const uint16 y = _icpScript.getWord(hero + kObjectY);
+	const uint16 kNotUsed = 0x8000;
+
+	// Only one direction at a time
+	byte direction = 0;
+	for (byte key = kKeyUp; key <= kKeyRight && !direction; key <<= 1)
+		direction = keys & key;
+
+	_icpScript.setCommonVariable(kCommonWalkKeys, direction | kNotUsed);
+	mapUpdateObjects();
+	const bool isUsed = !_icpScript.getCommonWord(kCommonWalkKeys);
+
+	if (x != _icpScript.getWord(hero + kObjectX) || y != _icpScript.getWord(hero + kObjectY)) {
+		_icpScript.setByte(hero + kObjectDirection, _icpScript.getByte(hero + kObjectDirection) ^ 1);
+		demoScrollView();
+	}
+
+	mapPrepareView();
+	mapDrawObjects();
+	mapCopyView(kPageVram);
+	return isUsed;
+}
+
+// The hero goes nearer to the sides than in the game
+void XentarEngine::demoScrollView() {
+	const int kMargin = 3;
+
+	const uint16 hero = mapGetObject(0);
+	const int heroX = (int16)_icpScript.getWord(hero + kObjectX);
+	const int heroY = (int16)_icpScript.getWord(hero + kObjectY);
+	const int x = (int16)_icpScript.getCommonWord(kCommonMapViewX);
+	const int y = (int16)_icpScript.getCommonWord(kCommonMapViewY);
+	const int endX = (int16)_icpScript.getCommonWord(kCommonMapViewEndX);
+	const int endY = (int16)_icpScript.getCommonWord(kCommonMapViewEndY);
+	int dx = 0;
+	int dy = 0;
+
+	switch ((_icpScript.getByte(hero + kObjectDirection) & 6) / 2) {
+	case kDirectionUp:
+		if (y > (int16)_icpScript.getCommonWord(kCommonMapTop) && heroY - y <= kMargin)
+			dy = -1;
+		break;
+	case kDirectionDown:
+		if (endY <= (int16)_icpScript.getCommonWord(kCommonMapBottom) && endY - heroY <= kMargin)
+			dy = 1;
+		break;
+	case kDirectionLeft:
+		if (x > (int16)_icpScript.getCommonWord(kCommonMapLeft) && heroX - x <= kMargin)
+			dx = -1;
+		break;
+	default:
+		if (endX <= (int16)_icpScript.getCommonWord(kCommonMapRight) && endX - heroX <= kMargin)
+			dx = 1;
+		break;
+	}
+	if (!dx && !dy)
+		return;
+
+	// The view moves by a whole tile, so the party does too
+	for (uint i = 0; i < 3; ++i) {
+		const uint16 state = mapGetObject(i) + kObjectState;
+		_icpScript.setByte(state, _icpScript.getByte(state) & ~kStateHalfTile);
+	}
+	_icpScript.setCommonVariable(kCommonMapViewX, x + dx);
+	_icpScript.setCommonVariable(kCommonMapViewY, y + dy);
+	mapUpdateViewEnd();
+	mapDrawTiles();
 }
 
 } // End of namespace Xentar
