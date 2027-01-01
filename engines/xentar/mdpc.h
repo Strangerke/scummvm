@@ -92,6 +92,9 @@ private:
 		kFadeOut = 0xFF
 	};
 
+	typedef void (MdpcDriver::*Command)(Channel &channel);
+	static const Command kCommands[];
+
 	void clearVoices();
 	void indexVoices();
 
@@ -102,15 +105,32 @@ private:
 	void updateVolume(Channel &channel);
 	byte readByte(Channel &channel);
 	uint16 readWord(Channel &channel);
+	void skipBytes(Channel &channel, uint count);
 
 	void cmdGate(Channel &channel, byte gate);
 	void cmdVelocity(Channel &channel, byte velocity);
 	void cmdPan(Channel &channel);
+	void cmdTempoOffset(Channel &channel);
+	void cmdPortamento(Channel &channel);
 	void cmdProgramReset(Channel &channel);
 	void cmdDetune(Channel &channel);
+	void cmdFadeIn(Channel &channel);
 	void cmdFadeOut(Channel &channel);
+	void cmdLfoOn(Channel &channel);
+	void cmdLfoOff(Channel &channel);
+	void cmdRest(Channel &channel);
+	void cmdVelocityRaw(Channel &channel);
+	void cmdCall(Channel &channel);
+	void cmdReturn(Channel &channel);
+	void cmdLoopStart(Channel &channel);
+	void cmdLoopEnd(Channel &channel);
+	void cmdJump(Channel &channel);
+	void cmdWriteReg(Channel &channel);
+	void cmdNop1(Channel &channel);
+	void cmdSkip1(Channel &channel);
 	void cmdTranspose(Channel &channel);
 	void cmdSetLoopPoint(Channel &channel);
+	void cmdLfo(Channel &channel);
 	void cmdMode(Channel &channel);
 	void cmdVolume(Channel &channel);
 	void cmdTempo(Channel &channel);

@@ -65,6 +65,16 @@ static const byte kDefaultVoice[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2E, 0x50, 0x69, 0x61, 0x6E, 0x6F, 0x20
 };
 
+const MdpcDriver::Command MdpcDriver::kCommands[] = {
+	/* 0xE4 */ &MdpcDriver::cmdPan, &MdpcDriver::cmdTempoOffset, &MdpcDriver::cmdPortamento, &MdpcDriver::cmdProgramReset,
+	/* 0xE8 */ &MdpcDriver::cmdDetune, &MdpcDriver::cmdFadeIn, &MdpcDriver::cmdFadeOut, &MdpcDriver::cmdLfoOn,
+	/* 0xEC */ &MdpcDriver::cmdLfoOff, &MdpcDriver::cmdRest, &MdpcDriver::cmdVelocityRaw, &MdpcDriver::cmdCall,
+	/* 0xF0 */ &MdpcDriver::cmdReturn, &MdpcDriver::cmdLoopStart, &MdpcDriver::cmdLoopEnd, &MdpcDriver::cmdJump,
+	/* 0xF4 */ &MdpcDriver::cmdWriteReg, &MdpcDriver::cmdNop1, &MdpcDriver::cmdSkip1, &MdpcDriver::cmdTranspose,
+	/* 0xF8 */ &MdpcDriver::cmdSetLoopPoint, &MdpcDriver::cmdLfo, &MdpcDriver::cmdMode, &MdpcDriver::cmdVolume,
+	/* 0xFC */ &MdpcDriver::cmdTempo, &MdpcDriver::cmdProgram, &MdpcDriver::cmdLoop, &MdpcDriver::cmdEnd
+};
+
 MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _song(), _trackCount(6), _playingMask(0), _fadeMode(kFadeNone),
 	_baseTempo(0), _tempoOffset(0), _ticksPerStep(0), _channels(), _masterVolume(0x3C) {
 	clearVoices();
@@ -187,6 +197,11 @@ uint16 MdpcDriver::readWord(Channel &channel) {
 	return low | (readByte(channel) << 8);
 }
 
+void MdpcDriver::skipBytes(Channel &channel, uint count) {
+	while (count--)
+		readByte(channel);
+}
+
 void MdpcDriver::cmdGate(Channel &channel, byte gate) {
 	channel.gate = gate;
 }
@@ -265,6 +280,83 @@ void MdpcDriver::cmdLoop(Channel &channel) {
 
 void MdpcDriver::cmdEnd(Channel &channel) {
 	channelStop(channel);
+}
+
+void MdpcDriver::cmdTempoOffset(Channel &channel) {
+	warning("MdpcDriver::cmdTempoOffset - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 1);
+}
+
+void MdpcDriver::cmdPortamento(Channel &channel) {
+	warning("MdpcDriver::cmdPortamento - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 1);
+}
+
+void MdpcDriver::cmdFadeIn(Channel &channel) {
+	warning("MdpcDriver::cmdFadeIn - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 2);
+}
+
+void MdpcDriver::cmdLfoOn(Channel &channel) {
+	warning("MdpcDriver::cmdLfoOn - STUB - Not used, please report it otherwise");
+}
+
+void MdpcDriver::cmdLfoOff(Channel &channel) {
+	warning("MdpcDriver::cmdLfoOff - STUB - Not used, please report it otherwise");
+}
+
+void MdpcDriver::cmdRest(Channel &channel) {
+	warning("MdpcDriver::cmdRest - STUB - Not used, please report it otherwise");
+	while (readByte(channel) == 0xFF && channel.pos < kSongSize)
+		;
+}
+
+void MdpcDriver::cmdVelocityRaw(Channel &channel) {
+	warning("MdpcDriver::cmdVelocityRaw - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 1);
+}
+
+void MdpcDriver::cmdCall(Channel &channel) {
+	warning("MdpcDriver::cmdCall - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 2);
+}
+
+void MdpcDriver::cmdReturn(Channel &channel) {
+	warning("MdpcDriver::cmdReturn - STUB - Not used, please report it otherwise");
+}
+
+void MdpcDriver::cmdLoopStart(Channel &channel) {
+	warning("MdpcDriver::cmdLoopStart - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 1);
+}
+
+void MdpcDriver::cmdLoopEnd(Channel &channel) {
+	warning("MdpcDriver::cmdLoopEnd - STUB - Not used, please report it otherwise");
+}
+
+void MdpcDriver::cmdJump(Channel &channel) {
+	warning("MdpcDriver::cmdJump - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 2);
+}
+
+void MdpcDriver::cmdWriteReg(Channel &channel) {
+	warning("MdpcDriver::cmdWriteReg - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 2);
+}
+
+void MdpcDriver::cmdNop1(Channel &channel) {
+	warning("MdpcDriver::cmdNop1 - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 1);
+}
+
+void MdpcDriver::cmdSkip1(Channel &channel) {
+	warning("MdpcDriver::cmdSkip1 - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 2);
+}
+
+void MdpcDriver::cmdLfo(Channel &channel) {
+	warning("MdpcDriver::cmdLfo - STUB - Not used, please report it otherwise");
+	skipBytes(channel, 7);
 }
 
 void MdpcDriver::setProgramIfChanged(Channel &channel, byte program) {
