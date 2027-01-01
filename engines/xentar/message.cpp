@@ -534,6 +534,8 @@ void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Commo
 		} else {
 			const uint kFlags = kMenuCancel | kMenuCancelSelects | kMenuOtherArrows | kMenuNoSelection | kMenuPollOnce;
 			const uint key = menuRun(arrows, kFlags, enabled, 0xFFFF, menuGetSelection());
+			// The hero stops walking after a message
+			_icpScript.setCommonByte(kCommonWaitRelease, 1);
 
 			if (key & kKeyUp) {
 				step = -1;
