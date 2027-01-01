@@ -367,6 +367,7 @@ private:
 	void callScript(uint script, uint16 arg);
 	void chainScript(uint script, uint16 arg);
 	IcpError readVolEntry(uint entry);
+	void fixTownScript108(uint32 size);
 	IcpError checkHeader();
 	void initData();
 	void initRelocNear(Common::MemoryReadStream &records, uint16 offset, uint count);
