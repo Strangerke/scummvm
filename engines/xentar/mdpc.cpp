@@ -29,7 +29,7 @@ namespace Xentar {
 enum {
 	kRegTest = 0x01,
 	kRegCsm = 0x08,
-	kRegOperator = 0x20,	// first of the 4 groups that a voice sets
+	kRegOperator = 0x20,
 	kRegLevel = 0x40,
 	kRegFrequency = 0xA0,
 	kRegKeyOn = 0xB0,
@@ -37,9 +37,9 @@ enum {
 	kRegFeedback = 0xC0,
 	kRegWaveform = 0xE0,
 
-	kWaveformSelect = 0x20,	// in kRegTest
-	kLevelMask = 0x3F,		// in kRegLevel, 0x3F is silent
-	kKeyOn = 0x20,			// in kRegKeyOn
+	kWaveformSelect = 0x20,
+	kLevelMask = 0x3F,
+	kKeyOn = 0x20,
 
 	kCarrier = 3,
 
@@ -64,7 +64,8 @@ static const byte kDefaultVoice[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2E, 0x50, 0x69, 0x61, 0x6E, 0x6F, 0x20
 };
 
-MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _trackCount(6), _channels(), _masterVolume(0x3C) {
+MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _song(), _trackCount(6), _playingMask(0), _fadeMode(kFadeNone),
+	_baseTempo(0), _tempoOffset(0), _ticksPerStep(0), _channels(), _masterVolume(0x3C) {
 	clearVoices();
 }
 
@@ -113,6 +114,76 @@ void MdpcDriver::clearVoices() {
 void MdpcDriver::indexVoices() {
 	for (uint i = 0; i < _voices.size() / kVoiceSize; ++i)
 		_programs[_voices[i * kVoiceSize + kVoiceProgram] % kProgramCount] = i;
+}
+
+bool MdpcDriver::channelFadeStart(Channel &channel, byte fade, uint16 speed) {
+	if (fade == kFadeNone)
+		return false;
+
+	channel.fadeSpeed = speed;
+	if (channel.fade == kFadeNone)
+		channel.fadeLevel = fade == kFadeIn ? 0 : kFadeMax;
+	channel.fade = fade;
+	writeLevels(channel);
+	return true;
+}
+
+void MdpcDriver::channelStop(Channel &channel) {
+	_playingMask &= ~channel.mask;
+	silenceOps(channel);
+	noteOff(channel);
+}
+
+void MdpcDriver::resetChannels(uint16 mask) {
+	for (uint i = 0; i < kChannelCount; ++i) {
+		if (!(mask & (1 << i)))
+			continue;
+
+		Channel &channel = _channels[i];
+		channelStop(channel);
+
+		channel.gate = 7;
+		channel.volume = 0x40;
+		channel.velocity = 0x6E;
+		channel.level = 0x6E;
+		channel.pan = 0xC0;
+		channel.defaultLength = 48;
+		channel.pos = 0;
+		channel.loopPos = 0;
+		channel.keyCounter = 0;
+		channel.restCounter = 0;
+		channel.lateness = 0;
+		channel.pitch = 0;
+		channel.frequency = 0;
+		channel.isSustained = false;
+		channel.transpose = 0;
+		channel.program = 0xFF;
+		channel.detune = 0;
+		channel.isAdditive = false;
+		channel.commandCount = 0;
+		channel.fade = kFadeNone;
+		channel.fadeLevel = kFadeMax;
+		channel.fadeSpeed = 0;
+		channel.fadeCounter = 0;
+	}
+}
+
+void MdpcDriver::computeTempo() {
+	_ticksPerStep = CLIP<uint>(_baseTempo + _tempoOffset, 32, 1000) / 8;
+}
+
+void MdpcDriver::updateVolume(Channel &channel) {
+	channel.level = MIN(channel.velocity * channel.volume >> 6, 0x7F);
+	writeLevels(channel);
+}
+
+byte MdpcDriver::readByte(Channel &channel) {
+	return channel.pos < kSongSize ? _song[channel.pos++] : 0xFF;
+}
+
+uint16 MdpcDriver::readWord(Channel &channel) {
+	const byte low = readByte(channel);
+	return low | (readByte(channel) << 8);
 }
 
 void MdpcDriver::setProgramIfChanged(Channel &channel, byte program) {

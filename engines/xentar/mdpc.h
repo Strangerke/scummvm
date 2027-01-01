@@ -46,6 +46,7 @@ public:
 private:
 	enum {
 		kChannelCount = 9,
+		kSongSize = 0x3000,
 		kVoiceSize = 32,
 		kProgramCount = 128,
 		kNoVoice = 0xFF
@@ -54,25 +55,53 @@ private:
 	struct Channel {
 		uint16 mask;
 		byte index;
-		byte modulator;		// offset of its registers. The ones of the carrier are 3 further
+		byte modulator;
+		byte gate;
 		byte volume;
+		byte velocity;
 		byte level;			// from the volume and the velocity
-		byte voiceLevels[2];	// of the modulator and of the carrier, 0 is the loudest
-		byte levels[2];		// the same with the level of the channel, 0 is silent
+		byte voiceLevels[2];	// 0 is the loudest
+		byte levels[2];		// 0 is silent
 		byte pan;			// kPanCenter, or kPanOfVoice and above
 		byte voicePan;
-		uint32 pitch;		// F-number of the note, in octave 0
-		uint16 frequency;	// octave and F-number, with the key
+		uint16 defaultLength;
+		uint16 pos;			// in the song
+		uint16 loopPos;
+		uint16 keyCounter;
+		uint16 restCounter;
+		uint16 lateness;
+		uint32 pitch;
+		uint16 frequency;
 		bool isKeyOn;
+		bool isSustained;
 		byte note;			// 0 when there is none
+		int8 transpose;
 		byte program;
 		int8 detune;
-		bool isAdditive;	// the modulator is heard too
-		byte fadeLevel;		// up to kFadeMax
+		bool isAdditive;
+		byte commandCount;
+		byte fade;			// FadeMode
+		byte fadeLevel;
+		uint16 fadeSpeed;
+		uint16 fadeCounter;
+	};
+
+	enum FadeMode {
+		kFadeNone = 0,
+		kFadeIn = 1,
+		kFadeOut = 0xFF
 	};
 
 	void clearVoices();
 	void indexVoices();
+
+	bool channelFadeStart(Channel &channel, byte fade, uint16 speed);
+	void channelStop(Channel &channel);
+	void resetChannels(uint16 mask);
+	void computeTempo();
+	void updateVolume(Channel &channel);
+	byte readByte(Channel &channel);
+	uint16 readWord(Channel &channel);
 
 	void setProgramIfChanged(Channel &channel, byte program);
 	void setProgram(Channel &channel, byte program);
@@ -103,7 +132,13 @@ private:
 
 	OPL::OPL *_opl;
 	byte _registers[256];	// last values written to the chip
-	uint _trackCount;		// of the song
+	byte _song[kSongSize];
+	uint _trackCount;
+	uint16 _playingMask;
+	byte _fadeMode;
+	uint _baseTempo;
+	uint _tempoOffset;
+	uint _ticksPerStep;
 	Channel _channels[kChannelCount];
 	Common::Array<byte> _voices;
 	byte _programs[kProgramCount];	// voice of each program
