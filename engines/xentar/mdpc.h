@@ -56,13 +56,39 @@ private:
 		byte index;
 		byte modulator;		// offset of its registers. The ones of the carrier are 3 further
 		byte volume;
-		byte note;			// 0 when there is none
+		byte level;			// from the volume and the velocity
+		byte voiceLevels[2];	// of the modulator and of the carrier, 0 is the loudest
+		byte levels[2];		// the same with the level of the channel, 0 is silent
+		byte pan;			// kPanCenter, or kPanOfVoice and above
+		byte voicePan;
+		uint32 pitch;		// F-number of the note, in octave 0
+		uint16 frequency;	// octave and F-number, with the key
 		bool isKeyOn;
+		byte note;			// 0 when there is none
+		byte program;
+		int8 detune;
+		bool isAdditive;	// the modulator is heard too
+		byte fadeLevel;		// up to kFadeMax
 	};
 
 	void clearVoices();
 	void indexVoices();
 
+	void setProgramIfChanged(Channel &channel, byte program);
+	void setProgram(Channel &channel, byte program);
+	byte keyOffSave(const Channel &channel);
+	void keyOnRestore(const Channel &channel, byte key);
+	void writeVoice(Channel &channel, const byte *voice);
+	void writeOpPair(const Channel &channel, byte reg, const byte *values, byte mask);
+
+	void writeLevels(Channel &channel);
+	void writeLevel(Channel &channel, uint op);
+	void writeOpLevel(Channel &channel, uint op, byte level);
+	byte scaleByFade(const Channel &channel, byte level) const;
+
+	void noteOn(Channel &channel);
+	uint16 noteToFreq(const Channel &channel, uint32 &pitch) const;
+	void writeFreq(Channel &channel, uint16 frequency);
 	void noteOff(Channel &channel);
 	void keyOff(const Channel &channel);
 	void silenceOps(const Channel &channel);
@@ -81,6 +107,7 @@ private:
 	Channel _channels[kChannelCount];
 	Common::Array<byte> _voices;
 	byte _programs[kProgramCount];	// voice of each program
+	byte _masterVolume;
 };
 
 } // End of namespace Xentar

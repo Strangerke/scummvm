@@ -42,12 +42,29 @@ enum {
 	kKeyOn = 0x20,			// in kRegKeyOn
 
 	kCarrier = 3,
-	kVoiceProgram = 0x10	// in a voice
+
+	// In a voice
+	kVoiceWaveforms = 8,
+	kVoiceFeedback = 0x0A,
+	kVoiceProgram = 0x10,
+	kVoicePan = 0x11,
+
+	kPanCenter = 0x40,
+	kPanOfVoice = 0x80,
+	kFadeMax = 0x80,
+	kNoteCount = 0x60
 };
 
 static const byte kModulators[] = { 0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12 };
+static const uint16 kFNumbers[] = { 343, 363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647 };
 
-MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _trackCount(6), _channels() {
+// Piano, for the programs from 0x80
+static const byte kDefaultVoice[] = {
+	0x21, 0x11, 0x4C, 0x00, 0xF1, 0xF2, 0x63, 0x72, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x2E, 0x50, 0x69, 0x61, 0x6E, 0x6F, 0x20
+};
+
+MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _trackCount(6), _channels(), _masterVolume(0x3C) {
 	clearVoices();
 }
 
@@ -66,6 +83,7 @@ bool MdpcDriver::init() {
 		_channels[i].index = i;
 		_channels[i].modulator = kModulators[i];
 		_channels[i].volume = 0x40;
+		_channels[i].fadeLevel = kFadeMax;
 	}
 
 	resetChip();
@@ -95,6 +113,111 @@ void MdpcDriver::clearVoices() {
 void MdpcDriver::indexVoices() {
 	for (uint i = 0; i < _voices.size() / kVoiceSize; ++i)
 		_programs[_voices[i * kVoiceSize + kVoiceProgram] % kProgramCount] = i;
+}
+
+void MdpcDriver::setProgramIfChanged(Channel &channel, byte program) {
+	if (channel.program != program)
+		setProgram(channel, program);
+}
+
+void MdpcDriver::setProgram(Channel &channel, byte program) {
+	channel.program = program;
+	const byte *voice = kDefaultVoice;
+	if (program < kProgramCount) {
+		if (_programs[program] == kNoVoice)
+			return;
+		voice = &_voices[_programs[program] * kVoiceSize];
+	}
+
+	// The note goes on with the new voice
+	const byte key = keyOffSave(channel);
+	writeVoice(channel, voice);
+	writeLevels(channel);
+	keyOnRestore(channel, key);
+}
+
+byte MdpcDriver::keyOffSave(const Channel &channel) {
+	const byte key = _registers[kRegKeyOn + channel.index] & kKeyOn;
+	keyOff(channel);
+	return key;
+}
+
+void MdpcDriver::keyOnRestore(const Channel &channel, byte key) {
+	const byte reg = kRegKeyOn + channel.index;
+	writeReg(reg, (_registers[reg] & ~kKeyOn) | key);
+}
+
+void MdpcDriver::writeVoice(Channel &channel, const byte *voice) {
+	keyOff(channel);
+
+	for (uint op = 0; op < 2; ++op)
+		channel.voiceLevels[op] = voice[2 + op] & kLevelMask;
+	channel.voicePan = (int8)voice[kVoicePan] > 0 ? voice[kVoicePan] : kPanCenter;
+
+	for (uint i = 0; i < 4; ++i)
+		writeOpPair(channel, kRegOperator * (i + 1), voice + i * 2, 0xFF);
+	writeOpPair(channel, kRegWaveform, voice + kVoiceWaveforms, 3);
+
+	const byte feedback = voice[kVoiceFeedback] & 0x0F;
+	writeReg(kRegFeedback + channel.index, feedback);
+	channel.isAdditive = (feedback & 1) != 0;
+}
+
+void MdpcDriver::writeOpPair(const Channel &channel, byte reg, const byte *values, byte mask) {
+	reg += channel.modulator;
+	writeReg(reg, values[0] & mask);
+	writeReg(reg + kCarrier, values[1] & mask);
+}
+
+void MdpcDriver::writeLevels(Channel &channel) {
+	writeLevel(channel, 1);
+	if (channel.isAdditive)
+		writeLevel(channel, 0);
+}
+
+void MdpcDriver::writeLevel(Channel &channel, uint op) {
+	channel.levels[op] = (kLevelMask - channel.voiceLevels[op]) * channel.level >> 7;
+	writeOpLevel(channel, op, channel.levels[op]);
+}
+
+// In mono, the pan only makes the sound louder: the original takes the loudest side
+void MdpcDriver::writeOpLevel(Channel &channel, uint op, byte level) {
+	if (level) {
+		const int pan = channel.pan < kPanOfVoice ? channel.pan : channel.voicePan;
+		level = MIN<int>(level + ABS(pan - kPanCenter), kLevelMask);
+	}
+
+	writeLevelReg(kRegLevel + channel.modulator + op * kCarrier, kLevelMask - scaleByFade(channel, level));
+}
+
+byte MdpcDriver::scaleByFade(const Channel &channel, byte level) const {
+	if (channel.fadeLevel < kFadeMax)
+		level = level * channel.fadeLevel >> 7;
+
+	return MIN(level * _masterVolume >> 6, (int)kLevelMask);
+}
+
+void MdpcDriver::noteOn(Channel &channel) {
+	const uint16 frequency = noteToFreq(channel, channel.pitch);
+	writeFreq(channel, frequency | (kKeyOn << 8));
+	channel.isKeyOn = true;
+}
+
+uint16 MdpcDriver::noteToFreq(const Channel &channel, uint32 &pitch) const {
+	const uint note = MIN<uint>(channel.note, kNoteCount) - 1;
+	const uint octave = note / ARRAYSIZE(kFNumbers);
+	const uint16 fNumber = kFNumbers[note % ARRAYSIZE(kFNumbers)];
+
+	pitch = (fNumber << octave) + channel.detune;
+	return (uint16)(fNumber + channel.detune) | (octave << 10);
+}
+
+// The key stays on if it was on for the last frequency, even after noteOff()
+void MdpcDriver::writeFreq(Channel &channel, uint16 frequency) {
+	frequency |= channel.frequency & (kKeyOn << 8);
+	channel.frequency = frequency;
+	writeReg(kRegFrequency + channel.index, frequency & 0xFF);
+	writeReg(kRegKeyOn + channel.index, frequency >> 8);
 }
 
 void MdpcDriver::noteOff(Channel &channel) {
