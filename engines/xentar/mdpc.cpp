@@ -100,7 +100,7 @@ const MdpcDriver::Command MdpcDriver::kCommands[] = {
 };
 
 MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _song(), _trackCount(6), _playingMask(0), _fadeMode(kFadeNone),
-	_baseTempo(0), _tempoOffset(0), _ticksPerStep(0), _channels(), _masterVolume(0x3C) {
+	_baseTempo(0), _tempoOffset(0), _ticksPerStep(0), _channels(), _masterVolume(0x3C), _randSeed(0) {
 	clearVoices();
 }
 
@@ -657,7 +657,11 @@ void MdpcDriver::lfoTick(Channel &channel) {
 	}
 
 	if (lfo.step) {
-		// TODO: Find the next value of the wave, and change the pitch and the volume of the note
+		const int16 wave = lfoWave(lfo);
+		if (lfo.hasVibrato)
+			lfoApplyPitch(channel, wave);
+		if (lfo.hasTremolo)
+			lfoApplyVolume(channel, wave);
 	}
 	++lfo.counter;
 }
@@ -682,6 +686,110 @@ void MdpcDriver::lfoRestart(Lfo &lfo) {
 	lfo.value = isFalling ? 0x7FFF : 0;
 	lfo.step = isFalling ? -1 : 1;
 	lfo.state = kLfoRunning;
+}
+
+void MdpcDriver::lfoStop(Lfo &lfo) {
+	lfo.value = 0;
+	lfo.step = 0;
+}
+
+int16 MdpcDriver::lfoWave(Lfo &lfo) {
+	const int16 last = lfo.value;
+
+	switch (lfo.waveform % 8) {
+	case 0:	// Saw
+		if (lfoAddStep(lfo)) {
+			lfo.value = 0;
+			return last;
+		}
+		break;
+	case 1:	// Square
+		if (lfoNextPeriod(lfo))
+			lfo.value ^= 0x7FFF;
+		break;
+	case 3:	// Random
+		if (lfoNextPeriod(lfo))
+			lfo.value = lfoRand();
+		break;
+	case 4:	// Ramp, then the last value is held
+	case 6:
+		if (lfoAddStep(lfo))
+			lfo.step = 0;
+		break;
+	case 5:	// Only one triangle
+		if (lfoAddStep(lfo)) {
+			lfo.step = -lfo.step;
+			if (lfo.step > 0)
+				lfoStop(lfo);
+		}
+		break;
+	default:	// Triangle
+		if (lfoAddStep(lfo))
+			lfo.step = -lfo.step;
+		break;
+	}
+
+	return lfo.value;
+}
+
+// Return true, without any change, when the sign of the value would be different
+bool MdpcDriver::lfoAddStep(Lfo &lfo) {
+	const int16 value = (int16)(uint16)(lfo.value + lfo.step * lfo.speed);
+	if ((value ^ lfo.value) < 0)
+		return true;
+
+	lfo.value = value;
+	return false;
+}
+
+bool MdpcDriver::lfoNextPeriod(Lfo &lfo) {
+	if (!((lfo.counter * lfo.speed) & 0x8000))
+		return false;
+
+	lfo.counter = 0;
+	return true;
+}
+
+uint16 MdpcDriver::lfoRand() {
+	const byte low = _randSeed & 0xFF;
+	const byte high = _randSeed >> 8;
+	const byte sum = low * 4 + high;
+	const uint16 value = (uint16)(((sum << 8) | low) << 2) + low;
+	_randSeed = (byte)(value + 0x19) | ((byte)((value >> 8) + high + 0x36) << 8);
+	return _randSeed;
+}
+
+void MdpcDriver::lfoApplyPitch(Channel &channel, int16 wave) {
+	const int16 change = (wave * channel.lfo.pitchScale) >> 15;
+	const int16 frequency = freqToBlockFnum(channel.pitch);
+	writeFreq(channel, frequency + ((frequency * change) >> 15));
+}
+
+uint16 MdpcDriver::freqToBlockFnum(uint32 pitch) const {
+	uint octave = 0;
+	while (pitch >= 0x2AE) {
+		pitch >>= 1;
+		++octave;
+	}
+
+	return pitch | (octave << 10);
+}
+
+void MdpcDriver::lfoApplyVolume(Channel &channel, int16 wave) {
+	if (channel.isAdditive)
+		lfoApplyVolumeOp(channel, 0, wave);
+	lfoApplyVolumeOp(channel, 1, wave);
+}
+
+// The wave loses its sign, so the second operator can go the other way
+void MdpcDriver::lfoApplyVolumeOp(Channel &channel, uint op, int16 &wave) {
+	const Lfo &lfo = channel.lfo;
+	const bool isNegative = (wave ^ lfo.volumeDepth) < 0;
+	const uint scale = MIN<uint>(ABS<int>(lfo.volumeDepth) * lfoGetScale(lfo.volumeShifts[op]), 0xFFFF);
+	wave = ABS<int>(wave);
+
+	const int change = MIN<uint>((scale * wave) >> 20, 0x7F) >> 1;
+	writeOpLevel(channel, op, MAX(channel.levels[op] + (isNegative ? -change : change), 0));
 }
 
 // Write the voices and the levels of all the channels again
@@ -772,7 +880,8 @@ void MdpcDriver::writeLevel(Channel &channel, uint op) {
 void MdpcDriver::writeOpLevel(Channel &channel, uint op, byte level) {
 	if (level) {
 		const int pan = channel.pan < kPanOfVoice ? channel.pan : channel.voicePan;
-		level = MIN<int>(level + ABS(pan - kPanCenter), kLevelMask);
+		const int distance = ABS(pan - kPanCenter);
+		level = MAX(MIN<int>(level + distance, kLevelMask), level - distance);
 	}
 
 	writeLevelReg(kRegLevel + channel.modulator + op * kCarrier, kLevelMask - scaleByFade(channel, level));

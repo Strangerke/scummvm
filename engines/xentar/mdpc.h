@@ -186,6 +186,15 @@ private:
 	void lfoTick(Channel &channel);
 	bool lfoDelay(Lfo &lfo);
 	void lfoRestart(Lfo &lfo);
+	void lfoStop(Lfo &lfo);
+	int16 lfoWave(Lfo &lfo);
+	bool lfoAddStep(Lfo &lfo);
+	bool lfoNextPeriod(Lfo &lfo);
+	uint16 lfoRand();
+	void lfoApplyPitch(Channel &channel, int16 wave);
+	void lfoApplyVolume(Channel &channel, int16 wave);
+	void lfoApplyVolumeOp(Channel &channel, uint op, int16 &wave);
+	uint16 freqToBlockFnum(uint32 pitch) const;
 
 	void reloadPrograms();
 	void setProgramIfChanged(Channel &channel, byte program);
@@ -229,6 +238,7 @@ private:
 	Common::Array<byte> _voices;
 	byte _programs[kProgramCount];	// voice of each program
 	byte _masterVolume;
+	uint16 _randSeed;
 };
 
 } // End of namespace Xentar
