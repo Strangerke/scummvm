@@ -113,6 +113,23 @@ const XentarGameDescription gameDescriptions[] = {
 		GF_NR18
 	},
 
+	// Floppy release with all the files of the NR-18 patch, which bring back the 1.08 scripts
+	{
+		{
+			"xentar",
+			"v1.08 Floppy NR-18",
+			AD_ENTRY4s("KX.EXE",     "4e4b35c78b112452b5741ee96bb2c64e", 92792,
+					   "KXICP.VOL",  "f668111bb25d52b57761523337a92251", 505696,
+					   "KXPIC4.VOL", "d8c60db47865e0e8fd22bba0c31333fd", 614581,
+					   "KX.ADV",     "a2b8e1b9d6ed6624af660d851d52fcb9", 52),
+			Common::EN_ANY,
+			Common::kPlatformDOS,
+			ADGF_UNSTABLE,
+			GUIO3(GUIO_NOMIDI, GUIO_NOSPEECH, GAMEOPTION_ORIGINAL_SAVELOAD)
+		},
+		GF_NR18 | GF_OLD_SCRIPTS
+	},
+
 	// Demo. It has no scripts, the sequence is hard-coded in KXDEMO.EXE
 	{
 		{
