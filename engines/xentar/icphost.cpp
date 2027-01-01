@@ -467,7 +467,9 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		picShowOver(args[0]);
 		break;
 	case 0x8C:
+		_isInMainLoop = true;
 		result = mainLoop();
+		_isInMainLoop = false;
 		break;
 	case 0x8A:
 		result = menuItemList(args[0], args[1], args[2], args[3], args[4], args[5]);

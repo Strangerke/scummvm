@@ -219,6 +219,19 @@ uint XentarEngine::saveChooseEntry() {
 	return kKeyEscape;
 }
 
+// Called by the autosave of ScummVM only. The player uses the File command
+Common::Error XentarEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
+	saveTakePicture();
+
+	const uint32 size = kSaveHeaderSize + _icpScript.getCommonWord(kCommonSavedSize);
+	const uint16 segment = farAlloc(size);
+	saveWriteHeader(segment);
+	const uint32 written = saveFile(Common::String::format("KOX%02d.REC", slot), segment, 0, size, &desc);
+	farFree(segment);
+
+	return written == size ? Common::kNoError : Common::kWritingFailed;
+}
+
 /**
  * ICP host function 0x5E
  * Check a saved game, decrypt it, then set the variables that it contains.
@@ -326,9 +339,10 @@ void XentarEngine::saveWriteHeader(uint16 segment) {
  * ScummVM gives a number to each saved game. The original ignores the data that ScummVM adds
  * at the end: the date, the playing time, a description and a picture.
  *
+ * @param autosaveName	description of an automatic save, or nullptr
  * @return the number of bytes written, 0 when it fails
  */
-uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size) {
+uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size, const Common::String *autosaveName) {
 	const Common::String fileName = getSaveFileName(name);
 	if (!fileName.matchString(kSavePattern, true)) {
 		warning("XentarEngine::saveFile: %s isn't a name from KOX00.REC to KOX99.REC", name.c_str());
@@ -345,9 +359,11 @@ uint32 XentarEngine::saveFile(const Common::String &name, uint16 segment, uint16
 
 	const uint32 written = file->write(block->data() + offset, size);
 	Common::String description = _saveDescription;
-	if (description.empty() || ConfMan.getBool("originalsaveload"))
+	if (autosaveName)
+		description = *autosaveName;
+	else if (description.empty() || ConfMan.getBool("originalsaveload"))
 		description = Common::String(name.c_str(), name.findFirstOf('.'));
-	getMetaEngine()->appendExtendedSave(file.get(), getTotalPlayTime(), description, false);
+	getMetaEngine()->appendExtendedSave(file.get(), getTotalPlayTime(), description, autosaveName != nullptr);
 	return file->err() ? 0 : written;
 }
 

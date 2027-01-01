@@ -64,6 +64,8 @@ enum {
 	kFightEvent = 0xF0
 };
 
+static const uint kFileCommand = 12;	// in the panel: load and save
+
 static const uint16 kTileSolid = 0x8000;	// flag of a tile of the map
 
 /** Steps of the path to the place clicked by the player. The values below kPathDirections are directions, clockwise from the top */
@@ -143,6 +145,12 @@ uint16 XentarEngine::mainLoop() {
 
 	mouseHide();
 	return _icpScript.getCommonWord(kCommonEvent);
+}
+
+// The same conditions as for the File command
+bool XentarEngine::canSaveAutosaveCurrently() {
+	return _isInMainLoop && !_icpScript.getCommonByte(kCommonHeroLocked) && !_icpScript.getCommonByte(kCommonStunnedSteps) &&
+		(_icpScript.getCommonWord(kCommonEnabledCommands) & (1 << kFileCommand));
 }
 
 bool XentarEngine::mainLoopHasEvent() const {

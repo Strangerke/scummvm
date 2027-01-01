@@ -44,7 +44,7 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_animSet(0), _anims(this), _lastFrame(0), _mdpc(nullptr), _isSoundStarted(false), _partyTrail(), _isNewView(false), _mapPivot(0), _lastStepTime(0), _shownTiles(), _textWindow(640, 400), _textStyle(0), _useBiosFont(false), _textColor(7), _textBackground(0), _textShadowColor(0), _useExtraFont(false), _boxColor(7),
 	_openWindows(0), _windowFieldWidth(0), _windowFixedWidth(false), _shownPortrait(-1), _insertMode(false),
 	_heldKeys(0), _modifiers(0), _keyboardUsed(false), _leftClicks(0), _rightClicks(0), _middleClicks(0), _walkPath(), _walkPathPos(0),
-	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0), _startSlot(-1), _isStartHidden(false) {
+	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0), _startSlot(-1), _isInMainLoop(false), _isStartHidden(false) {
 }
 
 XentarEngine::~XentarEngine() {

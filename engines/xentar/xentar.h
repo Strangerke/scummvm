@@ -143,6 +143,8 @@ public:
 
 	Common::Error run() override;
 	bool hasFeature(EngineFeature f) const override;
+	bool canSaveAutosaveCurrently() override;
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
 
 	void formatNumber(uint16 number);
 	bool callHostFunction(uint16 function, const Common::Array<uint16> &args, uint16 &result);
@@ -174,6 +176,7 @@ private:
 	Graphics::ManagedSurface _swappedBuffer;
 	Graphics::ManagedSurface _saveBackground;	// screen before the menu of the saved games
 	int _startSlot;					// saved game to load at the start, or -1
+	bool _isInMainLoop;
 	bool _isStartHidden;			// the screen stays black until this saved game appears
 	Graphics::Surface _savePicture;		// for the next saved game
 	Common::String _saveDescription;
@@ -565,7 +568,7 @@ private:
 	uint saveChooseEntry();
 	uint saveCheckHeader(uint16 segment);
 	void saveWriteHeader(uint16 segment);
-	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size);
+	uint32 saveFile(const Common::String &name, uint16 segment, uint16 offset, uint32 size, const Common::String *autosaveName = nullptr);
 	uint saveDelete(const Common::String &name);
 	void settingsLoad();
 	void settingsSave();
