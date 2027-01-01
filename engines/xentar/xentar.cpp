@@ -25,6 +25,7 @@
 #include "engines/util.h"
 
 #include "xentar/detection.h"
+#include "xentar/debugger.h"
 #include "xentar/xentar.h"
 
 namespace Xentar {
@@ -171,6 +172,8 @@ Common::Error XentarEngine::run() {
 		GUIErrorMessage("STUB: The demo isn't supported yet");
 		return Common::kNoError;
 	}
+
+	setDebugger(new Debugger(this));
 
 	initGraphics(640, 400);
 	_screen = new Graphics::Screen();

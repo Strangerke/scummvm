@@ -134,6 +134,7 @@ extern const Setting kSettings[];
 int settingGet(const Setting &setting, const Common::String &domain);
 
 class XentarEngine : public Engine {
+	friend class Debugger;
 public:
 	XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc);
 	~XentarEngine() override;

@@ -32,12 +32,14 @@ enum {
 	kMemberSize = 56,
 	kMemberCount = 3,
 
+	kMemberExperience = 0,	///< 32 bits
 	kMemberMaxHp = 4,
 	kMemberHp = 6,
 	kMemberMaxMp = 8,
 	kMemberMp = 10,
 	kMemberY = 12,
 	kMemberFlags = 14,
+	kMemberLevel = 16,
 	kMemberGaugeLevel = 17,
 	kMemberGauge = 18,		///< size of the attack gauge, from 1 to 8
 	kMemberTactic = 19,

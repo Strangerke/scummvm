@@ -350,6 +350,34 @@ void IcpScript::chainScript(uint script, uint16 arg) {
 		startScript();
 }
 
+IcpError IcpScript::runNested(uint script, uint16 arg) {
+	const Common::Array<Context> callers = _callers;
+	const Context context = _context;
+	const Value value = _value;
+	const uint16 pc = _pc;
+	const uint16 sp = _sp;
+	const uint16 result = _result;
+	const bool linePending = _linePending;
+
+	_error = kIcpErrorNone;
+	callScript(script, arg);
+	// Without a caller, the interpreter stops at the end of the script
+	_callers.clear();
+	mainLoop();
+	const IcpError error = _error;
+
+	_callers = callers;
+	_context = context;
+	_value = value;
+	_pc = pc;
+	_sp = sp;
+	_result = result;
+	_linePending = linePending;
+	_error = kIcpErrorNone;
+	_running = true;
+	return error;
+}
+
 /** Run another script, then come back to the current one. */
 void IcpScript::callScript(uint script, uint16 arg) {
 	if (_callers.size() >= kMaxNestedScripts) {

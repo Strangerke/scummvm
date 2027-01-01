@@ -230,6 +230,9 @@ public:
 	 */
 	IcpError run(uint script, uint16 arg);
 
+	/** Run a script until its end while the current one waits, for the console. */
+	IcpError runNested(uint script, uint16 arg);
+
 	/** Position of the last error, relative to the start of the statement. */
 	uint16 getErrorPos() const { return _errorPos; }
 
