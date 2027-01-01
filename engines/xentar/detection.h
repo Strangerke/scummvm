@@ -27,11 +27,8 @@
 namespace Xentar {
 
 enum XentarFeatures {
-	/** CD release: speech, and no code wheel protection */
 	GF_CD = 1 << 0,
-	/** The NR-18 patch is installed (KX.ADV and KRPICA.VOL) */
 	GF_NR18 = 1 << 1,
-	/** KX.EXE and KXICP.VOL of the NR-18 patch, which are older than 1.08A */
 	GF_OLD_SCRIPTS = 1 << 2
 };
 
