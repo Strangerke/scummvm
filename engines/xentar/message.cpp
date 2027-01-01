@@ -437,33 +437,34 @@ void XentarEngine::msgScroll(const Graphics::ManagedSurface &text, const Common:
 	line += step;
 }
 
-// Play the sound effect of a message.
-// Return true when the message has to stay on the screen until its end.
-bool XentarEngine::msgPlaySound() {
+// Play the sound effect of a message, or its voice.
+MessageSound XentarEngine::msgPlaySound(uint message) {
 	const uint16 sound = _icpScript.getCommonWord(kCommonMessageSound);
-	if (!(sound & kWaitForSound))
-		return sound && soundPlayEffect(sound);
+	if (sound && !(sound & kWaitForSound))
+		return soundPlayEffect(sound) ? kMessageSoundEffect : kMessageSoundNone;
 
-	soundPlayEffect(sound & ~kWaitForSound);
-	soundWait();
-	return false;
+	if (sound) {
+		soundPlayEffect(sound & ~kWaitForSound);
+		soundWait();
+	}
+	return soundPlayVoice(message) ? kMessageSoundVoice : kMessageSoundNone;
 }
 
 /**
  * Draw the text of a message in a buffer, show it, and wait for the player, for the duration in
- * kCommonMessageDuration or for the end of its sound effect.
+ * kCommonMessageDuration or for the end of its sound.
  *
  * @param text   near pointer to its paragraphs, with a 0 after each and one more at the end
  * @param arrows near pointer to the rectangles of the arrows
  * @param window whether it's in the frame that msgDrawFrame() has drawn
+ * @param message its number, to find its voice
  */
-void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window) {
+void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window, uint message) {
 	// Size of the buffer of the original, with 8 pixels in a byte
 	const uint kBufferSize = 16000;
 	const uint shownLines = rect.height() / MessageFont::kLineHeight;
 
-	// TODO: Play the voice. The message then stays until its end
-	const bool hasSound = msgPlaySound();
+	const MessageSound sound = msgPlaySound(message);
 
 	Graphics::ManagedSurface buffer(rect.width(), kBufferSize / (rect.width() / 8), Graphics::PixelFormat::createFormatCLUT8());
 	const uint maxLines = buffer.h / MessageFont::kLineHeight;
@@ -501,6 +502,12 @@ void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Commo
 
 	const uint32 start = _system->getMillis();
 	const uint duration = _icpScript.getCommonWord(kCommonMessageDuration);
+	uint nextVoice = 1;
+	uint32 scrollStart = start;
+	uint scrollDelay = _icpScript.getCommonWord(kCommonScrollDelay);
+	if (!scrollDelay)
+		scrollDelay = isAnimPaused() ? 3200 : 5000;
+	bool scrollDown = false;
 	uint line = 0;
 	bool drawArrows = true;
 	while (!shouldQuit()) {
@@ -518,7 +525,10 @@ void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Commo
 		}
 
 		int step = 0;
-		if (duration) {
+		if (scrollDown) {
+			step = 1;
+			scrollDown = false;
+		} else if (duration) {
 			if (_system->getMillis() - start >= duration && !soundIsPlaying())
 				break;
 		} else {
@@ -537,7 +547,7 @@ void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Commo
 					step = 1;
 				else
 					break;
-			} else if ((key & ~(uint)kKeyArrows) && !(hasSound && soundIsPlaying())) {
+			} else if ((key & ~(uint)kKeyArrows) && !(sound == kMessageSoundEffect && soundIsPlaying())) {
 				break;
 			}
 		}
@@ -555,10 +565,25 @@ void XentarEngine::msgShowPage(uint16 text, const MessageFont &font, const Commo
 		gameIdle();
 		_anims.update();
 
-		if (hasSound && !soundIsPlaying())
-			break;
+		if (sound == kMessageSoundNone)
+			continue;
+
+		if (!soundIsPlaying()) {
+			const uint16 linked = _icpScript.getCommonWord(kCommonLinkedMessages + nextVoice * 2);
+			if (!linked)
+				break;
+			soundPlayVoice(linked);
+			++nextVoice;
+		}
+
+		if (_system->getMillis() - scrollStart >= scrollDelay) {
+			scrollStart = _system->getMillis();
+			scrollDown = true;
+		}
 	}
 
+	_icpScript.setCommonVariable(kCommonLinkedMessages, 0);
+	_icpScript.setCommonVariable(kCommonLinkedMessages + 2, 0);
 	_icpScript.setCommonVariable(kCommonMessageSound, 0);
 	mouseHide();
 	soundStop();
@@ -608,7 +633,7 @@ void XentarEngine::msgShow(uint message, const MessageFont &font, int portrait) 
 	for (uint i = 0; i < ARRAYSIZE(kMessageArrows); ++i)
 		_icpScript.setWord(arrows + i * 2, arrowRects[i]);
 
-	msgShowPage(text, font, rect, arrows, window);
+	msgShowPage(text, font, rect, arrows, window, message ? message : _icpScript.getCommonWord(kCommonLinkedMessages));
 	_icpScript.nearFree(arrows);
 }
 

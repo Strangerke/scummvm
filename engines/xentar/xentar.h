@@ -90,6 +90,13 @@ enum MenuClick {
 	kMenuRightClick = 0x200
 };
 
+/** What XentarEngine::msgPlaySound() has started */
+enum MessageSound {
+	kMessageSoundNone,
+	kMessageSoundVoice,
+	kMessageSoundEffect	///< the player can't close the message before its end
+};
+
 /** For XentarEngine::txtPutsAligned(). The text is on the left when it's 0 */
 enum TextAlign {
 	kAlignCenter = 1,
@@ -378,13 +385,13 @@ private:
 	int msgInputString(int x, int y, uint message, uint16 text, uint maxLength);
 	void strCapitalize(uint16 text);
 	void msgStartSpeaker();
-	bool msgPlaySound();
+	MessageSound msgPlaySound(uint message);
 	void msgEffectWipe(const Graphics::ManagedSurface &text);
 	void msgEffectClear();
 	void msgDrawFrame(int portrait);
 	void msgDrawArrows(uint16 arrows, uint enabled, bool window);
 	void msgScroll(const Graphics::ManagedSurface &text, const Common::Rect &rect, uint &line, int step);
-	void msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window);
+	void msgShowPage(uint16 text, const MessageFont &font, const Common::Rect &rect, uint16 arrows, bool window, uint message);
 	void msgShow(uint message, const MessageFont &font, int portrait);
 	bool msgSayRange(uint first, uint last, int portrait);
 
