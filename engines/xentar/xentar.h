@@ -191,6 +191,7 @@ private:
 	Common::Rect _titleRect;
 	uint32 _lastFrame;
 	MdpcDriver *_mdpc;		// null without music
+	int _loadedSong;		// never the real number: 0, or -1 when musicChange() has to stop the music for song 0
 	Audio::SoundHandle _soundHandle;	// sound effect or voice
 	bool _isSoundStarted;				// until something notices its end
 
@@ -580,6 +581,13 @@ private:
 	void saveSortList(uint16 list, uint count, uint order);
 
 	void musicInit();
+	void musicMarkStopped();
+	void musicSetCurrent(int song);
+	int musicLoad(int song);
+	void musicChange(int song);
+	void musicPlay(int song);
+	void musicStop();
+	void musicFadeOut(uint speed);
 
 	void soundStop();
 	bool soundIsPlaying();

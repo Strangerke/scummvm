@@ -23,6 +23,7 @@
 #define XENTAR_MDPC_H
 
 #include "common/array.h"
+#include "common/mutex.h"
 
 namespace Common {
 class SeekableReadStream;
@@ -42,6 +43,13 @@ public:
 
 	bool init();
 	void loadVoices(Common::SeekableReadStream &stream);
+	bool loadSong(Common::SeekableReadStream &stream);
+
+	void play(uint16 mask, uint16 speed);
+	void stop(uint16 mask, uint16 speed);
+	void stopAll();
+	void masterFade(byte volume, uint16 speed);
+	bool isPlaying();
 
 private:
 	enum {
@@ -95,15 +103,20 @@ private:
 	typedef void (MdpcDriver::*Command)(Channel &channel);
 	static const Command kCommands[];
 
+	bool checkEmHeader();
 	void clearVoices();
 	void indexVoices();
 
+	void timerTick();
+	void update();
 	void channelTick(Channel &channel);
 	bool commandLimit(Channel &channel);
+	void channelFadeTick(Channel &channel);
 	bool channelFadeStart(Channel &channel, byte fade, uint16 speed);
 	void channelStop(Channel &channel);
 	void resetChannels(uint16 mask);
 	void computeTempo();
+	void applyMute(uint16 mask);
 	void updateVolume(Channel &channel);
 	bool isChannelPlaying(const Channel &channel) const { return (_playingMask & channel.mask) != 0; }
 	byte readByte(Channel &channel);
@@ -141,6 +154,7 @@ private:
 	void cmdLoop(Channel &channel);
 	void cmdEnd(Channel &channel);
 
+	void reloadPrograms();
 	void setProgramIfChanged(Channel &channel, byte program);
 	void setProgram(Channel &channel, byte program);
 	byte keyOffSave(const Channel &channel);
@@ -168,6 +182,7 @@ private:
 	void writeLevelReg(byte reg, byte value);
 	void writeReg(byte reg, byte value);
 
+	Common::Mutex _mutex;	// the timer has its own thread
 	OPL::OPL *_opl;
 	byte _registers[256];	// last values written to the chip
 	byte _song[kSongSize];

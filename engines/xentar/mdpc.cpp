@@ -20,6 +20,8 @@
  */
 
 #include "audio/fmopl.h"
+#include "common/endian.h"
+#include "common/func.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
 
@@ -55,8 +57,14 @@ enum {
 	kFadeMax = 0x80,
 	kNoteCount = 0x60,
 
+	kTimerRate = 128,
 	kTicksPerLength = 20,	// a quarter note has a length of 48
-	kMaxCommands = 0x40
+	kMaxCommands = 0x40,
+
+	// Masks of the tracks
+	kAllTracks = 0xFFFF,
+	kWithoutFade = 0x4000,
+	kWithLoop = 0x8000
 };
 
 static const byte kModulators[] = { 0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12 };
@@ -87,6 +95,8 @@ MdpcDriver::MdpcDriver() : _opl(nullptr), _registers(), _song(), _trackCount(6),
 }
 
 MdpcDriver::~MdpcDriver() {
+	if (_opl)
+		_opl->stop();
 	delete _opl;
 }
 
@@ -112,15 +122,120 @@ bool MdpcDriver::init() {
 		silenceOps(_channels[i]);
 	}
 
+	_opl->start(new Common::Functor0Mem<void, MdpcDriver>(this, &MdpcDriver::timerTick), kTimerRate);
 	return true;
 }
 
 void MdpcDriver::loadVoices(Common::SeekableReadStream &stream) {
+	Common::StackLock lock(_mutex);
 	clearVoices();
 
 	_voices.resize(stream.size() / kVoiceSize * kVoiceSize);
 	_voices.resize(stream.read(_voices.data(), _voices.size()) / kVoiceSize * kVoiceSize);
 	indexVoices();
+}
+
+bool MdpcDriver::loadSong(Common::SeekableReadStream &stream) {
+	Common::StackLock lock(_mutex);
+	stopAll();
+
+	if (stream.size() > kSongSize)
+		return false;
+	stream.read(_song, stream.size());
+	return checkEmHeader();
+}
+
+bool MdpcDriver::checkEmHeader() {
+	byte sum = 0;
+	for (uint i = 0; i < 16; ++i)
+		sum += _song[i];
+	if (READ_BE_UINT16(_song) != MKTAG16('E', 'M') || sum)
+		return false;
+
+	_trackCount = MIN<uint>(_song[3], kChannelCount);
+	return true;
+}
+
+/**
+ * Start the song.
+ *
+ * @param mask	tracks to play, kWithoutFade and kWithLoop
+ * @param speed	of the fade in
+ */
+void MdpcDriver::play(uint16 mask, uint16 speed) {
+	Common::StackLock lock(_mutex);
+	if (!checkEmHeader())
+		return;
+
+	stopAll();
+	resetShadow();
+	_fadeMode = (mask & kWithoutFade) ? kFadeNone : kFadeIn;
+	resetChannels(kAllTracks);
+
+	for (uint i = 0; i < _trackCount; ++i) {
+		const uint16 pos = READ_LE_UINT16(_song + 16 + i * 2);
+		if (!pos)
+			continue;
+
+		Channel &channel = _channels[i];
+		channel.pos = pos;
+		channel.loopPos = pos;
+		_playingMask |= channel.mask;
+		channel.fade = kFadeNone;
+		channelFadeStart(channel, _fadeMode, speed);
+	}
+
+	_baseTempo = 120;
+	_tempoOffset = 0;
+	computeTempo();
+	applyMute(mask);
+}
+
+// The original can mute some tracks, and play a song without its loop
+void MdpcDriver::applyMute(uint16 mask) {
+	const uint16 tracks = (1 << _trackCount) - 1;
+	if (~mask & (tracks | kWithLoop))
+		warning("MdpcDriver::applyMute - STUB - Not used, please report it otherwise");
+}
+
+/**
+ * Stop the song.
+ *
+ * @param mask	tracks to stop, and kWithoutFade
+ * @param speed	of the fade out
+ */
+void MdpcDriver::stop(uint16 mask, uint16 speed) {
+	Common::StackLock lock(_mutex);
+	if (!_playingMask)
+		return;
+
+	_fadeMode = (mask & kWithoutFade) ? kFadeNone : kFadeOut;
+	for (uint i = 0; i < _trackCount; ++i) {
+		if ((mask & (1 << i)) && !channelFadeStart(_channels[i], _fadeMode, speed))
+			channelStop(_channels[i]);
+	}
+}
+
+void MdpcDriver::stopAll() {
+	stop(kAllTracks, 0);
+}
+
+// Change the master volume, at once when the speed is 0
+void MdpcDriver::masterFade(byte volume, uint16 speed) {
+	Common::StackLock lock(_mutex);
+	if (speed)
+		warning("MdpcDriver::masterFade - STUB - Not used, please report it otherwise");
+
+	if (volume == _masterVolume)
+		return;
+
+	_masterVolume = volume;
+	reloadPrograms();
+}
+
+bool MdpcDriver::isPlaying() {
+	Common::StackLock lock(_mutex);
+	return _playingMask != 0;
 }
 
 void MdpcDriver::clearVoices() {
@@ -131,6 +246,23 @@ void MdpcDriver::clearVoices() {
 void MdpcDriver::indexVoices() {
 	for (uint i = 0; i < _voices.size() / kVoiceSize; ++i)
 		_programs[_voices[i * kVoiceSize + kVoiceProgram] % kProgramCount] = i;
+}
+
+void MdpcDriver::timerTick() {
+	Common::StackLock lock(_mutex);
+	if (_playingMask)
+		update();
+}
+
+void MdpcDriver::update() {
+	for (uint i = 0; i < _trackCount; ++i) {
+		if (!isChannelPlaying(_channels[i]))
+			continue;
+
+		channelTick(_channels[i]);
+		channelFadeTick(_channels[i]);
+		// TODO: LFO
+	}
 }
 
 // Read the track until the next note, when the last one is over
@@ -228,6 +360,26 @@ bool MdpcDriver::commandLimit(Channel &channel) {
 
 	cmdEnd(channel);
 	return true;
+}
+
+void MdpcDriver::channelFadeTick(Channel &channel) {
+	if (channel.fade == kFadeNone) {
+		if (_fadeMode == kFadeOut)
+			channelStop(channel);
+		return;
+	}
+
+	const uint counter = channel.fadeCounter + channel.fadeSpeed;
+	const int step = counter >> 14;
+	channel.fadeCounter = counter & 0x3FFF;
+	if (!step)
+		return;
+
+	const int level = channel.fadeLevel + (channel.fade == kFadeOut ? -step : step);
+	if (level < 0 || level >= kFadeMax)
+		channel.fade = kFadeNone;
+	channel.fadeLevel = CLIP<int>(level, 0, kFadeMax);
+	writeLevels(channel);
 }
 
 bool MdpcDriver::channelFadeStart(Channel &channel, byte fade, uint16 speed) {
@@ -460,6 +612,12 @@ void MdpcDriver::cmdSkip1(Channel &channel) {
 void MdpcDriver::cmdLfo(Channel &channel) {
 	warning("MdpcDriver::cmdLfo - STUB - Not used, please report it otherwise");
 	skipBytes(channel, 7);
+}
+
+// Write the voices and the levels of all the channels again
+void MdpcDriver::reloadPrograms() {
+	for (uint i = 0; i < _trackCount; ++i)
+		setProgram(_channels[i], _channels[i].program);
 }
 
 void MdpcDriver::setProgramIfChanged(Channel &channel, byte program) {

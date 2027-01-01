@@ -76,11 +76,13 @@ enum CommonOffset {
 	kCommonFightCounter = 0x07F2,
 	kCommonScript = 0x07D8,			// running script, without the ones that it calls
 	kCommonWalkSpeed = 0x07FE,		// from 0 (fast) to 9 (slow)
+	kCommonCurrentSong = 0x07E8,	// music of the place
 	kCommonFrameDelay = 0x0800,		// in ms, when the characters move
 	kCommonFightSpeed = 0x0802,		// from 0 (fast) to 9 (slow)
 	kCommonFightDelay = 0x0804,		// the same for the fights
 	kCommonSaveOrder = 0x0806,		// of the list of saved games, 0 when it isn't sorted
 	kCommonMessageFont = 0x080A,
+	kCommonMusicEnabled = 0x080E,	// byte, a choice of the settings
 	kCommonVoicesEnabled = 0x080F,	// byte, a choice of the settings
 	kCommonEffectsEnabled = 0x0810,	// byte, a choice of the settings
 	kCommon3dMode = 0x0811,			// the map is drawn in perspective, a choice of the settings

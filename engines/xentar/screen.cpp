@@ -802,7 +802,7 @@ void XentarEngine::logoShow(uint duration) {
 	pageSelect(kPageVram);
 	palSetCurrent();
 	picDraw(0x185, kPaletteStore);
-	// TODO: Play music 1
+	musicPlay(1);
 	palFadeIn();
 	inputFlush();
 
@@ -834,7 +834,7 @@ void XentarEngine::logoShow(uint duration) {
 		waitVRetrace();
 	}
 
-	// TODO: Fade the music out
+	musicFadeOut(5000);
 }
 
 // ICP host function 0x57
