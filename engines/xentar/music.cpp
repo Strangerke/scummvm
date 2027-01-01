@@ -78,6 +78,11 @@ int XentarEngine::musicLoad(int song) {
 // ICP host function 0x10A
 // Play a song, but keep the number of the one of the place
 void XentarEngine::musicChange(int song) {
+	if (_jingleVolume == kJingleVolumeRestore) {
+		musicApplyVolume();
+		_jingleVolume = kJingleVolumeNone;
+	}
+
 	if (song == _loadedSong)
 		return;
 
@@ -135,6 +140,102 @@ void XentarEngine::musicApplyVolume() {
 	const uint volume = _icpScript.getCommonWord(kCommonMusicVolume);
 	if (_mdpc)
 		_mdpc->masterFade(kMasterVolumes[MIN<uint>(volume, ARRAYSIZE(kMasterVolumes) - 1)], 0);
+}
+
+// ICP host function 0x26
+// Play a song until musicPop(), which can wait for its end
+void XentarEngine::musicPushEx(int song, bool wait) {
+	_songStackWaits = (_songStackWaits << 1) | (wait ? 1 : 0);
+	_songStack[_songStackPos] = _icpScript.getCommonWord(kCommonCurrentSong);
+	_songStackPos = (_songStackPos + 1) % ARRAYSIZE(_songStack);
+	musicChange(song);
+}
+
+// ICP host function 0x24
+void XentarEngine::musicPush(int song) {
+	musicPushEx(song, false);
+}
+
+// ICP host function 0x25
+// Go back to the song that was played before musicPushEx()
+void XentarEngine::musicPop() {
+	const bool wait = (_songStackWaits & 1) != 0;
+	_songStackWaits >>= 1;
+	if (wait)
+		musicWaitFade();
+
+	_songStackPos = (_songStackPos + ARRAYSIZE(_songStack) - 1) % ARRAYSIZE(_songStack);
+	musicChange((int8)_songStack[_songStackPos]);
+}
+
+// ICP host function 0x28
+void XentarEngine::musicPlayBattle() {
+	musicPushEx(0x2B, true);
+}
+
+// ICP host function 0x23
+// Play the song of a place, or the one that depends on what happens there
+void XentarEngine::musicPlayArea(int song) {
+	const uint kSong7 = 7;
+	const uint kSong24 = 24;
+	const uint currentSong = _icpScript.getCommonWord(kCommonCurrentSong);
+
+	if (_icpScript.getCommonByte(kCommonNoFightsItem)) {
+		song = 4;
+		if (_icpScript.getCommonByte(kCommonGameLoaded))
+			_loadedSong = -1;
+	} else if (_icpScript.getCommonByte(kCommonGameLoaded)) {
+		if (_icpScript.getCommonWord(kCommonPlaceType) == 1 && (currentSong == kSong7 || currentSong == kSong24))
+			song = currentSong;
+		_loadedSong = -1;
+	} else {
+		switch ((int8)_icpScript.getCommonByte(kCommonAreaMusic)) {
+		case 1:
+			song = kSong24;
+			break;
+		case 2:
+			song = kSong7;
+			break;
+		case 3:
+			song = currentSong;
+			break;
+		default:
+			break;
+		}
+	}
+
+	if (_icpScript.getCommonByte(kCommonDeferMusic))
+		_icpScript.setCommonVariable(kCommonNextMusic, song);
+	else
+		musicPlay(song);
+}
+
+// ICP host function 0x100
+// Play a jingle, louder than the music. It belongs to the sound effects: their setting enables it.
+void XentarEngine::musicPlayJingle(int song, bool push) {
+	const byte isMusicEnabled = _icpScript.getCommonByte(kCommonMusicEnabled);
+	const bool isEnabled = _icpScript.getCommonByte(kCommonEffectsEnabled) != 0;
+	_icpScript.setCommonByte(kCommonMusicEnabled, 1);
+
+	if (isEnabled) {
+		const uint volume = _icpScript.getCommonWord(kCommonMusicVolume);
+		_icpScript.setCommonVariable(kCommonMusicVolume, volume + 3);
+		musicApplyVolume();
+		_icpScript.setCommonVariable(kCommonMusicVolume, volume);
+		_jingleVolume = kJingleVolumeSet;
+	} else {
+		song = 0;
+	}
+
+	if (push)
+		musicPushEx(song, true);
+	else
+		musicChange(song);
+	musicMarkStopped();
+
+	if (isEnabled)
+		_jingleVolume = kJingleVolumeRestore;
+	_icpScript.setCommonByte(kCommonMusicEnabled, isMusicEnabled);
 }
 
 } // End of namespace Xentar

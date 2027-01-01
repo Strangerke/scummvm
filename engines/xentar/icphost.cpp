@@ -343,12 +343,22 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		musicChange((int16)args[0]);
 		break;
 	case 0x23:
+		musicPlayArea((int16)args[0]);
+		break;
 	case 0x24:
+		musicPush((int16)args[0]);
+		break;
 	case 0x25:
+		musicPop();
+		break;
 	case 0x26:
+		musicPushEx((int16)args[0], args[1] != 0);
+		break;
 	case 0x28:
+		musicPlayBattle();
+		break;
 	case 0x100:
-		// TODO: Play the music of the map, the one of the fights or a jingle, and go back to the previous one
+		musicPlayJingle((int16)args[0], args[1] != 0);
 		break;
 	case 0x29:
 		_textCursor = Common::Point(args[0], args[1]);

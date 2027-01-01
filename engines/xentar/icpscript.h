@@ -44,6 +44,7 @@ enum CommonOffset {
 	kCommonLanguage = 0x0016,		// 'E', 'J'...
 	kCommonCdVersion = 0x001A,
 	kCommonNoFightsItem = 0x020E,	// byte
+	kCommonDeferMusic = 0x0424,		// byte, the scripts play kCommonNextMusic later
 	kCommonPicturePending = 0x023A,	// byte, see XentarEngine::picShowPending()
 	kCommonSavedStart = 0x0032,		// first variable of a saved game
 	kCommonFirstCompanion = 0x010C,	// byte, set when this companion is in the party
@@ -168,6 +169,8 @@ enum CommonOffset {
 	kCommonAnimSteps = 0x148E,		// byte, from 0 to 7
 	kCommonAnimStep = 0x148F,		// byte, set when kCommonAnimSteps is back to 0
 	kCommonAnimEnabled = 0x1490,	// byte
+	kCommonNextMusic = 0x1364,
+	kCommonAreaMusic = 0x14A5,		// byte
 	kCommonGameLoaded = 0x1493,		// byte, set until the map of a saved game is ready
 	kCommonHeroSearch = 0x1494,		// byte, set by Return on the map
 	kCommonAnimPaused = 0x1495,		// byte, set on the map

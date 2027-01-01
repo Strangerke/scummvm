@@ -192,6 +192,15 @@ private:
 	uint32 _lastFrame;
 	MdpcDriver *_mdpc;		// null without music
 	int _loadedSong;		// never the real number: 0, or -1 when musicChange() has to stop the music for song 0
+	enum JingleVolume {
+		kJingleVolumeNone,
+		kJingleVolumeSet,		// the jingle is louder than the music
+		kJingleVolumeRestore	// musicChange() has to restore the volume
+	};
+	byte _jingleVolume;
+	byte _songStack[8];
+	uint _songStackPos;
+	byte _songStackWaits;	// a bit for each one: musicPop() waits for the end of the music
 	Audio::SoundHandle _soundHandle;	// sound effect or voice
 	bool _isSoundStarted;				// until something notices its end
 
@@ -592,6 +601,12 @@ private:
 	void musicFadeOutSlow();
 	void musicWaitFade();
 	void musicApplyVolume();
+	void musicPushEx(int song, bool wait);
+	void musicPush(int song);
+	void musicPop();
+	void musicPlayBattle();
+	void musicPlayArea(int song);
+	void musicPlayJingle(int song, bool push);
 
 	void soundStop();
 	bool soundIsPlaying();

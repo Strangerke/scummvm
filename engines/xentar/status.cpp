@@ -463,7 +463,7 @@ void XentarEngine::itemReward(uint item, uint count, uint message) {
 	if (!count) {
 		msgShowWait(message + 2);
 	} else {
-		// TODO: Play the music of the rewards, then the previous one again
+		musicPlayBattle();
 		const Common::String text = item ? _icpScript.getString(msgGetSystem(kItemNames + item)) : formatGold(count);
 		_icpScript.setString(IcpScript::getCommonPointer(kCommonFormattedText), text);
 		msgShowWait(item ? message + 1 : message);
@@ -471,6 +471,7 @@ void XentarEngine::itemReward(uint item, uint count, uint message) {
 			itemAdd(item, count);
 		else
 			goldAdd(count);
+		musicPop();
 	}
 
 	_icpScript.setCommonByte(kCommonWaitRelease, 1);
