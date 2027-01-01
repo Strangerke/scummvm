@@ -33,6 +33,8 @@ enum {
 	kPlayWithFade = 0xBFFF
 };
 
+static const byte kMasterVolumes[] = { 0x0F, 0x1C, 0x22, 0x28, 0x2E, 0x34, 0x3E, 0x48, 0x52, 0x5C, 0x64, 0x6C, 0x74 };
+
 // Start the driver, and load the voices of its instruments
 void XentarEngine::musicInit() {
 	_mdpc = new MdpcDriver();
@@ -89,6 +91,16 @@ void XentarEngine::musicPlay(int song) {
 	musicSetCurrent(song);
 }
 
+// ICP host function 0x1F
+void XentarEngine::musicPlayFade(int song, uint speed) {
+	if (musicLoad(song) <= 0)
+		return;
+
+	if (_icpScript.getCommonByte(kCommonMusicEnabled) && _mdpc)
+		_mdpc->play(kPlayWithFade, speed);
+	musicSetCurrent(song);
+}
+
 // ICP host function 0x1E
 void XentarEngine::musicStop() {
 	if (_mdpc)
@@ -101,6 +113,28 @@ void XentarEngine::musicFadeOut(uint speed) {
 	if (_mdpc && _mdpc->isPlaying())
 		_mdpc->stop(kPlayWithFade, speed);
 	musicMarkStopped();
+}
+
+// ICP host function 0x27
+void XentarEngine::musicFadeOutSlow() {
+	musicFadeOut(4000);
+}
+
+// ICP host function 0x21
+// Wait for the end of the music, or for a key
+void XentarEngine::musicWaitFade() {
+	while (_mdpc && _mdpc->isPlaying() && !shouldQuit()) {
+		if (inputGet())
+			break;
+		gameIdle();
+	}
+}
+
+// ICP host function 0xE7
+void XentarEngine::musicApplyVolume() {
+	const uint volume = _icpScript.getCommonWord(kCommonMusicVolume);
+	if (_mdpc)
+		_mdpc->masterFade(kMasterVolumes[MIN<uint>(volume, ARRAYSIZE(kMasterVolumes) - 1)], 0);
 }
 
 } // End of namespace Xentar

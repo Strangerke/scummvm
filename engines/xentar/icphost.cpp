@@ -316,21 +316,39 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		result = timerIsElapsed(args[0]);
 		break;
 	case 0x1D:
-	case 0x1F:
+		musicPlay((int16)args[0]);
+		break;
 	case 0x1E:
+		musicStop();
+		break;
+	case 0x1F:
+		musicPlayFade((int16)args[0], args[1]);
+		break;
 	case 0x20:
+		musicFadeOut(args[0]);
+		break;
 	case 0x21:
+		musicWaitFade();
+		break;
+	case 0x22:
+		result = musicLoad((int16)args[0]);
+		break;
+	case 0x27:
+		musicFadeOutSlow();
+		break;
+	case 0xE7:
+		musicApplyVolume();
+		break;
+	case 0x10A:
+		musicChange((int16)args[0]);
+		break;
 	case 0x23:
 	case 0x24:
 	case 0x25:
 	case 0x26:
-	case 0x27:
 	case 0x28:
-	case 0xE7:
 	case 0x100:
-	case 0x10A:
-		// TODO: Stop the music, play one, play it with a fade in, fade it out, play the one of the map, apply the volume,
-		// play a jingle, and change the music
+		// TODO: Play the music of the map, the one of the fights or a jingle, and go back to the previous one
 		break;
 	case 0x29:
 		_textCursor = Common::Point(args[0], args[1]);

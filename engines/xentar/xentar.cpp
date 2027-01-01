@@ -187,7 +187,10 @@ Common::Error XentarEngine::run() {
 		_backBuffers[i].create(640, 400, Graphics::PixelFormat::createFormatCLUT8());
 
 	settingsLoad();
+	// TODO: Take the volume from the options
+	_icpScript.setCommonVariable(kCommonMusicVolume, 5);
 	musicInit();
+	musicApplyVolume();
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
 
 	// The CD version checks that a file of the CD is there

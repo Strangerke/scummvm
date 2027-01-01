@@ -586,8 +586,12 @@ private:
 	int musicLoad(int song);
 	void musicChange(int song);
 	void musicPlay(int song);
+	void musicPlayFade(int song, uint speed);
 	void musicStop();
 	void musicFadeOut(uint speed);
+	void musicFadeOutSlow();
+	void musicWaitFade();
+	void musicApplyVolume();
 
 	void soundStop();
 	bool soundIsPlaying();
