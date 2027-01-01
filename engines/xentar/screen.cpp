@@ -31,6 +31,9 @@ namespace Xentar {
 /** Size of a palette once unpacked: 6-bit blue, red and green of each color */
 static const uint kUnpackedPaletteSize = kPaletteColors * 3;
 
+// Lines of text of a picture, after the first one
+static const uint kTitleLineMax = 5;
+
 static const byte kBlackPalette[kPackedPaletteSize] = {};
 
 /** Where the pictures are, from their global number */
@@ -642,7 +645,17 @@ void XentarEngine::copyRows(uint dstRow, uint srcRow, uint count) {
  * @return the offset of the values for the next picture
  */
 uint16 XentarEngine::titleDrawStep(uint16 rows, bool hide) {
-	uint16 starts[6];
+	uint16 values[kTitleLineMax];
+	for (uint i = 0; i < ARRAYSIZE(values); ++i)
+		values[i] = _icpScript.getWord(rows + i * 2);
+
+	return rows + titleDrawLines(values, hide) * 2;
+}
+
+// The demo has no script memory for the values. Return how many were used
+uint XentarEngine::titleDrawLines(const uint16 *rows, bool hide) {
+	uint16 starts[kTitleLineMax + 1];
+	uint used = 0;
 	uint count = 0;
 	uint16 height = 0xFFFF;
 
@@ -651,8 +664,7 @@ uint16 XentarEngine::titleDrawStep(uint16 rows, bool hide) {
 	starts[count++] = row;
 
 	while (count < ARRAYSIZE(starts)) {
-		const uint16 value = _icpScript.getWord(rows);
-		rows += 2;
+		const uint16 value = rows[used++];
 		if (value == 0xFFFF)
 			break;
 
@@ -677,7 +689,7 @@ uint16 XentarEngine::titleDrawStep(uint16 rows, bool hide) {
 		}
 	}
 
-	return rows;
+	return used;
 }
 
 /**

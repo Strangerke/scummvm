@@ -44,11 +44,14 @@ public:
 
 	void load(Common::SeekableReadStream *stream);
 	void free();
+	uint getCount() const { return _animCount; }
 
 	void setup(uint slot, uint anim);
 	void start(uint slot);
 	void stop(uint slot);
 	void stopAll();
+	void finish(uint slot);
+	void finishAll();
 
 	void playWait(uint slot);
 	void playAllWait();

@@ -47,6 +47,10 @@ XentarEngine::XentarEngine(OSystem *syst, const XentarGameDescription *gameDesc)
 	_mouseRange(640, 400), _mouseStates(0), _menuItems(0), _menuFlags(0), _menuEnabled(0), _menuHighlighted(0), _startSlot(-1), _isInMainLoop(false), _isStartHidden(false) {
 }
 
+bool XentarEngine::isDemo() const {
+	return (_gameDescription->desc.flags & ADGF_DEMO) != 0;
+}
+
 XentarEngine::~XentarEngine() {
 	delete _mdpc;
 	delete _screen;
@@ -169,12 +173,6 @@ void XentarEngine::settingsSave() {
 }
 
 Common::Error XentarEngine::run() {
-	if (_gameDescription->desc.flags & ADGF_DEMO) {
-		// TODO: The demo has no script, its sequence is in the executable
-		GUIErrorMessage("STUB: The demo isn't supported yet");
-		return Common::kNoError;
-	}
-
 	setDebugger(new Debugger(this));
 
 	initGraphics(640, 400);
@@ -190,6 +188,11 @@ Common::Error XentarEngine::run() {
 	musicInit();
 	syncSoundSettings();
 	// TODO: Set the other shared variables that depend on the configuration, such as the language
+
+	if (isDemo()) {
+		demoRun();
+		return Common::kNoError;
+	}
 
 	// The CD version checks that a file of the CD is there
 	_icpScript.setCommonVariable(kCommonCdVersion, (_gameDescription->features & GF_CD) ? 1 : 0);

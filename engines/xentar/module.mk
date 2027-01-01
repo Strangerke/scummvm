@@ -4,6 +4,7 @@ MODULE_OBJS = \
 	anim.o \
 	commonvars.o \
 	debugger.o \
+	demo.o \
 	fight.o \
 	font.o \
 	fontdata.o \

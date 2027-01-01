@@ -117,7 +117,8 @@ Common::SeekableReadStream *VolumeManager::load(uint volume, uint entry, bool us
  */
 Common::SeekableReadStream *VolumeManager::loadVoice(uint directory, const char *name, uint entry) const {
 	Common::File file;
-	if (!file.open(Common::Path(Common::String::format("KXV%u/KX%s.VOL", directory, name))))
+	const Common::String volume = Common::String::format("KX%s.VOL", name);
+	if (!file.open(Common::Path(_isDemo ? volume : Common::String::format("KXV%u/", directory) + volume)))
 		return nullptr;
 
 	if (entry + 1 >= file.readUint32LE() / 4)

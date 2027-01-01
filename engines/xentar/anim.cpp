@@ -98,15 +98,25 @@ void AnimPlayer::playWait(uint slot) {
 		update();
 }
 
+// Only used by the demo. The slot goes on until its end
+void AnimPlayer::finish(uint slot) {
+	if (!_data.empty())
+		getSlot(slot).state = kStateOnce;
+}
+
+void AnimPlayer::finishAll() {
+	for (uint i = 1; i < 8; ++i) {
+		if (_slots[i].state != kStateStopped)
+			_slots[i].state = kStateOnce;
+	}
+}
+
 // ICP host function 0x04. Same slots as stopAll()
 void AnimPlayer::playAllWait() {
 	if (_data.empty())
 		return;
 
-	for (uint i = 1; i < 8; ++i) {
-		if (_slots[i].state != kStateStopped)
-			_slots[i].state = kStateOnce;
-	}
+	finishAll();
 
 	bool running = _engine->isAnimEnabled();
 	while (running && !_engine->shouldQuit()) {

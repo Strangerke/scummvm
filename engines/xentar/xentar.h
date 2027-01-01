@@ -45,6 +45,7 @@ namespace Xentar {
 
 class MdpcDriver;
 struct XentarGameDescription;
+struct DemoMessage;
 
 /** Where to draw */
 enum Page {
@@ -431,6 +432,23 @@ private:
 	void titleEffect(bool clear);
 	void copyRows(uint dstRow, uint srcRow, uint count);
 	uint16 titleDrawStep(uint16 rows, bool hide);
+	uint titleDrawLines(const uint16 *rows, bool hide);
+
+	bool isDemo() const;
+	void demoRun();
+	void demoTitle();
+	void demoOpening();
+	void demoWelcome();
+	void demoStory();
+	void demoEnd();
+	void demoPicture(uint picture, const DemoMessage *messages);
+	void demoShowMessage(const DemoMessage &message);
+	void demoWait(uint duration, uint16 anims);
+	void demoSetAnims(uint16 anims, bool start);
+	void demoPlayAnim(uint anim);
+	void demoPlayVoice(uint volume, uint entry);
+	void demoWalk(uint number, const DemoMessage *messages);
+	void demoDrawParty();
 	
 	bool gphLoadDraw(uint volume, uint entry, PaletteMode paletteMode = kPaletteShow);
 
