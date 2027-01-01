@@ -470,6 +470,7 @@ private:
 	void mapHandleClick(uint buttons);
 	uint mapScreenToColumn(const Common::Point &pos) const;
 	void mapWalkTo(uint column, uint row);
+	uint mapGetCellCost(uint column, uint row) const;
 	bool mapIsHeroAt(uint column, uint row) const;
 	void mapFindPath(uint column, uint row, byte lastStep);
 	void mapBuildPath(const Common::Array<byte> &cells, const int *offsets, uint cell, uint distance, byte lastStep);
@@ -487,6 +488,7 @@ private:
 	bool mapMoveDiagonal(uint16 object, uint vertical, uint horizontal);
 	bool mapMoveKeys(uint16 object, byte keys);
 	uint16 mapGetPlaceEvent(uint16 object) const;
+	uint16 mapFindPlace(uint x, uint y, byte directions) const;
 	uint16 mapFindZone() const;
 	void mapCheckPlace(uint16 object);
 	void mapCheckEvents(uint16 object);

@@ -69,6 +69,7 @@ static const uint16 kTileSolid = 0x8000;	// flag of a tile of the map
 /** Steps of the path to the place clicked by the player. The values below kPathDirections are directions, clockwise from the top */
 enum {
 	kPathDirections = 8,
+	kPathTurn = 0xF0,		// end of the path, with twice the direction that the hero must look at
 	kPathEnd = 0xFF
 };
 
@@ -190,6 +191,9 @@ bool XentarEngine::mainLoopStep() {
 	} else if (step < kPathDirections) {
 		_icpScript.setCommonVariable(kCommonWalkKeys, kPathKeys[step]);
 		++_walkPathPos;
+	} else if (step != kPathEnd) {
+		_icpScript.setByte(mapGetObject(0) + kObjectDirection, step & 6);
+		setDirtyFlags(kDirtyMoves);
 	}
 
 	mapUpdateObjects();
@@ -363,10 +367,58 @@ bool XentarEngine::mapIsHeroAt(uint column, uint row) const {
 	return column == _icpScript.getWord(hero + kObjectX) && row == _icpScript.getWord(hero + kObjectY);
 }
 
+// Return 0 when the hero can't stand there, or 2 where something happens.
+uint XentarEngine::mapGetCellCost(uint column, uint row) const {
+	if (column < _icpScript.getCommonWord(kCommonMapLeft) || column > _icpScript.getCommonWord(kCommonMapRight) ||
+			row < _icpScript.getCommonWord(kCommonMapTop) || row > _icpScript.getCommonWord(kCommonMapBottom))
+		return 0;
+
+	const uint16 tile = IcpScript::kMapStart + ((row + 1) * _icpScript.getCommonWord(kCommonMapWidth) + column) * 2;
+	if ((_icpScript.getWord(tile) | _icpScript.getWord(tile + 2)) & kTileSolid)
+		return 0;
+
+	// The original uses a wrong direction here, so accept them all
+	return mapFindPlace(column, row, 0x0F) != kNoEvent ? 2 : 1;
+}
+
+// Walk to a place, or else to the best one near it
 void XentarEngine::mapWalkTo(uint column, uint row) {
-	// TODO: Choose the best place near the clicked one
-	if (!mapIsHeroAt(column, row))
-		mapFindPath(column, row, kPathEnd);
+	// With the direction that the hero must look at, to be in front of the clicked place
+	static const struct {
+		int8 x;
+		int8 y;
+		int8 direction;
+	} kPlaces[] = {
+		{ 0, 0, -1 },
+		{ 0, 1, kDirectionUp }, { 0, 2, kDirectionUp }, { -1, 1, -1 }, { 1, 1, -1 },
+		{ 0, -1, kDirectionDown }, { 0, -2, kDirectionDown }, { 1, 0, kDirectionLeft }, { -1, 0, kDirectionRight },
+		{ 1, -1, -1 }, { -1, -1, -1 }, { 2, 0, kDirectionLeft }, { -2, 0, kDirectionRight }
+	};
+
+	if (mapIsHeroAt(column, row))
+		return;
+
+	uint best = 0;
+	uint bestCost = 0;
+	for (uint i = 0; i < ARRAYSIZE(kPlaces); ++i) {
+		const uint cost = mapGetCellCost(column + kPlaces[i].x, row + kPlaces[i].y);
+		if (cost > bestCost) {
+			best = i;
+			bestCost = cost;
+			if (!i)
+				break;
+		}
+	}
+	if (!bestCost)
+		return;
+
+	column += kPlaces[best].x;
+	row += kPlaces[best].y;
+	const byte lastStep = (kPlaces[best].direction < 0) ? kPathEnd : (kPathTurn | (kPlaces[best].direction * 2));
+	if (mapIsHeroAt(column, row))
+		_walkPath[0] = lastStep;
+	else
+		mapFindPath(column, row, lastStep);
 }
 
 // Give to each cell its distance from the place, until the hero is reached. The path then goes down
@@ -750,11 +802,14 @@ bool XentarEngine::mapMoveKeys(uint16 object, byte keys) {
 
 /** @return the event of the place where an object is, or kNoEvent */
 uint16 XentarEngine::mapGetPlaceEvent(uint16 object) const {
+	const byte directions = 1 << ((_icpScript.getByte(object + kObjectDirection) & 6) / 2);
+	return mapFindPlace(_icpScript.getWord(object + kObjectX), _icpScript.getWord(object + kObjectY), directions);
+}
+
+/** @return the event for a hero that looks at one of these directions, a bit for each one */
+uint16 XentarEngine::mapFindPlace(uint x, uint y, byte directions) const {
 	const uint kSequencePlaceSize = 10;
 	const uint kScriptPlaceSize = 6;
-
-	const uint x = _icpScript.getWord(object + kObjectX);
-	const uint y = _icpScript.getWord(object + kObjectY);
 
 	// Places of the sequence: left, top, right, bottom, then the number
 	for (uint16 place = getSequenceTable(4); _icpScript.getWord(place) != 0xFFFF; place += kSequencePlaceSize) {
@@ -768,11 +823,10 @@ uint16 XentarEngine::mapGetPlaceEvent(uint16 object) const {
 	if (!place)
 		return kNoEvent;
 
-	const byte direction = 1 << ((_icpScript.getByte(object + kObjectDirection) & 6) / 2);
 	for (; _icpScript.getByte(place) != 0xFF; place += kScriptPlaceSize) {
 		if ((x & 0xFF) >= _icpScript.getByte(place) && (x & 0xFF) <= _icpScript.getByte(place + 2) &&
 				(y & 0xFF) >= _icpScript.getByte(place + 1) && (y & 0xFF) <= _icpScript.getByte(place + 3) &&
-				(_icpScript.getByte(place + 4) & direction))
+				(_icpScript.getByte(place + 4) & directions))
 			return _icpScript.getByte(place + 5);
 	}
 
