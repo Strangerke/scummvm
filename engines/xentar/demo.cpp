@@ -129,10 +129,10 @@ void XentarEngine::demoRun() {
 	}
 }
 
-// Blink until the player presses a key
+// Blink the last line until the player presses a key
 void XentarEngine::demoTitle() {
 	const byte kKeyEscape = 0x1B;
-	const Common::Rect kBlinkRect(0, 50, 640, 400);
+	const Common::Rect kBlinkRect(0, 350, 640, 400);
 
 	palSetCurrent();
 	pageSelect(kPageVram);
@@ -190,7 +190,7 @@ void XentarEngine::demoWelcome() {
 	palSetCurrent();
 	pageSelect(kPageVram);
 	picDraw(kDemoTitle, kPaletteStore);
-	boxFillRect(0, 80, 640, 320, 0);
+	boxFillRect(0, 320, 640, 80, 0);
 	inputWaitRelease();
 
 	demoPlayVoice(kDemoVoicesOpening, 19);
