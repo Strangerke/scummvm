@@ -562,8 +562,8 @@ bool XentarEngine::callHostFunction(uint16 function, const Common::Array<uint16>
 		backbufClear();
 		break;
 	case 0x79:
-		// Between the two pages of the VRAM, given by their offsets
-		copyArea(args[1] ? kPageHidden : kPageVram, Common::Point(), args[0] ? kPageHidden : kPageVram, Common::Rect(_screen->w, _screen->h));
+		// Between the two pages of the VRAM, given by their offsets: destination, source
+		copyArea(args[0] ? kPageHidden : kPageVram, Common::Point(), args[1] ? kPageHidden : kPageVram, Common::Rect(_screen->w, _screen->h));
 		break;
 	case 0x7A:
 		result = backbufSaveView();
